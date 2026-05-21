@@ -117,6 +117,13 @@ export {
   generateNavigateMarkers
 } from './generators/markerGenerators.js';
 
+// Validation + Essential Graphics generators (Phase 0 of TGLT pipeline)
+export {
+  generateValidateForMogrtExport,
+  generateInspectEssentialGraphicsPanel,
+  generateAddPropertyToEssentialGraphics
+} from './generators/validationGenerators.js';
+
 // Helpers (for direct use if needed)
 export {
   escapeString,

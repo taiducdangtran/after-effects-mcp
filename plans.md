@@ -1,0 +1,224 @@
+# AE-MCP Build Plan — TGLT Motion Graphics Pipeline
+
+> **Mục tiêu:** Biến AE-MCP thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AE dựng comp → export `.mogrt` → Premiere MCP import + đặt vào timeline.
+>
+> **Owner:** Trần Đức Tài (tranminhnhanchinh@gmail.com)
+> **Started:** 2026-05-22
+> **Repo:** [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) — fork local at `~/after-effects-mcp/`
+> **Premiere MCP bridge:** `~/premiere-pro-mcp/` v1.2.35 (443 tools — đã có 5 MOGRT tool sẵn)
+> **Asset library:** `/Volumes/Hi/#EDITOR/.../MOGRT and Library/` (5.302 MOGRT/AE-graphic, 1.694 .aep, 144.191 asset total)
+
+---
+
+## TÓM TẮT EXECUTIVE — Plan đã revise sau deep research
+
+5 finding từ deep research thay đổi plan nguyên gốc:
+
+| # | Finding | Tác động lên plan |
+|---|---|---|
+| F1 | MOGRT-first là **con đường DUY NHẤT** (Adobe gỡ Title Designer từ Premiere 2024+) | Xác nhận hướng đi, không có Plan B |
+| F2 | Premiere MCP đã có 5 MOGRT tool sẵn (`import_mogrt`, `set_mogrt_property`, v.v.) | **Bỏ** tool `bridge_to_premiere` — orchestration ở Claude layer là đủ |
+| F3 | Library TGLT có **5.302 MOGRT/AE-graphic** sẵn | **Giảm 60-70% scope P2** — query library trước khi build mới |
+| F4 | `queueInAME` broken trên macOS AE 2025 | Dùng `renderQueue.render()` native, không hứa AME bridge |
+| F5 | MOGRT có 6 limitation cứng (plugin, font, expression cross-comp, v.v.) | **Thêm Phase 0:** validator pre-export bắt buộc |
+
+→ **Plan revised: 4 phase, ~5 ngày (thay vì 7 ngày như nguyên gốc)**
+
+---
+
+## PHASE 0 — Validator + Foundation (1 ngày)
+
+**Mục tiêu:** Đảm bảo MOGRT export ra không bị broken khi mở trong Premiere.
+
+### Task
+
+| # | Tool | Mô tả | Trạng thái | File dự kiến |
+|---|---|---|---|---|
+| 0.1 | `validate_for_mogrt_export` | Check 6 limitation (plugin 3rd-party, blending mode cross-layer, expression `comp()` cross-ref, font local, audio sync, Premiere version) trước khi export | `[x] DONE 2026-05-22` | `src/ae-integration/generators/validationGenerators.ts` |
+| 0.2 | `inspect_essential_graphics_panel` | List properties đang exposed trong Essential Graphics panel + đề xuất thêm gì | `[x] DONE 2026-05-22` | same |
+| 0.3 | `add_property_to_essential_graphics` | Expose 1 property (Source Text, color, transform, slider) ra Essential Graphics — **bắt buộc TRƯỚC khi export MOGRT** vì properties không exposed = MOGRT cứng (editor không sửa được) | `[x] DONE 2026-05-22` | same |
+| 0.4 | E2E smoke test on live AE | Test 3 tool với comp `Thế Giới Lọc Tổng`: validator detect đúng font + missing EG; inspect tìm 5 properties; add_property trả full data; re-validate báo valid=true 0 warnings | `[x] DONE 2026-05-22` | manual, verified |
+
+### Tiêu chí xong Phase 0
+- [x] Validator detect đủ 6 limitation — verified trên comp test
+- [x] Có thể expose Source Text + color + transform của 1 layer ra Essential Graphics — verified 5 properties exposed
+- [x] Smoke test pass — comp `Thế Giới Lọc Tổng` đạt `valid: true`, 0 errors, 0 warnings
+
+### Lessons learned (ghi lại để Phase 1+ tránh)
+1. **host.jsx đã wrap `app.beginUndoGroup`/`endUndoGroup` cho mọi command.** Generator KHÔNG được wrap chồng — nested `endUndoGroup()` ở cuối ăn mất return value, eval ra undefined.
+2. **AE warning dialog modal sẽ freeze CEP bridge polling thread.** MỌI generator phải bọc `app.beginSuppressDialogs()` + `app.endSuppressDialogs(false)` để biến warning thành exception bắt được, không pop modal.
+3. **AE indexing 1-based cho `getMotionGraphicsTemplateControllerName(i)`.** Code defensive: thử cả 0 và 1 base, lấy base nào trả nhiều name hợp lệ hơn — survive Adobe đổi convention.
+4. **Validator passes Vietnamese comp names qua bridge OK** (Unicode escaped đúng `ế` cho `ế`).
+
+---
+
+## PHASE 1 — Core Export Pipeline (1-1.5 ngày)
+
+**Mục tiêu:** AE dựng xong → ra file `.mogrt` hoặc MP4 đúng chuẩn, đặt vào folder shared cho Premiere MCP đọc.
+
+### Task
+
+| # | Tool | Mô tả | Trạng thái | File dự kiến |
+|---|---|---|---|---|
+| 1.1 | `export_as_mogrt` | Gọi `app.project.activeItem.exportAsMotionGraphicsTemplate(overwrite, file_path, doSelectInPanel)`. Tự động run validator (0.1) trước. Output → `~/Documents/ae-mcp-output/mogrt/` | `[ ] TODO` | `src/tools/export/mogrt-export.ts` |
+| 1.2 | `render_composition` | Native `app.project.renderQueue.items.add(comp).render()` — H.264, ProRes, PNG sequence. **KHÔNG** dùng `queueInAME` (broken macOS) | `[ ] TODO` | `src/tools/export/render-queue.ts` |
+| 1.3 | `list_render_presets` | List output module preset có trên máy (vì preset name phải khớp chính xác local) | `[ ] TODO` | `src/tools/export/render-presets.ts` |
+| 1.4 | `get_output_folder` | Trả về path folder shared `~/Documents/ae-mcp-output/` để Premiere MCP biết đâu mà đọc | `[ ] TODO` | `src/tools/export/output-folder.ts` |
+| 1.5 | E2E test: AE dựng lower-third → export MOGRT → Premiere MCP `import_mogrt` → đặt vào timeline | Chứng minh pipeline end-to-end | `[ ] TODO` | manual smoke |
+
+### Tiêu chí xong Phase 1
+- [ ] 1 lệnh duy nhất từ Claude: "tạo lower-third X" → ra file `.mogrt` ở `~/Documents/ae-mcp-output/mogrt/lower_third_xxx.mogrt`
+- [ ] Premiere MCP `import_mogrt(path)` đọc được file đó và đặt vào timeline
+- [ ] Render `.mp4` H.264 hoạt động không qua AME
+
+### Pattern orchestration (không cần build tool, Claude làm)
+
+```
+User: "Thêm lower-third giới thiệu chuyên gia Nguyễn A vào timeline Premiere ở 0:15"
+  ↓
+Claude:
+  1. ae-mcp: create_composition(...)
+  2. ae-mcp: create_lower_third(...) + add_property_to_essential_graphics(text)
+  3. ae-mcp: validate_for_mogrt_export() → OK
+  4. ae-mcp: export_as_mogrt() → /Users/tai.ddtran/Documents/ae-mcp-output/mogrt/lt_001.mogrt
+  5. premiere-pro-mcp: import_mogrt(path="...lt_001.mogrt", insertion_bin="Graphics")
+  6. premiere-pro-mcp: add_to_timeline(item, track="V2", time="0:15")
+  7. premiere-pro-mcp: set_mogrt_property("Source Text", "Nguyễn A — Chuyên gia lò nướng")
+```
+
+---
+
+## PHASE 2 — Asset Library Integration (1.5 ngày)
+
+**Mục tiêu:** Tận dụng 5.302 MOGRT + 1.694 .aep TGLT đã có. Build mới chỉ khi library không có.
+
+### Task
+
+| # | Tool | Mô tả | Trạng thái | File dự kiến |
+|---|---|---|---|---|
+| 2.1 | `query_tglt_asset_library` | Tích hợp với skill `tglt-asset-library` có sẵn — query theo category/keyword, trả về top-K MOGRT/AE phù hợp | `[ ] TODO` | `src/tools/library/asset-query.ts` |
+| 2.2 | `mogrtify_existing_aep` | Convert 1 file `.aep` có sẵn → `.mogrt` (chạy validator + expose properties default + export) | `[ ] TODO` | `src/tools/library/mogrtify.ts` |
+| 2.3 | `audit_library_coverage` | So sánh 10 element thông dụng (lower-third, callout, infographic, transition, end-card, logo-reveal, subscribe, quote, divider, animated-bg) với library → liệt kê element nào còn THIẾU | `[ ] TODO` | scripts/audit-coverage.ts (manual run) |
+| 2.4 | `create_lower_third_v2` | **Chỉ build nếu 2.3 báo lower-third library thiếu/yếu.** Fix flaw em phát hiện (name không render) | `[ ] TODO conditional` | `src/tools/templates/lower-third-v2.ts` |
+| 2.5 | `create_callout_v2` | **Build conditional theo 2.3.** Mũi tên + box text + chỉ vào điểm | `[ ] TODO conditional` | `src/tools/templates/callout.ts` |
+| 2.6 | `create_infographic_bar` | **Build conditional theo 2.3.** Bar chart animated reveal | `[ ] TODO conditional` | `src/tools/templates/infographic-bar.ts` |
+
+**Lưu ý:** Tasks 2.4–2.6 KHÔNG nhất thiết phải làm. Chỉ build nếu audit 2.3 chứng minh library thiếu. Default assumption: library đủ cho ≥70% case.
+
+### Tiêu chí xong Phase 2
+- [ ] Query library trả về asset đúng trong < 2s
+- [ ] Convert 1 `.aep` mẫu (vd: `library/09_LOGO_REVEAL/Water Logo Reveal.aep`) thành `.mogrt` thành công, mở được trong Premiere
+- [ ] Audit report rõ ràng những gap nào còn lại trong library
+
+---
+
+## PHASE 3 — Brand Kit + Premiere-aware (1 ngày)
+
+**Mục tiêu:** AE comp tự động match brand TGLT + sequence settings của Premiere.
+
+### Task
+
+| # | Tool | Mô tả | Trạng thái | File dự kiến |
+|---|---|---|---|---|
+| 3.1 | Tạo `~/tglt-brand-kit.json` | Schema: logo path, primary color (#C81030), secondary color, fonts (SVN-Gilroy / Be Vietnam Pro), intro/outro template path | `[ ] TODO` | `~/tglt-brand-kit.json` |
+| 3.2 | `apply_brand_kit_tglt` | Đọc brand-kit.json + inject vào comp đang active (set màu solid, đổi font text, replace logo) | `[ ] TODO` | `src/tools/brand/apply-kit.ts` |
+| 3.3 | `match_premiere_sequence_settings` | Cross-MCP: gọi `premiere-pro-mcp.get_sequence_settings()` → set AE comp settings match (width/height/fps) | `[ ] TODO` | `src/tools/brand/match-sequence.ts` |
+| 3.4 | `set_default_font_tglt` | Đảm bảo font TGLT có trong AE font list, fallback nếu không có | `[ ] TODO` | `src/tools/brand/font-defaults.ts` |
+
+### Tiêu chí xong Phase 3
+- [ ] Tạo MOGRT mới mặc định màu/font TGLT, không cần tự nhớ tham số
+- [ ] Comp AE auto-match Premiere sequence đang mở (vd: Premiere 9:16 → comp AE cũng 9:16)
+
+---
+
+## PHASE 4 — Skill TGLT integration (0.5 ngày)
+
+**Mục tiêu:** Tích hợp với hệ skill TGLT có sẵn, để user nói tiếng Việt thường → ra MOGRT.
+
+### Task
+
+| # | Tool/File | Mô tả | Trạng thái |
+|---|---|---|---|
+| 4.1 | Mở rộng skill `tglt-graphics-mogrt` | Thêm phần "AE MCP tự dựng MOGRT mới khi library không có" | `[ ] TODO` |
+| 4.2 | Tạo skill mới `tglt-ae-from-idea` | "Ý tưởng tiếng Việt → blueprint AE MCP → ra MOGRT". 5 câu hỏi structured: mục đích, audience, mood, duration, deliverable | `[ ] TODO` |
+| 4.3 | Update `MEMORY.md` | Ghi nhớ pipeline AE-MCP đã build, để conversation sau dùng được ngay | `[ ] TODO` |
+
+---
+
+## RISKS & MITIGATIONS
+
+| Risk | Mitigation |
+|---|---|
+| `exportAsMotionGraphicsTemplate()` là API undocumented → Adobe có thể bỏ | Có fallback render MP4 (Phase 1 task 1.2) cho mọi case |
+| MOGRT font local fail trên máy editor khác | Validator 0.1 bắt → warn user nếu dùng font không phải Adobe Fonts |
+| Library audit 2.3 cho thấy thiếu nhiều → P2 phình to | Set ceiling: build tối đa 3 generator mới trong Phase 2, phần còn lại defer |
+| Cross-MCP orchestration không có pattern chuẩn | Document pattern rõ trong skill + plans.md (đã làm ở Phase 1) |
+| Sticky bug `queueInAME` macOS | Đã quyết KHÔNG dùng AME bridge, dùng native renderQueue.render() |
+
+---
+
+## TIMELINE ƯỚC LƯỢNG
+
+| Phase | Thời gian | Cumulative |
+|---|---:|---:|
+| Phase 0 — Validator | 1 ngày | 1 ngày |
+| Phase 1 — Export pipeline | 1-1.5 ngày | 2.5 ngày |
+| Phase 2 — Library integration | 1.5 ngày | 4 ngày |
+| Phase 3 — Brand kit | 1 ngày | 5 ngày |
+| Phase 4 — Skill integration | 0.5 ngày | **5.5 ngày** |
+
+**Tổng: 5-6 ngày** (vs plan nguyên gốc 7 ngày — giảm nhờ tận dụng library + Premiere MCP có sẵn)
+
+---
+
+## DECISIONS LOG
+
+| Date | Decision | Rationale |
+|---|---|---|
+| 2026-05-22 | Chốt MOGRT-first architecture | F1: Adobe gỡ Title Designer Premiere 2024+ → đường duy nhất |
+| 2026-05-22 | Không build `bridge_to_premiere` tool | F2: Premiere MCP đã có `import_mogrt` + 4 tool MOGRT khác |
+| 2026-05-22 | Giảm scope P2 từ 10 → 3 generator | F3: Library TGLT đã có 5.302 MOGRT, audit trước, build sau |
+| 2026-05-22 | Bỏ AME bridge | F4: `queueInAME` broken macOS AE 2025 |
+| 2026-05-22 | Thêm Phase 0 validator | F5: MOGRT có 6 limitation cứng, cần catch trước export |
+| 2026-05-22 | Bắt buộc `app.beginSuppressDialogs()` cho mọi generator | Bridge freeze khi modal pop, learned via "mogrt controller index invalid" warning |
+| 2026-05-22 | Cấm wrap `app.beginUndoGroup` trong generator | host.jsx đã tự wrap; nested endUndoGroup() ăn return value |
+
+---
+
+## REFERENCES (từ deep research 2026-05-22)
+
+### Adobe official
+- [AE Scripting Guide — RenderQueue](https://ae-scripting.docsforadobe.dev/renderqueue/renderqueue/)
+- [Legacy vs JavaScript expression engine](https://helpx.adobe.com/after-effects/using/legacy-and-extend-script-engine.html)
+- [Best Practices Graphics Workflow (Premiere)](https://helpx.adobe.com/premiere-pro/using/bestpractices-graphics.html)
+
+### MOGRT
+- [Frame.io — Complete MOGRT Guide AE 2024](https://blog.frame.io/2024/08/12/mogrt-guide-after-effects-2024-motion-graphics-workflow/)
+- [Pixflow — MOGRT complete guide](https://pixflow.net/blog/what-is-a-mogrt-a-complete-guide-to-motion-graphics-templates/)
+
+### Bugs / community
+- [Adobe Community 11533823 — automatic render MP4](https://community.adobe.com/t5/after-effects/automatic-render-with-extend-script-with-mp4/m-p/11533823)
+- [Adobe Community 15310213 — AME 2025 stops rendering](https://community.adobe.com/t5/after-effects-bugs/adobe-media-encoder-2025-stops-rendering/idi-p/15310213)
+- [Adobe Community 14312671 — MOGRT font issues](https://community.adobe.com/t5/premiere-pro/mogrt-font-issues/m-p/14312671)
+
+### MCP ecosystem
+- [mikechambers/adb-mcp](https://github.com/mikechambers/adb-mcp) — Adobe Photoshop/AE/Premiere MCP (community)
+- [matrayu/adobe-mcp](https://github.com/matrayu/adobe-mcp)
+- [Adobe Express Developer MCP](https://developer.adobe.com/express/add-ons/docs/guides/getting-started/local-development/mcp-server) — official Adobe MCP duy nhất
+
+### Local repo references
+- `~/premiere-pro-mcp/src/tools/text.ts:8,107,170,290,346` — MOGRT tool implementations
+- `~/premiere-pro-mcp/src/tools/advanced.ts:1135` — `get_mogrt_component`
+- `~/premiere-pro-mcp/src/bridge/file-bridge.ts:5` — bridge folder `tmpdir()/premiere-mcp-bridge/`
+- `~/after-effects-mcp/src/ae-integration/file-communicator.ts:45` — bridge folder `~/Documents/ae-mcp-commands/`
+- `~/after-effects-mcp/src/stdio-server.ts` — 65 tool registrations (no export/render/mogrt)
+- `/Volumes/Hi/#EDITOR/.../MOGRT and Library/catalog/summary.json` — 144.191 asset index
+- `/Volumes/Hi/#EDITOR/.../MOGRT and Library/library/` — 12 folder curated (319 file chủ lực)
+
+---
+
+## CHANGE LOG
+
+| Date | Change | By |
+|---|---|---|
+| 2026-05-22 | Plan v1 created from deep research findings | Claude (Opus 4.7) |
