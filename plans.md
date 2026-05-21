@@ -10,6 +10,21 @@
 
 ---
 
+## 📊 PROGRESS DASHBOARD
+
+| Phase | Trạng thái | Tool đã build | Commit | Ghi chú |
+|---|---|---:|---|---|
+| **Phase 0** — Validator + EG foundation | ✅ **DONE** 2026-05-22 | 3/3 | `6362d2b` | All 3 tool verified E2E trên AE 26.2.1x2 |
+| **Phase 1** — Core export pipeline | ⏳ NEXT | 0/4 | — | export_mogrt, render_composition, list_presets, get_output_folder |
+| **Phase 2** — Asset library integration | ⏸ pending | 0/6 | — | query TGLT 5.302 MOGRT, mogrtify .aep, audit coverage |
+| **Phase 3** — Brand kit + Premiere-aware | ⏸ pending | 0/4 | — | brand-kit.json, apply_brand_kit, match Premiere sequence |
+| **Phase 4** — Skill TGLT integration | ⏸ pending | 0/3 | — | Mở rộng tglt-graphics-mogrt, tạo tglt-ae-from-idea, update MEMORY.md |
+| **Tổng tool MCP** | | **68** (65 gốc + 3 Phase 0) | | Mục tiêu cuối: 65 + 20 = 85 tool |
+
+**Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
+
+---
+
 ## TÓM TẮT EXECUTIVE — Plan đã revise sau deep research
 
 5 finding từ deep research thay đổi plan nguyên gốc:
