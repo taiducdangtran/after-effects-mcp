@@ -215,6 +215,22 @@ Không có `type`, mảng `[100,100]` không round-trip đúng qua tầng MCP/va
 
 ---
 
+## Bug #9 — ✅ FIXED+VERIFIED (MEDIUM): `link_properties` sinh expression hỏng (false-positive)
+
+**Phát hiện**: smoke test vòng #3d (2026-05-22), khi soi sâu `link_properties` + `add_expression_control` các kiểu.
+
+**Repro**: `link_properties(source=ADJ_t opacity, target=SOLID_t opacity, offset=10)` → tool trả `success:true, linkedTo:"opacity"`, NHƯNG get_expression cho thấy expression **bị AE Disable** với `expressionError: "TypeError: thisComp.layer(...).property is not a function"`. → link KHÔNG chạy, nhưng tool báo thành công (false-positive y hệt loại TODO truy tìm).
+
+**Root cause** [expressionGenerators.ts:435](src/ae-integration/generators/expressionGenerators.ts#L435): expression dựng bằng `targetLayerRef + '.property("' + targetProperty + '").value'` → `thisComp.layer("X").property("opacity").value`. AE **expression engine** không nhận `.property("opacity")` (chữ thường) — và (sau khi thử map sang scripting match-name `.property("ADBE Transform Group").property("ADBE Opacity")`) cũng KHÔNG nhận match name. Expression engine cần dạng **accessor pickwhip** mà AE tự sinh: `.transform.opacity`.
+
+**Fix**: thêm map `EXPRESSION_ACCESSORS` (opacity→`.transform.opacity`, position→`.transform.position`, scale, rotation, anchorPoint, x/y/zPosition, rotationX/Y/Z…) + `getExpressionAccessor()`; fallback `.property("<name>")` cho property lạ. Bỏ `.value` (accessor pickwhip auto-eval).
+
+**Re-test live (2026-05-22 15:5x)**: ✅ opacity → `thisComp.layer("SOLID_t").transform.opacity + 20` (`expressionError:null`); position array offset → `thisComp.layer("NULL_t").transform.position + [50, 50]` (`expressionError:null`).
+
+**Ghi chú thiết kế** (không phải bug): expression đặt trên layer **source**, đọc từ **target** (source được "link tới" target). `add_expression_control` 4 kiểu (slider/color/point/dropdown) đã verify PASS (đúng matchName: ADBE Slider/Color/Point Control + Pseudo dropdown).
+
+---
+
 ## Notes
 - Project gốc `ae-mcp-test.aep`: phiên re-test tạo project throwaway (`reTest`/`untitledTest`) nên KHÔNG đụng. Hiện AE đang ở project Untitled rỗng (sau test #1).
 - Temp files đã dọn sạch (`/tmp/ae-import-test`, `/tmp/ae-collect-test`, `*.aep` tạm).
@@ -224,4 +240,5 @@ Không có `type`, mảng `[100,100]` không round-trip đúng qua tầng MCP/va
 - **Smoke #3b — templates (2026-05-22)**: quét `create_lower_third`, `create_title_card`, `create_transition`, `create_text_animator`, `apply_effect_template`, `apply_expression_template` → **không bug mới**. Verify ground-truth: transition có Linear Wipe thật, expression template ghi đúng `wiggle(2,50)`, effect template áp đúng 3 effect. `create_transition` animate Transition Completion (scalar) nên không dính bug ease spatial; lower_third animate Scale (non-spatial, `value.length`) → đúng. `create_logo_reveal` chưa test (cần logo project item).
   - Quan sát (không phải bug): `create_lower_third`/`create_title_card` để `compName` optional trong schema nhưng thực tế bắt buộc khi không có active comp (error rõ ràng) → cân nhắc siết schema sau.
 - **Smoke #3c — footage (2026-05-22, media thật từ `/Volumes/Hi/#EDITOR/After Effects`)**: quét `import_footage`, `add_av_layer`, `replace_footage`, `find_missing_footage`, `import_folder`, `create_logo_reveal` → **không bug mới**. Ground-truth: import_footage trả metadata khớp file thật (4637×3592 still dur=0; video 1920×1080 dur=30s @24.03fps); import_folder gom đúng 2 PNG; find_missing_footage báo đúng 0 missing sau replace (path mới hợp lệ); create_logo_reveal (scale) chạy với logo item thật.
-- **Còn lại chưa soi sâu (rủi ro thấp)**: `link_properties`, các kiểu `add_expression_control` khác (color/point/dropdown). Các nhóm chính (layer/modify/effect/expression/keyframe/marker/template/footage) đã phủ.
+- **Smoke #3d — link_properties + expression controls (2026-05-22)**: `link_properties` lộ **Bug #9** (expression hỏng, false-positive) → đã fix + verify. 4 kiểu `add_expression_control` (slider/color/point/dropdown) PASS.
+- **Tổng cuối**: **9/9 bug fix + verify live.** Đã phủ toàn bộ nhóm chính: layer / modify / effect / expression / keyframe / marker / template / footage / link + expression-control. Không còn nhóm tool nào chưa soi.

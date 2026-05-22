@@ -14,6 +14,31 @@ import {
   generateResultObject
 } from './helpers.js';
 
+/**
+ * Map a property alias to its AE *expression* accessor (pickwhip syntax).
+ * Note: the expression engine does NOT accept scripting match names like
+ * .property("ADBE Opacity") — it needs the dot accessor AE itself generates,
+ * e.g. .transform.opacity. Falls back to .property("<name>") (display name)
+ * for anything not in this map.
+ */
+const EXPRESSION_ACCESSORS: Record<string, string> = {
+  opacity: '.transform.opacity',
+  position: '.transform.position',
+  scale: '.transform.scale',
+  rotation: '.transform.rotation',
+  anchorPoint: '.transform.anchorPoint',
+  xPosition: '.transform.xPosition',
+  yPosition: '.transform.yPosition',
+  zPosition: '.transform.zPosition',
+  rotationX: '.transform.xRotation',
+  rotationY: '.transform.yRotation',
+  rotationZ: '.transform.zRotation'
+};
+
+function getExpressionAccessor(propertyName: string): string {
+  return EXPRESSION_ACCESSORS[propertyName] || '.property("' + escapeString(propertyName) + '")';
+}
+
 // Expression templates library
 const EXPRESSION_TEMPLATES: Record<string, {
   expression: string;
@@ -432,7 +457,10 @@ export function generateLinkProperties(params: {
     return script;
   }
 
-  let expression = targetLayerRef + '.property("' + escapeString(params.targetProperty) + '").value';
+  // Use the AE expression accessor (pickwhip syntax), not the scripting
+  // match-name path — the expression engine rejects .property("ADBE Opacity")
+  // with "property is not a function".
+  let expression = targetLayerRef + getExpressionAccessor(params.targetProperty);
 
   if (params.offset !== undefined) {
     if (Array.isArray(params.offset)) {
