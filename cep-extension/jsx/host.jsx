@@ -18,9 +18,10 @@ var AEMCP = {
  * Initialize the MCP bridge
  */
 function initMCP() {
-  // Set up commands folder in Documents
-  var documentsPath = Folder.myDocuments.fsName;
-  AEMCP.commandsFolder = new Folder(documentsPath + "/ae-mcp-commands");
+  // Set up commands folder co-located with the MCP server install.
+  // Must match the path derived in src/ae-integration/file-communicator.ts.
+  // ExtendScript expands "~" to the user's home folder.
+  AEMCP.commandsFolder = new Folder("~/after-effects-mcp/ae-mcp-commands");
 
   if (!AEMCP.commandsFolder.exists) {
     AEMCP.commandsFolder.create();

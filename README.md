@@ -251,7 +251,7 @@ AI Assistant (Claude)
         ↓
    MCP Server (Node.js)
         ↓ Write JSON command
-   ~/Documents/ae-mcp-commands/
+   ~/after-effects-mcp/ae-mcp-commands/
         ↓ Poll every 100ms
    CEP Extension
         ↓ Execute script
@@ -278,7 +278,7 @@ AI Assistant (Claude)
 <summary><strong>Commands timing out</strong></summary>
 
 1. Ensure the AE-MCP panel is **visible** in After Effects
-2. Check `~/Documents/ae-mcp-commands/` for command files
+2. Check `~/after-effects-mcp/ae-mcp-commands/` for command files
 3. Look at the panel's log for errors
 </details>
 

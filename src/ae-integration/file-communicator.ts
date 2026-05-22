@@ -40,9 +40,9 @@ export class FileCommunicator {
     // Generate unique client prefix
     this.clientPrefix = `client_${process.pid}_${Date.now()}`;
 
-    // Set up commands folder in user's Documents
-    const documentsPath = path.join(os.homedir(), 'Documents');
-    this.commandsFolder = path.join(documentsPath, 'ae-mcp-commands');
+    // Set up commands folder co-located with the MCP server install.
+    // Must match the path derived in cep-extension/jsx/host.jsx.
+    this.commandsFolder = path.join(os.homedir(), 'after-effects-mcp', 'ae-mcp-commands');
 
     this.logger.info('FileCommunicator initialized', {
       clientPrefix: this.clientPrefix,

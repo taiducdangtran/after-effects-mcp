@@ -232,7 +232,7 @@ Claude:
 - `~/premiere-pro-mcp/src/tools/text.ts:8,107,170,290,346` — MOGRT tool implementations
 - `~/premiere-pro-mcp/src/tools/advanced.ts:1135` — `get_mogrt_component`
 - `~/premiere-pro-mcp/src/bridge/file-bridge.ts:5` — bridge folder `tmpdir()/premiere-mcp-bridge/`
-- `~/after-effects-mcp/src/ae-integration/file-communicator.ts:45` — bridge folder `~/Documents/ae-mcp-commands/`
+- `~/after-effects-mcp/src/ae-integration/file-communicator.ts:44` — bridge folder `~/after-effects-mcp/ae-mcp-commands/`
 - `~/after-effects-mcp/src/stdio-server.ts` — 65 tool registrations (no export/render/mogrt)
 - `/Volumes/Hi/#EDITOR/.../MOGRT and Library/catalog/summary.json` — 144.191 asset index
 - `/Volumes/Hi/#EDITOR/.../MOGRT and Library/library/` — 12 folder curated (319 file chủ lực)
