@@ -1222,6 +1222,27 @@ const TOOLS = [
       required: ['property']
     },
     generator: generators.generateAddPropertyToEssentialGraphics
+  },
+
+  // ============================================
+  // PHASE 1 — EXPORT PIPELINE
+  // ============================================
+  {
+    name: 'export_as_mogrt',
+    description: 'Export a composition as a Motion Graphics Template (.mogrt) so Premiere (premiere-pro-mcp) can import it. Calls CompItem.exportAsMotionGraphicsTemplate with an explicit path (never the interactive dialog). Defaults output to ~/Documents/ae-mcp-output/mogrt/<compName>.mogrt. IMPORTANT: run validate_for_mogrt_export first to catch the 6 MOGRT-breaking conditions, and add_property_to_essential_graphics to expose editable properties — a comp with no exposed properties exports fine but is uneditable in Premiere (returned as egWarning).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputPath: { type: 'string', description: 'Full path including filename. Overrides outputFolder + fileName.' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/mogrt' },
+        fileName: { type: 'string', description: 'Output filename (with or without .mogrt). Defaults to the comp name.' },
+        templateName: { type: 'string', description: 'MOGRT template name shown in Premiere. Defaults to the file base name.' },
+        overwrite: { type: 'boolean', description: 'Overwrite if the file already exists. Default true.' }
+      }
+    },
+    generator: generators.generateExportAsMogrt
   }
 ];
 

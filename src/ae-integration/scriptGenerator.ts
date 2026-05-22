@@ -125,6 +125,11 @@ export {
   generateAddPropertyToEssentialGraphics
 } from './generators/validationGenerators.js';
 
+// Export pipeline generators (Phase 1 of TGLT pipeline)
+export {
+  generateExportAsMogrt
+} from './generators/exportGenerators.js';
+
 // Helpers (for direct use if needed)
 export {
   escapeString,
