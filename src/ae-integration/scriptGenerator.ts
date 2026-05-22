@@ -41,7 +41,8 @@ export {
   generateModifyLayer,
   generateDeleteLayer,
   generateListLayers,
-  generateGetLayerInfo
+  generateGetLayerInfo,
+  generateGetShapeInfo
 } from './generators/layerGenerators.js';
 
 // Keyframe generators

@@ -246,12 +246,12 @@ export function generateGetExpression(params: {
   script += generateLayerAccess('comp', params.layerIndex, params.layerName);
   script += generatePropertyAccess('layer', params.property);
 
-  script += '{\n';
-  script += '  property: "' + escapeString(params.property) + '",\n';
-  script += '  expression: prop.expression,\n';
-  script += '  expressionEnabled: prop.expressionEnabled,\n';
-  script += '  expressionError: prop.expressionError || null\n';
-  script += '};\n';
+  script += generateResultObject({
+    property: '"' + escapeString(params.property) + '"',
+    expression: 'prop.expression',
+    expressionEnabled: 'prop.expressionEnabled',
+    expressionError: 'prop.expressionError || null'
+  });
 
   return script;
 }

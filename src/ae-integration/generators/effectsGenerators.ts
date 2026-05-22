@@ -456,10 +456,14 @@ export function generateReorderEffects(params: {
   script += '  throw new Error("Effect not found at index: ' + params.effectIndex + '");\n';
   script += '}\n';
 
+  // Capture the name BEFORE moveTo: reordering invalidates the old property
+  // reference, so reading effect.name afterward throws "Object is invalid".
+  script += 'var effectName = effect.name;\n';
   script += 'effect.moveTo(' + params.newIndex + ');\n';
 
   script += generateResultObject({
-    effectName: 'effect.name',
+    success: 'true',
+    effectName: 'effectName',
     newIndex: String(params.newIndex)
   });
 
@@ -523,10 +527,10 @@ export function generateCopyEffects(params: {
   script += '  }\n';
   script += '}\n';
 
-  script += '{\n';
-  script += '  copiedEffects: copiedEffects,\n';
-  script += '  count: copiedEffects.length\n';
-  script += '};\n';
+  script += generateResultObject({
+    copiedEffects: 'copiedEffects',
+    count: 'copiedEffects.length'
+  });
 
   return wrapInUndoGroup(script, 'Copy Effects');
 }

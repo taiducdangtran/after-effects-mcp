@@ -449,6 +449,20 @@ const TOOLS = [
     },
     generator: generators.generateGetLayerInfo
   },
+  {
+    name: 'get_shape_info',
+    description: 'Read the shape contents of a shape layer: groups, primitives (polystar Type/Points/Inner Radius/Outer Radius, rectangle/ellipse Size, bezier path vertices), fills and strokes. Use to verify what add_shape_layer produced.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' }
+      }
+    },
+    generator: generators.generateGetShapeInfo
+  },
 
   // ============================================
   // KEYFRAME TOOLS
@@ -465,7 +479,14 @@ const TOOLS = [
         layerName: { type: 'string' },
         property: { type: 'string', description: 'Property name (e.g., "position", "scale", "opacity")' },
         time: { type: 'number', description: 'Time in seconds' },
-        value: { description: 'Property value (number, array, or string)' }
+        value: {
+          description: 'Property value: a number (scalar like opacity/rotation), an array of numbers (e.g. [x,y] or [x,y,z] for position/scale/anchor), or a string',
+          oneOf: [
+            { type: 'number' },
+            { type: 'string' },
+            { type: 'array', items: { type: 'number' } }
+          ]
+        }
       },
       required: ['property', 'time', 'value']
     },
@@ -483,7 +504,14 @@ const TOOLS = [
         layerName: { type: 'string' },
         property: { type: 'string' },
         time: { type: 'number' },
-        value: {},
+        value: {
+          description: 'Property value: a number, an array of numbers (e.g. [x,y]), or a string',
+          oneOf: [
+            { type: 'number' },
+            { type: 'string' },
+            { type: 'array', items: { type: 'number' } }
+          ]
+        },
         inType: { type: 'string', enum: ['LINEAR', 'BEZIER', 'HOLD'] },
         outType: { type: 'string', enum: ['LINEAR', 'BEZIER', 'HOLD'] },
         inEase: { type: 'object', properties: { speed: { type: 'number' }, influence: { type: 'number' } } },

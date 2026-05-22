@@ -24,6 +24,20 @@ export function escapeString(str: string): string {
 }
 
 /**
+ * Canonicalize the well-known macOS top-level symlinks (/tmp, /var, /etc all
+ * point into /private). ExtendScript's Folder.create() cannot create
+ * directories *under* a symlink, so a path like "/tmp/foo" silently fails to
+ * build. Rewriting to the real "/private/tmp/foo" location makes it work.
+ * No-op on any other path (including Windows paths).
+ */
+export function normalizeMacPath(path: string): string {
+  if (typeof path !== 'string') {
+    return path;
+  }
+  return path.replace(/^\/(tmp|var|etc)(\/|$)/, '/private/$1$2');
+}
+
+/**
  * Convert a JavaScript array to ES3 array literal string
  */
 export function arrayToES3(arr: any[]): string {
@@ -200,27 +214,28 @@ export function generateCompAccess(compId?: number, compName?: string): string {
 }
 
 /**
- * Generate ES3 code for undo group wrapper
+ * Pass-through: do NOT wrap the script in an undo group.
+ *
+ * host.jsx already wraps every command's eval in a single
+ * app.beginUndoGroup/endUndoGroup (and calls endUndoGroup in its own catch on
+ * error). Wrapping again here was both redundant and harmful:
+ *
+ *   1. The nested `app.endUndoGroup();` became the LAST statement eval'd, so it
+ *      — not the script's result object — was the eval completion value. Every
+ *      tool using this helper silently returned `data: undefined` (this is why
+ *      add_shape_layer's `innerRadiusApplied` never reached the dispatcher, so
+ *      the polystar 2-pass follow-up never fired).
+ *   2. AE only honors the outermost undo group, so the nested group's NAME was
+ *      never visible to the user anyway — we lose nothing by not wrapping.
+ *
+ * Returning the body unchanged makes the script's trailing result expression
+ * the eval completion value, restoring `data` for all tools. The `name` arg is
+ * kept for call-site compatibility but intentionally unused. Aligns with the
+ * Phase 0 rule ("generators must NOT wrap in app.beginUndoGroup").
  */
 export function wrapInUndoGroup(script: string, name: string): string {
-  let wrapped = '';
-  wrapped += 'app.beginUndoGroup("' + escapeString(name) + '");\n';
-  wrapped += 'try {\n';
-  // Indent the script
-  const lines = script.split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].trim()) {
-      wrapped += '  ' + lines[i] + '\n';
-    } else {
-      wrapped += '\n';
-    }
-  }
-  wrapped += '} catch (e) {\n';
-  wrapped += '  app.endUndoGroup();\n';
-  wrapped += '  throw e;\n';
-  wrapped += '}\n';
-  wrapped += 'app.endUndoGroup();\n';
-  return wrapped;
+  void name;
+  return script;
 }
 
 /**
@@ -298,6 +313,20 @@ export function formatKeyframeValue(value: number | number[] | string): string {
   } else if (Array.isArray(value)) {
     return arrayToES3(value);
   } else if (typeof value === 'string') {
+    // Defensive: some MCP clients serialize array values as a JSON string
+    // (e.g. "[100,100]"). Coerce those back to a real array so position/scale
+    // keyframes round-trip correctly instead of reaching AE as a string.
+    const trimmed = value.trim();
+    if (trimmed.charAt(0) === '[' && trimmed.charAt(trimmed.length - 1) === ']') {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return arrayToES3(parsed);
+        }
+      } catch (e) {
+        // Not valid JSON — fall through and treat as a literal string.
+      }
+    }
     return '"' + escapeString(value) + '"';
   }
   throw new Error('Invalid keyframe value type');

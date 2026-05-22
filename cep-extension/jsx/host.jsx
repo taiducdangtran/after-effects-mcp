@@ -91,7 +91,15 @@ function processCommandFile(file) {
 
   // Execute the script
   var result;
+  var suppressing = false;
   try {
+    // Suppress modal dialogs (e.g. "Save As", file pickers) so a missing
+    // parameter can never block the CEP polling thread indefinitely.
+    if (typeof app.beginSuppressDialogs === "function") {
+      app.beginSuppressDialogs();
+      suppressing = true;
+    }
+
     app.beginUndoGroup("AE-MCP: " + command.id);
 
     // Execute the script
@@ -99,10 +107,19 @@ function processCommandFile(file) {
 
     app.endUndoGroup();
 
+    if (suppressing) {
+      app.endSuppressDialogs(false);
+      suppressing = false;
+    }
+
     // Write success response
     writeSuccessResponse(file, result);
   } catch (e) {
     app.endUndoGroup();
+    if (suppressing) {
+      app.endSuppressDialogs(false);
+      suppressing = false;
+    }
     writeErrorResponse(file, e.toString());
   }
 
@@ -250,13 +267,26 @@ function stopMCP() {
  * Execute a script directly (for testing)
  */
 function executeScript(script) {
+  var suppressing = false;
   try {
+    if (typeof app.beginSuppressDialogs === "function") {
+      app.beginSuppressDialogs();
+      suppressing = true;
+    }
     app.beginUndoGroup("AE-MCP Direct Execute");
     var result = eval(script);
     app.endUndoGroup();
+    if (suppressing) {
+      app.endSuppressDialogs(false);
+      suppressing = false;
+    }
     return JSON.stringify({ success: true, data: result });
   } catch (e) {
     app.endUndoGroup();
+    if (suppressing) {
+      app.endSuppressDialogs(false);
+      suppressing = false;
+    }
     return JSON.stringify({ success: false, error: e.toString() });
   }
 }
