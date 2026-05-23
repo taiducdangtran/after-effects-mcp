@@ -218,6 +218,27 @@ Claude:
 | match_premiere_sequence_settings | comp 640×360/30fps → 1920×1080/30fps PAR 1.0 | allMatch=true, comp.width/height/frameRate/pixelAspect đều updated |
 | apply_brand_kit_tglt | comp test với Helvetica heading 56pt + Helvetica body 18pt + shape fill xanh | 3 changes: Headline font → SVN-Gilroy (size 56 >= 36), Body → BeVietnamPro-Regular, BG Bar fill → primary red. Read-back verify đúng. |
 
+### Full integration P1+P2+P3 test (2026-05-23, AE 26.2.1x2 + Premiere 26.2.2)
+
+End-to-end pipeline với 4K 59.94fps comp matching Premiere "Sequence dựng official":
+
+| Stage | Action | Kết quả |
+|---|---|---|
+| Premiere → AE | `get_sequence_settings` (Premiere) → `match_premiere_sequence_settings` (AE) | 640×360/30 → 3840×2160/59.94, allMatch=true (epsilon-tolerant) |
+| Build comp | Heading 96pt + body 48pt + shape fill xanh | 3 layers |
+| Brand kit | `apply_brand_kit_tglt` scope=all | 3 changes — cả 2 text → SVN-Gilroy (vì cả 2 size>=36, note doc), shape → primary red |
+| EG | Expose 3 properties (Name, Subtitle, Bar Color) | egCount=3 |
+| Export | `export_as_mogrt` templateName "TGLT 4K Lower Third — Fuji" | 18KB MOGRT, Unicode em-dash filename OK |
+| Render | Lossless `.mov` 4K 59.94 2s | 31.56MB, 2.7s render |
+| Render | H.264 15Mbps `.mp4` 4K 59.94 2s | 54KB (comp tĩnh → nén cực chặt), 3.6s render |
+| Cross-MCP | Premiere SANDBOX import | clip "TGLT 4K Lower Third — Fuji", 3 clientControls đúng (Name/Subtitle/Bar Color), Vietnamese diacritics + em-dash round-trip 100% |
+
+**Bug found + fixed during full-integration test:**
+
+10. **`allMatch` strict equality false-negative.** AE stores `frameRate` as float32 (`59.94` → `59.9400024414062`) and snaps `duration` to the nearest whole frame at the new rate (`2.0s @ 59.94fps` → `120 frames` → `2.002002s`). Strict `===` comparison on values the engine just rounded was misleading users. Fixed with epsilon tolerance: `fps < 0.01`, `PAR < 0.001`, `duration < (1/fps)+0.001` (one frame). Verified on HD 30fps + 4K 59.94 + vertical 9:16 4K — all `allMatch:true`.
+
+11. **`headingMinSize=36` default không phù hợp 4K.** Calibrated for HD (1920×1080) where heading ≥36pt and body ~18pt. For 4K comps body text commonly ≥48pt, triggering the heading branch. Updated tool description to recommend raising headingMinSize (e.g. 72) for 4K. Heuristic working as designed; not a bug, but doc gap.
+
 ---
 
 ## PHASE 4 — Skill TGLT integration (0.5 ngày)

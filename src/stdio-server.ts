@@ -1381,7 +1381,7 @@ const TOOLS = [
   },
   {
     name: 'apply_brand_kit_tglt',
-    description: 'Apply the TGLT brand kit to a composition: set every text-layer font (heading vs. body decided by fontSize >= headingMinSize, default 36) and snap every shape-layer first fill colour to the brand primary (#C81030 = [0.784,0.063,0.188]). scope="fonts" or "colors" narrows the action; "all" does both. Reads the brand-kit JSON locally then runs ES3 mutation in AE.',
+    description: 'Apply the TGLT brand kit to a composition: set every text-layer font (heading vs. body decided by fontSize >= headingMinSize, default 36) and snap every shape-layer first fill colour to the brand primary (#C81030 = [0.784,0.063,0.188]). scope="fonts" or "colors" narrows the action; "all" does both. Reads the brand-kit JSON locally then runs ES3 mutation in AE. NOTE: the default headingMinSize=36 is calibrated for HD (1920×1080). For 4K comps where body text is commonly ≥48pt, raise headingMinSize (e.g. 72) or the body text will be misclassified as heading.',
     inputSchema: {
       type: 'object',
       properties: {

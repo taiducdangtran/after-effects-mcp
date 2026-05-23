@@ -192,6 +192,11 @@ export function generateMatchSequenceSettings(params: {
   script += generateProjectCheck();
   script += generateCompAccess(params.compId, params.compName);
 
+  // Epsilon tolerance for fps/PAR/duration comparison: AE stores frameRate as
+  // float32 (59.94 round-trips as 59.9400024...) and duration snaps to frame
+  // boundaries (2.0 s at 59.94 → 2.002 s = 120 frames). Strict equality on a
+  // float that the engine just rounded is misleading; report "match" if the
+  // user-passed value is within one frame of the actual.
   script += [
     '',
     'app.beginSuppressDialogs();',
@@ -202,8 +207,19 @@ export function generateMatchSequenceSettings(params: {
     'comp.pixelAspect = ' + par + ';',
     'if (' + setDuration + ') { comp.duration = ' + duration + '; }',
     'var after  = { width: comp.width, height: comp.height, frameRate: comp.frameRate, pixelAspect: comp.pixelAspect, duration: comp.duration };',
+    '',
+    'var widthOK  = (after.width  === ' + Math.round(params.width) + ');',
+    'var heightOK = (after.height === ' + Math.round(params.height) + ');',
+    'var fpsOK    = Math.abs(after.frameRate  - ' + params.frameRate + ') < 0.01;',
+    'var parOK    = Math.abs(after.pixelAspect - ' + par + ') < 0.001;',
+    '// duration: tolerate snap to nearest whole frame at the new frameRate',
+    'var durTol   = (1 / after.frameRate) + 0.001;',
+    'var durOK    = ' + setDuration + ' ? Math.abs(after.duration - ' + duration + ') < durTol : true;',
+    '',
     'app.endSuppressDialogs(false);',
-    '({ compName: comp.name, before: before, after: after, allMatch: (after.width === ' + Math.round(params.width) + ' && after.height === ' + Math.round(params.height) + ' && after.frameRate === ' + params.frameRate + ' && after.pixelAspect === ' + par + ') });'
+    '({ compName: comp.name, before: before, after: after,',
+    '   allMatch: widthOK && heightOK && fpsOK && parOK && durOK,',
+    '   match: { width: widthOK, height: heightOK, frameRate: fpsOK, pixelAspect: parOK, duration: durOK } });'
   ].join('\n');
 
   return script;
