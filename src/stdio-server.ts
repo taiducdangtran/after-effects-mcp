@@ -1243,6 +1243,46 @@ const TOOLS = [
       }
     },
     generator: generators.generateExportAsMogrt
+  },
+  {
+    name: 'render_composition',
+    description: 'Render a composition to a video/image file via the native AE render queue (no Adobe Media Encoder — queueInAME is broken on macOS AE 2025+). Output module template controls the codec (e.g. "Lossless", "H.264 - Match Render Settings - 15 Mbps", "PNG Sequence"). Defaults output to ~/Documents/ae-mcp-output/render/<compName>. This call is SYNCHRONOUS and blocks the CEP bridge until the render finishes — use small comps or raise the client timeout. Other queued items are unqueued for the duration and restored after, so only this comp renders.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputPath: { type: 'string', description: 'Full path including filename. Overrides outputFolder + fileName.' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/render' },
+        fileName: { type: 'string', description: 'Base filename. AE appends the extension from the output module. Defaults to the comp name.' },
+        outputModule: { type: 'string', description: 'Output module template name (run list_render_presets to enumerate). Defaults to the AE queue default (usually Lossless).' },
+        renderSettings: { type: 'string', description: 'Render-settings template name (e.g. "Best Settings", "Draft Settings"). Defaults to the AE queue default.' },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'], description: 'Render the comp work area or its full duration. Default "full".' },
+        overwrite: { type: 'boolean', description: 'Delete an existing file at the target path before queuing. Default true.' }
+      }
+    },
+    generator: generators.generateRenderComposition
+  },
+  {
+    name: 'list_render_presets',
+    description: 'List the render-settings and output-module template names available on this machine. Template names must match LOCAL presets exactly — render_composition will silently skip an apply if the name does not exist, so always call this first to discover what is installed.',
+    inputSchema: {
+      type: 'object',
+      properties: {}
+    },
+    generator: generators.generateListRenderPresets
+  },
+  {
+    name: 'get_output_folder',
+    description: 'Resolve the shared AE output folder (defaults to ~/Documents/ae-mcp-output) and list its contents. Premiere MCP reads from the same location so MOGRT/render handoffs do not need explicit paths. Optional subfolder narrows to a category (e.g. "mogrt", "render"). Creates the folder if missing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subfolder: { type: 'string', description: 'Subfolder under the output root (e.g. "mogrt", "render"). Empty returns the root.' },
+        create: { type: 'boolean', description: 'Create the folder if it does not exist. Default true.' }
+      }
+    },
+    generator: generators.generateGetOutputFolder
   }
 ];
 

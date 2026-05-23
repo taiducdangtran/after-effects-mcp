@@ -15,11 +15,11 @@
 | Phase | Trạng thái | Tool đã build | Commit | Ghi chú |
 |---|---|---:|---|---|
 | **Phase 0** — Validator + EG foundation | ✅ **DONE** 2026-05-22 | 3/3 | `6362d2b` | All 3 tool verified E2E trên AE 26.2.1x2 |
-| **Phase 1** — Core export pipeline | 🔄 IN PROGRESS 2026-05-22 | 1/4 | _(pending)_ | ✅ `export_as_mogrt` verified E2E (AE comp → .mogrt → Premiere import). NEXT: render_composition, list_presets, get_output_folder |
+| **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` + _(pending)_ | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
 | **Phase 2** — Asset library integration | ⏸ pending | 0/6 | — | query TGLT 5.302 MOGRT, mogrtify .aep, audit coverage |
 | **Phase 3** — Brand kit + Premiere-aware | ⏸ pending | 0/4 | — | brand-kit.json, apply_brand_kit, match Premiere sequence |
 | **Phase 4** — Skill TGLT integration | ⏸ pending | 0/3 | — | Mở rộng tglt-graphics-mogrt, tạo tglt-ae-from-idea, update MEMORY.md |
-| **Tổng tool MCP** | | **69** (65 gốc + 3 Phase 0 + 1 Phase 1) | | Mục tiêu cuối: 65 + 20 = 85 tool |
+| **Tổng tool MCP** | | **72** (65 gốc + 3 Phase 0 + 4 Phase 1) | | Mục tiêu cuối: 65 + 20 = 85 tool |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -76,15 +76,15 @@
 | # | Tool | Mô tả | Trạng thái | File dự kiến |
 |---|---|---|---|---|
 | 1.1 | `export_as_mogrt` | Gọi `comp.exportAsMotionGraphicsTemplate(overwrite, FOLDER)`. Set `comp.motionGraphicsTemplateName` để đặt tên file. Output → `~/Documents/ae-mcp-output/mogrt/`. Surface `egWarning` nếu 0 property exposed (AE từ chối export, trả false). | `[x] DONE 2026-05-22` | `src/ae-integration/generators/exportGenerators.ts` |
-| 1.2 | `render_composition` | Native `app.project.renderQueue.items.add(comp).render()` — H.264, ProRes, PNG sequence. **KHÔNG** dùng `queueInAME` (broken macOS) | `[ ] TODO` | `src/tools/export/render-queue.ts` |
-| 1.3 | `list_render_presets` | List output module preset có trên máy (vì preset name phải khớp chính xác local) | `[ ] TODO` | `src/tools/export/render-presets.ts` |
-| 1.4 | `get_output_folder` | Trả về path folder shared `~/Documents/ae-mcp-output/` để Premiere MCP biết đâu mà đọc | `[ ] TODO` | `src/tools/export/output-folder.ts` |
-| 1.5 | E2E test: AE dựng lower-third → export MOGRT → Premiere MCP `import_mogrt` → đặt vào timeline | Chứng minh pipeline end-to-end | `[ ] TODO` | manual smoke |
+| 1.2 | `render_composition` | Native `renderQueue.render()` — H.264, Lossless, sequence. **KHÔNG** dùng `queueInAME` (broken macOS). Snapshot queue → set user's other items `render=false` → render ta → restore. Blocks CEP bridge synchronously. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/exportGenerators.ts` |
+| 1.3 | `list_render_presets` | Enumerate `rqi.templates` (RS) + `rqi.outputModule(1).templates` (OM) qua temp render-queue item, cleanup sau. | `[x] DONE 2026-05-23` | same |
+| 1.4 | `get_output_folder` | Resolve `~/Documents/ae-mcp-output[/subfolder]`, tạo nếu missing, list contents. Premiere MCP đọc cùng root. | `[x] DONE 2026-05-23` | same |
+| 1.5 | E2E test: AE dựng lower-third → export MOGRT → Premiere MCP `import_mogrt` → đặt vào timeline | Chứng minh pipeline end-to-end | `[x] DONE 2026-05-22` (commit c28d5b0) | manual smoke trên AE 26.2.1x2 + Premiere 26.2.2 |
 
 ### Tiêu chí xong Phase 1
 - [x] 1 lệnh duy nhất từ Claude: "tạo lower-third X" → ra file `.mogrt` ở `~/Documents/ae-mcp-output/mogrt/<name>.mogrt` — ✅ verified `TGLT Lower Third.mogrt` (20701 bytes, zip hợp lệ: project.aegraphic + thumb.mp4 + definition.json + thumb.png)
 - [x] Premiere MCP `import_mogrt(path)` đọc được file đó và đặt vào timeline — ✅ verified: import vào "SANDBOX - MCP Test", clip "TGLT Lower Third", `clientControls` có đúng 1 text control (Source Text) editable
-- [ ] Render `.mp4` H.264 hoạt động không qua AME — _(task 1.2, chưa làm)_
+- [x] Render `.mp4` / `.mov` hoạt động không qua AME — ✅ verified Lossless preset render comp 640×360/0.1s → `smoke_phase1_lossless.mov` 1.04 MB trong 215ms, status RQItemStatus.DONE. `appliedRenderSettings:"Best Settings"`, `appliedOutputModule:"Lossless"`. Invalid template name → silently skip apply, fallback về AE queue default (đúng spec).
 
 ### Lessons learned (Phase 1 — `exportAsMotionGraphicsTemplate`, verified live AE 26.2.1)
 1. **Tham số path là FOLDER, KHÔNG phải file path.** AE tạo folder nếu chưa có rồi ghi `<comp.motionGraphicsTemplateName>.mogrt` vào trong. Truyền `.../foo.mogrt` → AE tạo *thư mục* `foo.mogrt` chứa `Untitled.mogrt`. Generator phải truyền folder + set `comp.motionGraphicsTemplateName` để đặt tên file.

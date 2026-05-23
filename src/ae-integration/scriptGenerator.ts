@@ -127,7 +127,10 @@ export {
 
 // Export pipeline generators (Phase 1 of TGLT pipeline)
 export {
-  generateExportAsMogrt
+  generateExportAsMogrt,
+  generateRenderComposition,
+  generateListRenderPresets,
+  generateGetOutputFolder
 } from './generators/exportGenerators.js';
 
 // Helpers (for direct use if needed)
