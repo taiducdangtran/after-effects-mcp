@@ -18,7 +18,7 @@
 | **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` + _(pending)_ | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
 | **Phase 2** — Asset library integration | ✅ **DONE (core)** 2026-05-23 | 3/6 | _(pending)_ | 3 core tool verified live. 2.4–2.6 conditional skipped — audit chứng minh library ≥80% mogrtOnly OK, chỉ end_card + logo_reveal thiếu MOGRT |
 | **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | _(pending)_ | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
-| **Phase 4** — Skill TGLT integration | ⏸ pending | 0/3 | — | Mở rộng tglt-graphics-mogrt, tạo tglt-ae-from-idea, update MEMORY.md |
+| **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | _(skill commit pending in premiere-pro-mcp repo)_ | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory |
 | **Tổng tool MCP** | | **79** (65 gốc + 3 P0 + 4 P1 + 3 P2 + 4 P3) | | Mục tiêu cuối: 65 + 20 = 85 tool |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
@@ -249,9 +249,9 @@ End-to-end pipeline với 4K 59.94fps comp matching Premiere "Sequence dựng of
 
 | # | Tool/File | Mô tả | Trạng thái |
 |---|---|---|---|
-| 4.1 | Mở rộng skill `tglt-graphics-mogrt` | Thêm phần "AE MCP tự dựng MOGRT mới khi library không có" | `[ ] TODO` |
-| 4.2 | Tạo skill mới `tglt-ae-from-idea` | "Ý tưởng tiếng Việt → blueprint AE MCP → ra MOGRT". 5 câu hỏi structured: mục đích, audience, mood, duration, deliverable | `[ ] TODO` |
-| 4.3 | Update `MEMORY.md` | Ghi nhớ pipeline AE-MCP đã build, để conversation sau dùng được ngay | `[ ] TODO` |
+| 4.1 | Mở rộng skill `tglt-graphics-mogrt` | Thêm section "FALLBACK: Tự dựng MOGRT bằng AE-MCP khi library không có" — decision tree + 8-step build workflow + mogrtify + render + brand kit checklist + 5 pitfalls. ~100 dòng append. | `[x] DONE 2026-05-23` (file `~/premiere-pro-mcp/.claude/skills/tglt-graphics-mogrt/SKILL.md`) |
+| 4.2 | Tạo skill mới `tglt-ae-from-idea` | 5 câu hỏi structured (Q1 loại đồ hoạ / Q2 format / Q3 style / Q4 duration / Q5 deliverable) → branching pipeline 8 step → MOGRT. Plus validation checklist + cleanup + 14-tool reference. | `[x] DONE 2026-05-23` (file `~/premiere-pro-mcp/.claude/skills/tglt-ae-from-idea/SKILL.md`) |
+| 4.3 | Update auto-memory | Thêm entry `ae-mcp-pipeline-status.md` (type=project) + link trong MEMORY.md index. Ghi nhận P0–P3 ship trên branch `fix/ae-mcp-smoke-bugs`, 14 tool mới, file references. | `[x] DONE 2026-05-23` (user-level memory dir) |
 
 ---
 
