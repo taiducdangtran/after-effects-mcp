@@ -16,11 +16,11 @@
 |---|---|---:|---|---|
 | **Phase 0** — Validator + EG foundation | ✅ **DONE** 2026-05-22 | 3/3 | `6362d2b` | All 3 tool verified E2E trên AE 26.2.1x2 |
 | **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` + _(pending)_ | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
-| **Phase 2** — Asset library integration | ✅ **DONE (core)** 2026-05-23 | 3/6 | _(pending)_ | 3 core tool verified live. 2.4–2.6 conditional skipped — audit chứng minh library ≥80% mogrtOnly OK, chỉ end_card + logo_reveal thiếu MOGRT |
+| **Phase 2** — Asset library integration | ✅ **DONE** 2026-05-23 | 6/6 | _(pending)_ | 3 core + 3 conditional generator. Conditional ban đầu defer (audit ≥80% mogrtOnly), nay đã build all để đạt full coverage TGLT-brand default |
 | **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | _(pending)_ | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
 | **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | `a001b16` + premiere `0620a86` | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory + arithmetic typo fix from meta-test |
 | **Phase 2.5** — Template card generators (fill audit gaps) | ✅ **DONE** 2026-05-23 | 2/2 | _(pending)_ | `create_end_card_mogrt` + `create_logo_reveal_mogrt` — close `end_card` & `logo_reveal` gaps audit found |
-| **Tổng tool MCP** | | **82** (66 gốc + 3 P0 + 4 P1 + 3 P2 + 4 P3 + 2 P2.5) | | Mục tiêu cuối: 66 + 19 = 85 tool — còn 3 slots |
+| **Tổng tool MCP** | | **85** (66 gốc + 3 P0 + 4 P1 + 6 P2 + 4 P3 + 2 P2.5) | ✅ **target reached** | Đã đạt mục tiêu 85 tool |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -137,9 +137,9 @@ Claude:
 | 2.1 | `query_tglt_asset_library` | Search 144k assets catalog theo category/type/keyword/owner/ext. Local — đọc `assets.json` (64MB) cache trong session. Mark `online` flag cho mỗi result (asset có thể trên volume chưa mount). Incremental scan: dừng khi đủ `limit`. | `[x] DONE 2026-05-23` | `src/library/catalogQuery.ts` |
 | 2.2 | `mogrtify_existing_aep` | Open .aep external, autoExpose text Source Text + first shape fill colour, export MOGRT, close + restore prior project. Safety: refuse-on-dirty (force để override). Cùng gotchas export_as_mogrt. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/libraryGenerators.ts` |
 | 2.3 | `audit_library_coverage` | Audit 10 element thông dụng (lower_third, callout, infographic, transition, end_card, logo_reveal, subscribe, quote, divider, animated_bg) → ok/thin/missing per element + recommendations. Local — dùng summary.json. `mogrtOnly` option restrict count vào type=mogrt. | `[x] DONE 2026-05-23` | `src/library/catalogQuery.ts` (auditCoverage) |
-| 2.4 | `create_lower_third_v2` | **SKIP** — audit `mogrtOnly` cho thấy lower_third đã có 138 MOGRT (ok), không cần build. | `[~] SKIPPED (audit OK)` | _(defer)_ |
-| 2.5 | `create_callout_v2` | **SKIP** — callout_popup đã có 117 MOGRT (ok), không cần build. | `[~] SKIPPED (audit OK)` | _(defer)_ |
-| 2.6 | `create_infographic_bar` | **SKIP** — infographic đã có 1415 MOGRT (ok), không cần build. | `[~] SKIPPED (audit OK)` | _(defer)_ |
+| 2.4 | `create_lower_third_v2` | TGLT-branded lower-third (BG bar + name + subtitle) với slide-in animation; 3 EG (Name, Subtitle, Bar Color). One-shot build+export. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/templateCardsGenerators.ts` |
+| 2.5 | `create_callout_v2` | TGLT callout box + text với pop-in scale animation; 2 EG (Callout Text, Box Color). | `[x] DONE 2026-05-23` | same |
+| 2.6 | `create_infographic_bar` | Animated bar chart (label + bar growing left→right + value text); 3 EG (Label, Value, Bar Color). | `[x] DONE 2026-05-23` | same |
 
 **Audit findings (đã action):** mogrtOnly cho thấy 2 element MISSING (0 MOGRT trong category):
 - `end_card` (intro_outro): 1406 file total nhưng 0 MOGRT — chủ yếu là `.aep` / `.aegraphic` / `.mp4`.

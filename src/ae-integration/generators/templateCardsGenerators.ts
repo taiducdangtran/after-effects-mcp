@@ -338,3 +338,401 @@ export function generateCreateLogoRevealMogrt(params: {
     '});'
   ].join('\n');
 }
+
+// ============================================================================
+// 2.4 — create_lower_third_v2
+// ============================================================================
+//
+// Lower-third with slide-in animation. Wraps the manual scaffold used in the
+// Phase 1 production-flow test into a one-shot tool. Default layout is the
+// TGLT lower-third pattern (background bar + name + subtitle), positioned in
+// the lower-left third of the frame.
+
+export function generateCreateLowerThirdV2(params: {
+  compName?: string;
+  width?: number;
+  height?: number;
+  frameRate?: number;
+  duration?: number;
+  nameText?: string;
+  subtitleText?: string;
+  backgroundColor?: [number, number, number]; // bar fill, default brand primary
+  textColor?: [number, number, number];        // name + subtitle fill, default white
+  headingFont?: string;
+  bodyFont?: string;
+  autoExport?: boolean;
+  outputFolder?: string;
+  templateName?: string;
+}): string {
+  const compName     = escapeString(params.compName     || 'TGLT_LowerThird');
+  const w            = Math.round(params.width  || 1920);
+  const h            = Math.round(params.height || 1080);
+  const fps          = params.frameRate || 30;
+  const dur          = params.duration || 5;
+  const nameText     = escapeString(params.nameText     || 'Nguyễn Văn A');
+  const subtitleText = escapeString(params.subtitleText || 'Chuyên gia');
+  const bgCol        = rgb01Array(params.backgroundColor || [0.784, 0.063, 0.188]);
+  const txCol        = rgb01Array(params.textColor       || [1, 1, 1]);
+  const headingFont  = escapeString(params.headingFont || 'SVN-Gilroy');
+  const bodyFont     = escapeString(params.bodyFont    || 'BeVietnamPro-Regular');
+  const autoExport   = params.autoExport !== false ? 'true' : 'false';
+  const outputFolder = escapeString(params.outputFolder || DEFAULT_MOGRT_FOLDER);
+  const templateName = escapeString(params.templateName || params.compName || 'TGLT Lower Third');
+
+  return [
+    'app.beginSuppressDialogs();',
+    'function sanitizeName(s) { return String(s).replace(/[\\/\\\\:\\*\\?"<>\\|]/g, "_"); }',
+    '',
+    'var compNameStr = "' + compName + '";',
+    'for (var i = app.project.numItems; i >= 1; i--) {',
+    '  var it = app.project.item(i);',
+    '  if (it instanceof CompItem && it.name === compNameStr) it.remove();',
+    '}',
+    'var comp = app.project.items.addComp(compNameStr, ' + w + ', ' + h + ', 1, ' + dur + ', ' + fps + ');',
+    'comp.openInViewer();',
+    '',
+    '// ─── BG bar shape (rounded rect) ────────────────────────────────────────',
+    'var bgCol = ' + bgCol + ';',
+    'var bar = comp.layers.addShape();',
+    'bar.name = "BG Bar";',
+    'var barGroup = bar.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group");',
+    'barGroup.name = "BarShape";',
+    'var barGc = barGroup.property("ADBE Vectors Group");',
+    'var barRect = barGc.addProperty("ADBE Vector Shape - Rect");',
+    'var barW = Math.round(comp.width * 0.42);',
+    'var barH = Math.round(comp.height * 0.13);',
+    'barRect.property("ADBE Vector Rect Size").setValue([barW, barH]);',
+    'try { barRect.property("ADBE Vector Rect Roundness").setValue(Math.min(20, barH / 4)); } catch (eR) {}',
+    'var barFill = barGc.addProperty("ADBE Vector Graphic - Fill");',
+    'barFill.property("ADBE Vector Fill Color").setValue([bgCol[0], bgCol[1], bgCol[2], 1]);',
+    '',
+    '// Position + slide-in (left → settle in lower-left third)',
+    'var barPos = bar.property("ADBE Transform Group").property("ADBE Position");',
+    'var barX = Math.round(comp.width * 0.30);',
+    'var barY = Math.round(comp.height * 0.83);',
+    'barPos.setValueAtTime(0,   [-barW, barY]);',
+    'barPos.setValueAtTime(0.6, [barX, barY]);',
+    '',
+    '// ─── Name text (heading) ────────────────────────────────────────────────',
+    'var nameLayer = comp.layers.addText("' + nameText + '");',
+    'nameLayer.name = "Name";',
+    'var nameDoc = nameLayer.property("ADBE Text Properties").property("ADBE Text Document").value;',
+    'try { nameDoc.font = "' + headingFont + '"; } catch (eF1) {}',
+    'nameDoc.fontSize = Math.round(comp.height * 0.05);',
+    'var txCol = ' + txCol + ';',
+    'nameDoc.fillColor = [txCol[0], txCol[1], txCol[2]];',
+    'nameDoc.justification = ParagraphJustification.LEFT_JUSTIFY;',
+    'nameLayer.property("ADBE Text Properties").property("ADBE Text Document").setValue(nameDoc);',
+    'var namePos = nameLayer.property("ADBE Transform Group").property("ADBE Position");',
+    'var nameX = barX - barW * 0.45;',
+    'var nameY = barY - barH * 0.20;',
+    'namePos.setValueAtTime(0,   [-barW, nameY]);',
+    'namePos.setValueAtTime(0.6, [nameX, nameY]);',
+    '',
+    '// ─── Subtitle text (body) ───────────────────────────────────────────────',
+    'var subLayer = comp.layers.addText("' + subtitleText + '");',
+    'subLayer.name = "Subtitle";',
+    'var subDoc = subLayer.property("ADBE Text Properties").property("ADBE Text Document").value;',
+    'try { subDoc.font = "' + bodyFont + '"; } catch (eF2) {}',
+    'subDoc.fontSize = Math.round(comp.height * 0.028);',
+    'subDoc.fillColor = [txCol[0], txCol[1], txCol[2]];',
+    'subDoc.justification = ParagraphJustification.LEFT_JUSTIFY;',
+    'subLayer.property("ADBE Text Properties").property("ADBE Text Document").setValue(subDoc);',
+    'var subPos = subLayer.property("ADBE Transform Group").property("ADBE Position");',
+    'var subY = barY + barH * 0.20;',
+    'subPos.setValueAtTime(0,   [-barW, subY]);',
+    'subPos.setValueAtTime(0.6, [nameX, subY]);',
+    '',
+    '// Auto-expose 3 EG properties',
+    'var exposed = [];',
+    'var attempts = [',
+    '  { p: nameLayer.property("ADBE Text Properties").property("ADBE Text Document"), label: "Name" },',
+    '  { p: subLayer.property("ADBE Text Properties").property("ADBE Text Document"),  label: "Subtitle" },',
+    '  { p: barFill.property("ADBE Vector Fill Color"),                                  label: "Bar Color" }',
+    '];',
+    'for (var ai = 0; ai < attempts.length; ai++) {',
+    '  var a = attempts[ai]; var ca = false;',
+    '  try { ca = a.p.canAddToMotionGraphicsTemplate(comp); } catch (eC) {}',
+    '  if (ca) { try { a.p.addToMotionGraphicsTemplateAs(comp, a.label); exposed.push(a.label); } catch (eA) {} }',
+    '}',
+    'var egCount = comp.motionGraphicsTemplateControllerCount;',
+    '',
+    'var exportResult = null;',
+    'if (' + autoExport + ') {',
+    '  var folder = new Folder("' + outputFolder + '");',
+    '  if (!folder.exists) { folder.create(); }',
+    '  if (folder.exists) {',
+    '    var tmplName = sanitizeName("' + templateName + '");',
+    '    try { comp.motionGraphicsTemplateName = tmplName; } catch (eN) {}',
+    '    var ok = false;',
+    '    try { ok = comp.exportAsMotionGraphicsTemplate(true, folder.fsName); } catch (eE) {}',
+    '    var outFile = new File(folder.fsName + "/" + tmplName + ".mogrt");',
+    '    exportResult = { exportReturned: !!ok, templateName: tmplName, filePath: outFile.fsName, fileExists: outFile.exists, fileSize: outFile.exists ? outFile.length : 0 };',
+    '  }',
+    '}',
+    'app.endSuppressDialogs(false);',
+    '({ compName: compNameStr, width: ' + w + ', height: ' + h + ', frameRate: ' + fps + ', duration: ' + dur + ', layers: 3, exposedCount: egCount, exposedProperties: exposed, autoExport: ' + autoExport + ', output: exportResult });'
+  ].join('\n');
+}
+
+// ============================================================================
+// 2.5 — create_callout_v2
+// ============================================================================
+//
+// Annotation callout: dim semi-transparent box with text, anchored above a
+// point of interest. Pop-in via scale animation (no setTemporalEaseAtKey on
+// Scale — bug #13 family — linear keyframes are fine for a 0.3 s pop).
+
+export function generateCreateCalloutV2(params: {
+  compName?: string;
+  width?: number;
+  height?: number;
+  frameRate?: number;
+  duration?: number;
+  text?: string;
+  boxColor?: [number, number, number]; // rgb, default near-black
+  boxOpacity?: number;                  // 0..100, default 80
+  textColor?: [number, number, number];
+  bodyFont?: string;
+  positionX?: number;                   // pixel x for the callout anchor; default centred
+  positionY?: number;                   // pixel y; default 35% from top
+  autoExport?: boolean;
+  outputFolder?: string;
+  templateName?: string;
+}): string {
+  const compName     = escapeString(params.compName     || 'TGLT_Callout');
+  const w            = Math.round(params.width  || 1920);
+  const h            = Math.round(params.height || 1080);
+  const fps          = params.frameRate || 30;
+  const dur          = params.duration || 3;
+  const text         = escapeString(params.text         || 'Nhấn vào đây');
+  const boxCol       = rgb01Array(params.boxColor       || [0.059, 0.067, 0.082]);
+  const boxOpacity   = params.boxOpacity != null ? params.boxOpacity : 80;
+  const txCol        = rgb01Array(params.textColor      || [1, 1, 1]);
+  const bodyFont     = escapeString(params.bodyFont     || 'BeVietnamPro-Regular');
+  const posX         = params.positionX != null ? Math.round(params.positionX) : Math.round((params.width || 1920) / 2);
+  const posY         = params.positionY != null ? Math.round(params.positionY) : Math.round((params.height || 1080) * 0.35);
+  const autoExport   = params.autoExport !== false ? 'true' : 'false';
+  const outputFolder = escapeString(params.outputFolder || DEFAULT_MOGRT_FOLDER);
+  const templateName = escapeString(params.templateName || params.compName || 'TGLT Callout');
+
+  return [
+    'app.beginSuppressDialogs();',
+    'function sanitizeName(s) { return String(s).replace(/[\\/\\\\:\\*\\?"<>\\|]/g, "_"); }',
+    '',
+    'var compNameStr = "' + compName + '";',
+    'for (var i = app.project.numItems; i >= 1; i--) {',
+    '  var it = app.project.item(i);',
+    '  if (it instanceof CompItem && it.name === compNameStr) it.remove();',
+    '}',
+    'var comp = app.project.items.addComp(compNameStr, ' + w + ', ' + h + ', 1, ' + dur + ', ' + fps + ');',
+    'comp.openInViewer();',
+    '',
+    '// ─── Box shape (rounded rect) ────────────────────────────────────────────',
+    'var boxCol = ' + boxCol + ';',
+    'var box = comp.layers.addShape();',
+    'box.name = "Callout Box";',
+    'var bgGroup = box.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group");',
+    'bgGroup.name = "BoxShape";',
+    'var bgGc = bgGroup.property("ADBE Vectors Group");',
+    'var bgRect = bgGc.addProperty("ADBE Vector Shape - Rect");',
+    'var boxW = Math.round(comp.width * 0.25);',
+    'var boxH = Math.round(comp.height * 0.09);',
+    'bgRect.property("ADBE Vector Rect Size").setValue([boxW, boxH]);',
+    'try { bgRect.property("ADBE Vector Rect Roundness").setValue(Math.min(24, boxH / 3)); } catch (eR) {}',
+    'var bgFill = bgGc.addProperty("ADBE Vector Graphic - Fill");',
+    'bgFill.property("ADBE Vector Fill Color").setValue([boxCol[0], boxCol[1], boxCol[2], 1]);',
+    'box.property("ADBE Transform Group").property("ADBE Position").setValue([' + posX + ', ' + posY + ']);',
+    'box.property("ADBE Transform Group").property("ADBE Opacity").setValue(' + boxOpacity + ');',
+    '',
+    '// Pop-in: scale 0 → 100% in 0.3s (linear keyframes — see bug #13)',
+    'var boxScale = box.property("ADBE Transform Group").property("ADBE Scale");',
+    'boxScale.setValueAtTime(0,   [0,   0]);',
+    'boxScale.setValueAtTime(0.3, [100, 100]);',
+    '',
+    '// ─── Text inside box ────────────────────────────────────────────────────',
+    'var txCol = ' + txCol + ';',
+    'var txt = comp.layers.addText("' + text + '");',
+    'txt.name = "Callout Text";',
+    'var tdoc = txt.property("ADBE Text Properties").property("ADBE Text Document").value;',
+    'try { tdoc.font = "' + bodyFont + '"; } catch (eF) {}',
+    'tdoc.fontSize = Math.round(comp.height * 0.032);',
+    'tdoc.fillColor = [txCol[0], txCol[1], txCol[2]];',
+    'tdoc.justification = ParagraphJustification.CENTER_JUSTIFY;',
+    'txt.property("ADBE Text Properties").property("ADBE Text Document").setValue(tdoc);',
+    'txt.property("ADBE Transform Group").property("ADBE Position").setValue([' + posX + ', ' + posY + ' + 8]);',
+    'var txtOpacity = txt.property("ADBE Transform Group").property("ADBE Opacity");',
+    'txtOpacity.setValueAtTime(0,   0);',
+    'txtOpacity.setValueAtTime(0.3, 100);',
+    '',
+    '// Auto-expose 2 EG properties',
+    'var exposed = [];',
+    'var att = [',
+    '  { p: txt.property("ADBE Text Properties").property("ADBE Text Document"), label: "Callout Text" },',
+    '  { p: bgFill.property("ADBE Vector Fill Color"),                            label: "Box Color" }',
+    '];',
+    'for (var ai = 0; ai < att.length; ai++) {',
+    '  var a = att[ai]; var ca = false;',
+    '  try { ca = a.p.canAddToMotionGraphicsTemplate(comp); } catch (eC) {}',
+    '  if (ca) { try { a.p.addToMotionGraphicsTemplateAs(comp, a.label); exposed.push(a.label); } catch (eA) {} }',
+    '}',
+    'var egCount = comp.motionGraphicsTemplateControllerCount;',
+    '',
+    'var exportResult = null;',
+    'if (' + autoExport + ') {',
+    '  var folder = new Folder("' + outputFolder + '");',
+    '  if (!folder.exists) { folder.create(); }',
+    '  if (folder.exists) {',
+    '    var tmplName = sanitizeName("' + templateName + '");',
+    '    try { comp.motionGraphicsTemplateName = tmplName; } catch (eN) {}',
+    '    var ok = false;',
+    '    try { ok = comp.exportAsMotionGraphicsTemplate(true, folder.fsName); } catch (eE) {}',
+    '    var outFile = new File(folder.fsName + "/" + tmplName + ".mogrt");',
+    '    exportResult = { exportReturned: !!ok, templateName: tmplName, filePath: outFile.fsName, fileExists: outFile.exists, fileSize: outFile.exists ? outFile.length : 0 };',
+    '  }',
+    '}',
+    'app.endSuppressDialogs(false);',
+    '({ compName: compNameStr, width: ' + w + ', height: ' + h + ', frameRate: ' + fps + ', duration: ' + dur + ', layers: 2, exposedCount: egCount, exposedProperties: exposed, autoExport: ' + autoExport + ', output: exportResult });'
+  ].join('\n');
+}
+
+// ============================================================================
+// 2.6 — create_infographic_bar
+// ============================================================================
+//
+// Animated bar chart: a single bar grows left → right from 0 to 100% width
+// over 1 second, with a label above and a value/percentage on the right side
+// of the bar. We animate the bar's Scale.X (Scale[0]) from 0 to 100 — Scale
+// is multi-dim spatial, so per bug #13 we use linear keyframes only.
+
+export function generateCreateInfographicBar(params: {
+  compName?: string;
+  width?: number;
+  height?: number;
+  frameRate?: number;
+  duration?: number;
+  labelText?: string;
+  valueText?: string;
+  barColor?: [number, number, number];
+  backgroundColor?: [number, number, number];
+  headingFont?: string;
+  bodyFont?: string;
+  autoExport?: boolean;
+  outputFolder?: string;
+  templateName?: string;
+}): string {
+  const compName     = escapeString(params.compName     || 'TGLT_InfographicBar');
+  const w            = Math.round(params.width  || 1920);
+  const h            = Math.round(params.height || 1080);
+  const fps          = params.frameRate || 30;
+  const dur          = params.duration || 4;
+  const labelText    = escapeString(params.labelText    || 'Tiết kiệm điện');
+  const valueText    = escapeString(params.valueText    || '85%');
+  const barCol       = rgb01Array(params.barColor       || [0.784, 0.063, 0.188]);
+  const bgCol        = rgb01Array(params.backgroundColor || [0.059, 0.067, 0.082]);
+  const headingFont  = escapeString(params.headingFont || 'SVN-Gilroy');
+  const bodyFont     = escapeString(params.bodyFont    || 'BeVietnamPro-Regular');
+  const autoExport   = params.autoExport !== false ? 'true' : 'false';
+  const outputFolder = escapeString(params.outputFolder || DEFAULT_MOGRT_FOLDER);
+  const templateName = escapeString(params.templateName || params.compName || 'TGLT Infographic Bar');
+
+  return [
+    'app.beginSuppressDialogs();',
+    'function sanitizeName(s) { return String(s).replace(/[\\/\\\\:\\*\\?"<>\\|]/g, "_"); }',
+    '',
+    'var compNameStr = "' + compName + '";',
+    'for (var i = app.project.numItems; i >= 1; i--) {',
+    '  var it = app.project.item(i);',
+    '  if (it instanceof CompItem && it.name === compNameStr) it.remove();',
+    '}',
+    'var comp = app.project.items.addComp(compNameStr, ' + w + ', ' + h + ', 1, ' + dur + ', ' + fps + ');',
+    'comp.openInViewer();',
+    '',
+    '// Background solid',
+    'var bgCol = ' + bgCol + ';',
+    'comp.layers.addSolid([bgCol[0], bgCol[1], bgCol[2]], "Background", comp.width, comp.height, 1);',
+    '',
+    '// ─── Bar shape: anchor at left edge so Scale.X grows from there ─────────',
+    'var barCol = ' + barCol + ';',
+    'var barW = Math.round(comp.width * 0.55);',
+    'var barH = Math.round(comp.height * 0.08);',
+    'var bar = comp.layers.addShape();',
+    'bar.name = "Bar";',
+    'var bGroup = bar.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group");',
+    'bGroup.name = "BarShape";',
+    'var bGc = bGroup.property("ADBE Vectors Group");',
+    'var bRect = bGc.addProperty("ADBE Vector Shape - Rect");',
+    'bRect.property("ADBE Vector Rect Size").setValue([barW, barH]);',
+    '// Shift the rect right by half its width so the layer\\\'s anchor sits at',
+    '// the LEFT edge of the rect — scaling X from 0 then grows rightwards.',
+    'bRect.property("ADBE Vector Rect Position").setValue([barW / 2, 0]);',
+    'try { bRect.property("ADBE Vector Rect Roundness").setValue(Math.min(8, barH / 4)); } catch (eR) {}',
+    'var bFill = bGc.addProperty("ADBE Vector Graphic - Fill");',
+    'bFill.property("ADBE Vector Fill Color").setValue([barCol[0], barCol[1], barCol[2], 1]);',
+    '',
+    'var barX = Math.round(comp.width * 0.20);',
+    'var barY = Math.round(comp.height * 0.55);',
+    'bar.property("ADBE Transform Group").property("ADBE Position").setValue([barX, barY]);',
+    '',
+    '// Grow: scale.x 0 → 100 over first 1.2s; scale.y stays 100.',
+    'var barScale = bar.property("ADBE Transform Group").property("ADBE Scale");',
+    'barScale.setValueAtTime(0,   [0,   100]);',
+    'barScale.setValueAtTime(1.2, [100, 100]);',
+    '',
+    '// ─── Label text above the bar ───────────────────────────────────────────',
+    'var label = comp.layers.addText("' + labelText + '");',
+    'label.name = "Label";',
+    'var ldoc = label.property("ADBE Text Properties").property("ADBE Text Document").value;',
+    'try { ldoc.font = "' + headingFont + '"; } catch (eF1) {}',
+    'ldoc.fontSize = Math.round(comp.height * 0.05);',
+    'ldoc.fillColor = [1, 1, 1];',
+    'ldoc.justification = ParagraphJustification.LEFT_JUSTIFY;',
+    'label.property("ADBE Text Properties").property("ADBE Text Document").setValue(ldoc);',
+    'label.property("ADBE Transform Group").property("ADBE Position").setValue([barX, barY - barH * 1.8]);',
+    '',
+    '// ─── Value text at the right end of the bar ─────────────────────────────',
+    'var value = comp.layers.addText("' + valueText + '");',
+    'value.name = "Value";',
+    'var vdoc = value.property("ADBE Text Properties").property("ADBE Text Document").value;',
+    'try { vdoc.font = "' + bodyFont + '"; } catch (eF2) {}',
+    'vdoc.fontSize = Math.round(comp.height * 0.06);',
+    'vdoc.fillColor = [1, 1, 1];',
+    'vdoc.justification = ParagraphJustification.RIGHT_JUSTIFY;',
+    'value.property("ADBE Text Properties").property("ADBE Text Document").setValue(vdoc);',
+    'value.property("ADBE Transform Group").property("ADBE Position").setValue([barX + barW + 40, barY + barH * 0.35]);',
+    'var valOpacity = value.property("ADBE Transform Group").property("ADBE Opacity");',
+    'valOpacity.setValueAtTime(0,   0);',
+    'valOpacity.setValueAtTime(1.2, 0);',
+    'valOpacity.setValueAtTime(1.5, 100);',
+    '',
+    '// Auto-expose 3 EG properties',
+    'var exposed = [];',
+    'var att = [',
+    '  { p: label.property("ADBE Text Properties").property("ADBE Text Document"), label: "Label" },',
+    '  { p: value.property("ADBE Text Properties").property("ADBE Text Document"), label: "Value" },',
+    '  { p: bFill.property("ADBE Vector Fill Color"),                                label: "Bar Color" }',
+    '];',
+    'for (var ai = 0; ai < att.length; ai++) {',
+    '  var a = att[ai]; var ca = false;',
+    '  try { ca = a.p.canAddToMotionGraphicsTemplate(comp); } catch (eC) {}',
+    '  if (ca) { try { a.p.addToMotionGraphicsTemplateAs(comp, a.label); exposed.push(a.label); } catch (eA) {} }',
+    '}',
+    'var egCount = comp.motionGraphicsTemplateControllerCount;',
+    '',
+    'var exportResult = null;',
+    'if (' + autoExport + ') {',
+    '  var folder = new Folder("' + outputFolder + '");',
+    '  if (!folder.exists) { folder.create(); }',
+    '  if (folder.exists) {',
+    '    var tmplName = sanitizeName("' + templateName + '");',
+    '    try { comp.motionGraphicsTemplateName = tmplName; } catch (eN) {}',
+    '    var ok = false;',
+    '    try { ok = comp.exportAsMotionGraphicsTemplate(true, folder.fsName); } catch (eE) {}',
+    '    var outFile = new File(folder.fsName + "/" + tmplName + ".mogrt");',
+    '    exportResult = { exportReturned: !!ok, templateName: tmplName, filePath: outFile.fsName, fileExists: outFile.exists, fileSize: outFile.exists ? outFile.length : 0 };',
+    '  }',
+    '}',
+    'app.endSuppressDialogs(false);',
+    '({ compName: compNameStr, width: ' + w + ', height: ' + h + ', frameRate: ' + fps + ', duration: ' + dur + ', layers: 4, exposedCount: egCount, exposedProperties: exposed, autoExport: ' + autoExport + ', output: exportResult });'
+  ].join('\n');
+}
