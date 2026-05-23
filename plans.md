@@ -16,10 +16,10 @@
 |---|---|---:|---|---|
 | **Phase 0** — Validator + EG foundation | ✅ **DONE** 2026-05-22 | 3/3 | `6362d2b` | All 3 tool verified E2E trên AE 26.2.1x2 |
 | **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` + _(pending)_ | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
-| **Phase 2** — Asset library integration | ⏸ pending | 0/6 | — | query TGLT 5.302 MOGRT, mogrtify .aep, audit coverage |
+| **Phase 2** — Asset library integration | ✅ **DONE (core)** 2026-05-23 | 3/6 | _(pending)_ | 3 core tool verified live. 2.4–2.6 conditional skipped — audit chứng minh library ≥80% mogrtOnly OK, chỉ end_card + logo_reveal thiếu MOGRT |
 | **Phase 3** — Brand kit + Premiere-aware | ⏸ pending | 0/4 | — | brand-kit.json, apply_brand_kit, match Premiere sequence |
 | **Phase 4** — Skill TGLT integration | ⏸ pending | 0/3 | — | Mở rộng tglt-graphics-mogrt, tạo tglt-ae-from-idea, update MEMORY.md |
-| **Tổng tool MCP** | | **72** (65 gốc + 3 Phase 0 + 4 Phase 1) | | Mục tiêu cuối: 65 + 20 = 85 tool |
+| **Tổng tool MCP** | | **75** (65 gốc + 3 Phase 0 + 4 Phase 1 + 3 Phase 2) | | Mục tiêu cuối: 65 + 20 = 85 tool |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -133,19 +133,47 @@ Claude:
 
 | # | Tool | Mô tả | Trạng thái | File dự kiến |
 |---|---|---|---|---|
-| 2.1 | `query_tglt_asset_library` | Tích hợp với skill `tglt-asset-library` có sẵn — query theo category/keyword, trả về top-K MOGRT/AE phù hợp | `[ ] TODO` | `src/tools/library/asset-query.ts` |
-| 2.2 | `mogrtify_existing_aep` | Convert 1 file `.aep` có sẵn → `.mogrt` (chạy validator + expose properties default + export) | `[ ] TODO` | `src/tools/library/mogrtify.ts` |
-| 2.3 | `audit_library_coverage` | So sánh 10 element thông dụng (lower-third, callout, infographic, transition, end-card, logo-reveal, subscribe, quote, divider, animated-bg) với library → liệt kê element nào còn THIẾU | `[ ] TODO` | scripts/audit-coverage.ts (manual run) |
-| 2.4 | `create_lower_third_v2` | **Chỉ build nếu 2.3 báo lower-third library thiếu/yếu.** Fix flaw em phát hiện (name không render) | `[ ] TODO conditional` | `src/tools/templates/lower-third-v2.ts` |
-| 2.5 | `create_callout_v2` | **Build conditional theo 2.3.** Mũi tên + box text + chỉ vào điểm | `[ ] TODO conditional` | `src/tools/templates/callout.ts` |
-| 2.6 | `create_infographic_bar` | **Build conditional theo 2.3.** Bar chart animated reveal | `[ ] TODO conditional` | `src/tools/templates/infographic-bar.ts` |
+| 2.1 | `query_tglt_asset_library` | Search 144k assets catalog theo category/type/keyword/owner/ext. Local — đọc `assets.json` (64MB) cache trong session. Mark `online` flag cho mỗi result (asset có thể trên volume chưa mount). Incremental scan: dừng khi đủ `limit`. | `[x] DONE 2026-05-23` | `src/library/catalogQuery.ts` |
+| 2.2 | `mogrtify_existing_aep` | Open .aep external, autoExpose text Source Text + first shape fill colour, export MOGRT, close + restore prior project. Safety: refuse-on-dirty (force để override). Cùng gotchas export_as_mogrt. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/libraryGenerators.ts` |
+| 2.3 | `audit_library_coverage` | Audit 10 element thông dụng (lower_third, callout, infographic, transition, end_card, logo_reveal, subscribe, quote, divider, animated_bg) → ok/thin/missing per element + recommendations. Local — dùng summary.json. `mogrtOnly` option restrict count vào type=mogrt. | `[x] DONE 2026-05-23` | `src/library/catalogQuery.ts` (auditCoverage) |
+| 2.4 | `create_lower_third_v2` | **SKIP** — audit `mogrtOnly` cho thấy lower_third đã có 138 MOGRT (ok), không cần build. | `[~] SKIPPED (audit OK)` | _(defer)_ |
+| 2.5 | `create_callout_v2` | **SKIP** — callout_popup đã có 117 MOGRT (ok), không cần build. | `[~] SKIPPED (audit OK)` | _(defer)_ |
+| 2.6 | `create_infographic_bar` | **SKIP** — infographic đã có 1415 MOGRT (ok), không cần build. | `[~] SKIPPED (audit OK)` | _(defer)_ |
+
+**Audit findings (chuẩn cho future P2 generator nếu cần):** mogrtOnly cho thấy 2 element MISSING (0 MOGRT trong category):
+- `end_card` (intro_outro): 1406 file total nhưng 0 MOGRT — chủ yếu là `.aep` / `.aegraphic` / `.mp4`.
+- `logo_reveal`: chỉ 13 file total, 0 MOGRT.
+
+Đề xuất generator P2.5: `create_end_card_mogrt`, `create_logo_reveal_mogrt` — defer cho đến khi có nhu cầu cụ thể từ pipeline.
 
 **Lưu ý:** Tasks 2.4–2.6 KHÔNG nhất thiết phải làm. Chỉ build nếu audit 2.3 chứng minh library thiếu. Default assumption: library đủ cho ≥70% case.
 
 ### Tiêu chí xong Phase 2
-- [ ] Query library trả về asset đúng trong < 2s
-- [ ] Convert 1 `.aep` mẫu (vd: `library/09_LOGO_REVEAL/Water Logo Reveal.aep`) thành `.mogrt` thành công, mở được trong Premiere
-- [ ] Audit report rõ ràng những gap nào còn lại trong library
+- [x] Query library trả về asset đúng trong < 2s — ✅ cold load 230ms (64MB JSON), filter ~8ms, query end-to-end <300ms
+- [x] Convert 1 `.aep` mẫu thành `.mogrt` thành công — ✅ verified với `/private/tmp/mogrtify-target.aep` (text+shape) → `Mogrtify Target Test.mogrt` 17321 bytes, autoExpose 2 properties, restore prior project clean
+- [x] Audit report rõ ràng những gap nào còn lại trong library — ✅ default 10/10 ok, mogrtOnly 8/10 ok + 2 missing (end_card + logo_reveal) — recommendation actionable
+
+### Lessons learned (Phase 2 — catalog + mogrtify)
+1. **Catalog ở `/Volumes/Hi/.../catalog/`** (TGLT-specific). Path hardcode + env override `TGLT_CATALOG_PATH`. Schema chuẩn ở `catalog.schema.json`.
+2. **64MB JSON load OK trong session.** Cold load 230ms, filter 8ms. Module-scope cache invalidate qua `mtimeMs`. Không cần ijson streaming cho size này.
+3. **Online/offline asymmetry rất lớn:** trong 144k assets, chỉ ~7k online trên /Volumes/Hi. Phần lớn MOGRT trên /Volumes/TGDG* offline. → `includeOffline` default `true` + per-asset `online` flag, không hide offline matches.
+4. **Incremental online scan**: walk sorted matches, check `existsSync` từng cái cho đến đủ `limit`. Tránh stat hàng nghìn entry khi category to (overlay_vfx 6494).
+5. **Tool MCP architecture cho local tool**: thêm `localHandler?: (args)=>Promise<any>` vào TOOLS entry. Dispatcher check `localHandler` trước → bypass AE bridge. Generator vẫn dùng cho AE tools (Phase 0-1 + Phase 2.2).
+6. **mogrtify safety**: refuse-on-dirty là RIGHT default. Người dùng có project chưa save mà tool open project khác = mất data. `force=true` opt-in để discard explicitly. Sau export: `app.project.close(DO_NOT_SAVE_CHANGES)` luôn — không bao giờ mutate file `.aep` nguồn trên đĩa.
+7. **AutoExpose 2-branch (text Source Text + shape fill)** đủ cho ≥60% .aep template thông dụng. Saber Light.aep (toàn solid + PNG) miss đúng cả 2 branch → 0 expose → tool surface egCount=0 error, không silent fail.
+
+### Production-flow test record Phase 2 (2026-05-23, AE 26.2.1x2)
+
+| Tool | Test | Kết quả |
+|---|---|---|
+| query_tglt_asset_library | `category=lower_third type=mogrt limit=5` | 138 totalMatches, top 5 = PVH social platform variants (Facebook/Instagram/TikTok/Twitch/Twitter Lower Third) |
+| query_tglt_asset_library | `keyword=neon owner=TGLT` | 0 matches (correct — TGLT-owned không có asset "neon") |
+| query_tglt_asset_library | `category=transition includeOffline=false limit=5` | 5 online trong 409 scanned (incremental dừng đúng lúc) |
+| audit_library_coverage | defaults | 10/10 ok — library default cực đầy đủ |
+| audit_library_coverage | mogrtOnly=true | 8/10 ok, missing: end_card (0 MOGRT trong 1406 intro_outro) + logo_reveal (0 MOGRT trong 13 total) |
+| mogrtify_existing_aep | dirty project + force=false | ✅ refused đúng spec với error rõ |
+| mogrtify_existing_aep | target.aep clean + autoExpose | ✅ exposed 2 props (BG Bar Fill Color + Hello Mogrtify Source Text), MOGRT 17321 bytes, prior restored clean |
+| mogrtify_existing_aep | Saber Light.aep (solids only) | ✅ surface egCount=0 error đúng (không silent fail), prior vẫn restored |
 
 ---
 

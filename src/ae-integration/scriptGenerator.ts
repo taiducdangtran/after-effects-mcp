@@ -133,6 +133,11 @@ export {
   generateGetOutputFolder
 } from './generators/exportGenerators.js';
 
+// Library/mogrtify generators (Phase 2 of TGLT pipeline)
+export {
+  generateMogrtifyExistingAep
+} from './generators/libraryGenerators.js';
+
 // Helpers (for direct use if needed)
 export {
   escapeString,
