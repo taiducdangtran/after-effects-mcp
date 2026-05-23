@@ -80,8 +80,15 @@ export {
   generateReorderEffects,
   generateCopyEffects,
   generateListEffects,
+  generateApplyLumetri,
   getEffectTemplates
 } from './generators/effectsGenerators.js';
+
+// Mask + track matte generators (Phase 5a — editor-grade core)
+export {
+  generateAddMask,
+  generateSetTrackMatte
+} from './generators/maskGenerators.js';
 
 // Template generators
 export {

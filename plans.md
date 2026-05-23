@@ -20,7 +20,9 @@
 | **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | _(pending)_ | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
 | **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | `a001b16` + premiere `0620a86` | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory + arithmetic typo fix from meta-test |
 | **Phase 2.5** — Template card generators (fill audit gaps) | ✅ **DONE** 2026-05-23 | 2/2 | _(pending)_ | `create_end_card_mogrt` + `create_logo_reveal_mogrt` — close `end_card` & `logo_reveal` gaps audit found |
-| **Tổng tool MCP** | | **85** (66 gốc + 3 P0 + 4 P1 + 6 P2 + 4 P3 + 2 P2.5) | ✅ **target reached** | Đã đạt mục tiêu 85 tool |
+| **Phase 2.6** — Generator v2 (lower_third / callout / infographic_bar) | ✅ **DONE** 2026-05-23 | 3/3 | `cb7b1ea` | `create_lower_third_v2` + `create_callout_v2` + `create_infographic_bar` — bản nâng cấp brand-aware |
+| **Phase 5a** — Editor-grade P0 (mask / track matte / Lumetri) | ✅ **DONE** 2026-05-23 | 3/3 | _(pending)_ | Smoke verified live AE 26.2.1: add_mask rect+ellipse+feather, set_track_matte ALPHA matte-source detect đúng, apply_lumetri 13/13 props OK. 3 bug fix giữa chừng (xem decision log) |
+| **Tổng tool MCP** | | **93** (90 cũ + 3 P5a: `add_mask` / `set_track_matte` / `apply_lumetri`) | 🎯 next: Phase 5b (~+4 tool) | Smoke verified live |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -269,6 +271,77 @@ End-to-end pipeline với 4K 59.94fps comp matching Premiere "Sequence dựng of
 
 ---
 
+## PHASE 5 — Editor-grade core (2026-05-23 → ETA 2–3 ngày)
+
+**Mục tiêu:** Đóng 4 gap blocker production từ audit "đủ chưa cho editor pro" (2026-05-23). Sau Phase 5, AE-MCP cover ~95% việc editor TGLT làm tay hằng ngày cho cả 3 style (A showcase / B presenter / C TVC).
+
+### Bối cảnh audit
+
+Audit 2026-05-23 cho thấy 90 tool hiện tại đã chắc tay khâu layout / keyframe / MOGRT, nhưng **4 nhóm trống** đang buộc editor mở AE thao tác tay:
+
+1. **Masking & Track Matte** — lower-third blur viền, reveal text qua mask, vignette callout
+2. **Lumetri / Color grading nâng cao** — Style B da người + Style C tông TVC thương hiệu
+3. **Keying** — green screen sản phẩm Style C
+4. **Text Animator + Range Selector** — stagger title, animated quote, news chyron
+
+Cộng thêm 6 gap "vừa" (tracking/stabilize, audio, shape advanced, 3D, render batch, replace_footage_in_all_comps).
+
+### Phase 5a — P0 (đang triển khai)
+
+| # | Tool | Mô tả ngắn | File dự kiến | Trạng thái |
+|---|---|---|---|---|
+| 5a.1 | `add_mask` | Tạo mask cho layer: shape (rect/ellipse/path bezier points) + feather + mode (Add/Subtract/Intersect/Lighten/Darken/Difference) + invert. ES3 dùng `layer.Masks.addProperty("ADBE Mask Atom")` + set `maskShape`. | `src/ae-integration/generators/maskGenerators.ts` (mới) | `[ ] WIP` |
+| 5a.2 | `set_track_matte` | Set track matte trên layer N với layer (N-1) làm matte; type = Alpha / Alpha Inverted / Luma / Luma Inverted. ES3 set `layer.trackMatteType`. | `maskGenerators.ts` | `[ ] WIP` |
+| 5a.3 | `apply_lumetri` | Áp ADBE SynthAperture (Lumetri Color) với section: Basic (exposure/contrast/highlights/shadows/whites/blacks/saturation/temp/tint), Creative (look intensity), Curves, HSL Secondary (key color + denoise/blur), Vignette. | mở rộng `effectsGenerators.ts` + template mới | `[ ] WIP` |
+| 5a.4 | ~~`apply_lut`~~ DEFERRED → 5b | ExtendScript notoriously can't `setValue(File(...))` cho effect "Apply Color LUT" property. Defer sang 5b: thử approach Lumetri `Input LUT` slot trong Basic Correction (chưa verify). | — | `[~] DEFERRED 2026-05-23` |
+
+### Phase 5b — P1 (sau khi P0 verified)
+
+| # | Tool | Mô tả ngắn |
+|---|---|---|
+| 5b.1 | `apply_ultra_key` | ADBE Ultra Key — key color picker + matte cleanup (shrink/grow/feather) + spill suppression strength |
+| 5b.2 | `set_text_animator_range` | Tạo Animator với Range Selector (start/end/offset) + property (position/scale/rotation/opacity); auto stagger |
+| 5b.3 | `apply_warp_stabilizer` | ADBE WarpStabilizer + config smoothness/method (subspace/perspective)/crop less or stabilize-only |
+| 5b.4 | `import_audio` + `audio_levels_keyframe` + `audio_ducking` | Audio chain cho BGM dưới voice; merge thành 1 phase task vì cùng nhóm |
+
+### Phase 5c — P2 (defer nếu hết budget)
+
+| # | Tool | Mô tả ngắn |
+|---|---|---|
+| 5c.1 | `add_shape_trim_paths` | Trim Paths cho stroke draw-on infographic |
+| 5c.2 | `add_shape_repeater` | Repeater cho pattern background |
+| 5c.3 | `render_queue_batch` | Multi-output module: ProRes master + H264 16:9 + H264 9:16 cùng comp |
+
+### Tiêu chí xong Phase 5
+
+- [x] **5a.1–5a.3** verified E2E trên AE 26.2.1 (2026-05-23): add_mask rect+ellipse+feather, set_track_matte ALPHA, apply_lumetri 13 prop full payload
+- [ ] **5a.4** apply_lut — deferred Phase 5b
+- [ ] Có ít nhất 1 use case end-to-end: tạo lower-third → add_mask (feather 20px) → apply_lumetri (creative look) → export MOGRT → import Premiere round-trip OK
+- [ ] Documentation: README cập nhật tool count (90 → 93 sau 5a, → ~100 sau 5b/c); skill `tglt-graphics-mogrt` link tới mask + lumetri pattern
+- [ ] Branch `fix/ae-mcp-smoke-bugs` chưa push — commit Phase 5 thành 2-3 commit riêng (P0, P1, doc)
+
+### Reload workflow nhắc lại (từ memory)
+
+Sau khi sửa `generators/*.ts` hoặc `host.jsx`, bắt buộc:
+1. `npm run build`
+2. `pkill -f "node.*stdio-server"`
+3. CEP panel **Reload** (không phải Reconnect — Reconnect không re-load host.jsx)
+4. Smoke test 1 lệnh trước khi chạy tool mới
+
+### Decision log Phase 5
+
+| Date | Decision | Rationale |
+|---|---|---|
+| 2026-05-23 | Chọn 4 tool P0 (mask / track matte / lumetri / LUT) trước, không làm Ultra Key cùng đợt | Mask + Lumetri đụng MỌI style; Ultra Key chỉ Style C ~10% project — defer |
+| 2026-05-23 | Lumetri dùng 1 tool monolithic `apply_lumetri` với param section thay vì 5 tool nhỏ | Editor AE quen thao tác Lumetri như 1 panel, không tách ra; 1 tool dễ apply preset hơn |
+| 2026-05-23 | `add_mask` không expose toàn bộ bezier handles ở v1 — chỉ rect/ellipse + path points | Bezier handles UX phức tạp, defer; rect/ellipse + path points cover 90% use case lower-third/callout |
+| 2026-05-23 | Lumetri matchName: `ADBE Lumetri` (KHÔNG phải `ADBE SynthAperture`) | SynthAperture là internal name của Premiere Pro Lumetri; AE Lumetri có matchName riêng. Smoke test phát hiện qua error "Can not add a property" |
+| 2026-05-23 | Lumetri property tree là FLAT — section headers ("Basic Correction", "Creative", "Vignette") là dummy property cùng cấp với "Exposure"/"Contrast"/v.v. | Đoán ban đầu là nested groups (như Premiere) đã sai. Solution: walk top-level properties, track section header gặp lần cuối, build map (section\|name) → 1-based index. AE 26.2.1 verified 79 entries cho Lumetri |
+| 2026-05-23 | Không check `canSetValue` trước khi `setValue` cho Lumetri property | `canSetValue` false-positive trả `false` cho Lumetri controls — gọi setValue trực tiếp + try/catch ổn hơn |
+| 2026-05-23 | Vignette Amount param range = `-5..+5` (không phải `-100..+100` như Premiere) | AE expose stops, Premiere expose percent. Tool description đã clarify; param ngoài range → entry trong `errors` field |
+
+---
+
 ## RISKS & MITIGATIONS
 
 | Risk | Mitigation |
@@ -290,8 +363,11 @@ End-to-end pipeline với 4K 59.94fps comp matching Premiere "Sequence dựng of
 | Phase 2 — Library integration | 1.5 ngày | 4 ngày |
 | Phase 3 — Brand kit | 1 ngày | 5 ngày |
 | Phase 4 — Skill integration | 0.5 ngày | **5.5 ngày** |
+| Phase 5a — Editor-grade P0 (mask + matte + lumetri + LUT) | 1 ngày | 6.5 ngày |
+| Phase 5b — Editor-grade P1 (ultra key + text animator + stab + audio) | 1.5 ngày | 8 ngày |
+| Phase 5c — Editor-grade P2 (trim/repeater + batch render) | 0.5 ngày | **8.5 ngày** |
 
-**Tổng: 5-6 ngày** (vs plan nguyên gốc 7 ngày — giảm nhờ tận dụng library + Premiere MCP có sẵn)
+**Tổng: 5-6 ngày** (Phase 0–4) + **3 ngày** Phase 5 = **~8.5 ngày** đạt full editor-grade.
 
 ---
 
@@ -346,3 +422,4 @@ End-to-end pipeline với 4K 59.94fps comp matching Premiere "Sequence dựng of
 | Date | Change | By |
 |---|---|---|
 | 2026-05-22 | Plan v1 created from deep research findings | Claude (Opus 4.7) |
+| 2026-05-23 | Phase 5 added — editor-grade core (4 gap blocker: mask / lumetri / keying / text animator) sau audit "đủ chưa cho editor pro" | Claude (Opus 4.7 1M) |

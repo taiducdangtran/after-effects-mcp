@@ -577,3 +577,149 @@ export function getEffectTemplates(): Record<string, string> {
   }
   return templates;
 }
+
+// ============================================
+// Phase 5a — Lumetri Color (matchName: ADBE Lumetri in AE)
+// ============================================
+
+/**
+ * Apply Lumetri Color effect with structured params per section:
+ *   - basic:    exposure, contrast, highlights, shadows, whites, blacks,
+ *               saturation, temperature, tint
+ *   - creative: intensity, sharpen, vibrance, fadedFilm
+ *   - vignette: amount, midpoint, roundness, feather
+ *
+ * MatchName in AE 24+ is "ADBE Lumetri" (NOT "ADBE SynthAperture" — that's
+ * Premiere's internal name). Smoke-verified 2026-05-23 on AE 26.x.
+ *
+ * Each setter is wrapped in try/catch so a name mismatch degrades gracefully
+ * instead of throwing the whole script. Result includes `appliedProperties`
+ * array — empty array = none of the property names matched (probe needed).
+ *
+ * Defaults — when a param is omitted, that property is NOT set, preserving
+ * AE's default. Only explicitly passed values are pushed to AE.
+ */
+export function generateApplyLumetri(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  basic?: {
+    exposure?: number;       // stops, -5 to +5
+    contrast?: number;       // -100 to +100
+    highlights?: number;
+    shadows?: number;
+    whites?: number;
+    blacks?: number;
+    saturation?: number;     // 0 to 200, 100 = unchanged
+    temperature?: number;    // -100 to +100
+    tint?: number;           // -100 to +100
+  };
+  creative?: {
+    intensity?: number;      // 0 to 200, 100 = unchanged
+    sharpen?: number;        // -100 to +100
+    vibrance?: number;       // -100 to +100
+    fadedFilm?: number;      // 0 to 100
+  };
+  vignette?: {
+    amount?: number;         // -100 to +100
+    midpoint?: number;       // 0 to 100
+    roundness?: number;      // -100 to +100
+    feather?: number;        // 0 to 100
+  };
+}): string {
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var lumetri = effects.addProperty("ADBE Lumetri");\n';
+  script += 'if (!lumetri) {\n';
+  script += '  throw new Error("Failed to add Lumetri Color (ADBE Lumetri). AE may be missing the plugin.");\n';
+  script += '}\n';
+
+  // AE Lumetri has a FLAT property tree — sections like "Basic Correction"
+  // and "Creative" are dummy header properties at the same level as the real
+  // controls (Exposure, Contrast, ...). To disambiguate duplicate names
+  // (Saturation/Temperature/Tint appear in multiple sections), we walk the
+  // properties once, track the current section header, and build a
+  // (section|name) → 1-based index map.
+  script += 'var SECTION_HEADERS = { "Basic Correction":1, "Creative":1, "Curves":1, "Color Wheels":1, "HSL Secondary":1, "Vignette":1, "SpeedGrade Custom":1, "Legacy Tone And Saturation":1, "Embedded LUTs":1 };\n';
+  script += 'var sectionMap = {};\n';
+  script += 'var currentSection = "";\n';
+  script += 'for (var gi = 1; gi <= lumetri.numProperties; gi++) {\n';
+  script += '  try {\n';
+  script += '    var pn = lumetri(gi).name;\n';
+  script += '    if (SECTION_HEADERS[pn]) {\n';
+  script += '      currentSection = pn;\n';
+  script += '    } else if (currentSection !== "" && pn !== "" && pn !== " ") {\n';
+  script += '      var k = currentSection + "|" + pn;\n';
+  // First occurrence wins — later duplicates within the same section are
+  // distinct controls we don't expose yet.
+  script += '      if (sectionMap[k] === undefined) sectionMap[k] = gi;\n';
+  script += '    }\n';
+  script += '  } catch (e) {}\n';
+  script += '}\n';
+
+  // Helper inline: set a property by (section, name) via the index map.
+  const setNested = (sectionName: string, propName: string, value: number): string => {
+    const key = sectionName + '|' + propName;
+    let s = '';
+    s += 'try {\n';
+    s += '  var idx = sectionMap["' + escapeString(key) + '"];\n';
+    s += '  if (idx === undefined) { errors.push("' + escapeString(key) + ':no-map"); }\n';
+    s += '  else {\n';
+    s += '    var p = lumetri(idx);\n';
+    s += '    if (!p) { errors.push("' + escapeString(key) + ':null-prop@" + idx); }\n';
+    s += '    else {\n';
+    s += '      p.setValue(' + value + ');\n';
+    s += '      appliedProps.push("' + escapeString(key) + '");\n';
+    s += '    }\n';
+    s += '  }\n';
+    s += '} catch (e) { errors.push("' + escapeString(key) + ':" + (e.message || String(e))); }\n';
+    return s;
+  };
+
+  script += 'var appliedProps = [];\n';
+  script += 'var errors = [];\n';
+
+  if (params.basic) {
+    const b = params.basic;
+    if (typeof b.exposure === 'number')    script += setNested('Basic Correction', 'Exposure', b.exposure);
+    if (typeof b.contrast === 'number')    script += setNested('Basic Correction', 'Contrast', b.contrast);
+    if (typeof b.highlights === 'number')  script += setNested('Basic Correction', 'Highlights', b.highlights);
+    if (typeof b.shadows === 'number')     script += setNested('Basic Correction', 'Shadows', b.shadows);
+    if (typeof b.whites === 'number')      script += setNested('Basic Correction', 'Whites', b.whites);
+    if (typeof b.blacks === 'number')      script += setNested('Basic Correction', 'Blacks', b.blacks);
+    if (typeof b.saturation === 'number')  script += setNested('Basic Correction', 'Saturation', b.saturation);
+    if (typeof b.temperature === 'number') script += setNested('Basic Correction', 'Temperature', b.temperature);
+    if (typeof b.tint === 'number')        script += setNested('Basic Correction', 'Tint', b.tint);
+  }
+
+  if (params.creative) {
+    const c = params.creative;
+    if (typeof c.intensity === 'number')   script += setNested('Creative', 'Intensity', c.intensity);
+    if (typeof c.sharpen === 'number')     script += setNested('Creative', 'Sharpen', c.sharpen);
+    if (typeof c.vibrance === 'number')    script += setNested('Creative', 'Vibrance', c.vibrance);
+    if (typeof c.fadedFilm === 'number')   script += setNested('Creative', 'Faded Film', c.fadedFilm);
+  }
+
+  if (params.vignette) {
+    const v = params.vignette;
+    if (typeof v.amount === 'number')      script += setNested('Vignette', 'Amount', v.amount);
+    if (typeof v.midpoint === 'number')    script += setNested('Vignette', 'Midpoint', v.midpoint);
+    if (typeof v.roundness === 'number')   script += setNested('Vignette', 'Roundness', v.roundness);
+    if (typeof v.feather === 'number')     script += setNested('Vignette', 'Feather', v.feather);
+  }
+
+  script += generateResultObject({
+    effectName: 'lumetri.name',
+    effectIndex: 'lumetri.propertyIndex',
+    appliedProperties: 'appliedProps',
+    appliedCount: 'appliedProps.length',
+    errors: 'errors'
+  });
+
+  return wrapInUndoGroup(script, 'Apply Lumetri Color');
+}
