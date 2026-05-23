@@ -92,6 +92,21 @@
 3. **Call này INVALIDATE comp reference.** AE flatten/duplicate comp nội bộ → mọi `comp.*` SAU export ném `ReferenceError: Object is invalid`. Phải capture `comp.name` + `motionGraphicsTemplateControllerCount` vào biến TRƯỚC khi gọi.
 4. **comp 0 property exposed → AE trả `false` (từ chối export) khi dialog bị suppress**, để lại thư mục `.mogrt` rỗng. Generator surface `egWarning` + `success:false`.
 5. **Export ghi project sidecar tạm cạnh project gốc** (`<proj>.<pid>.<n>.aep`). Nếu folder project không ghi được (vd project mở từ `/tmp` đã bị xoá) → fail. Project phải save ở folder ghi được.
+6. **AE bind filename = `motionGraphicsTemplateName`** — không thể đặt filename trên đĩa khác display name trong Premiere. Tool nhận cả `fileName` + `templateName` nhưng `templateName` luôn WINS (override fileName). Doc đã clarify trong description.
+
+### Production-flow test record (2026-05-23, AE 26.2.1x2 + Premiere 26.2.2)
+Lower-third TGLT thật (1920×1080, 5s @30fps, font SVN-Gilroy + BeVietnamPro-Regular, brand color #C81030, 3 layers shape+text+text, animation slide-in, 3 EG controls):
+
+| Stage | Output | Size | Wall time |
+|---|---|---:|---:|
+| validate_for_mogrt_export | 0 errors / 0 warnings / 2 info (L4 font local, L6 ver compat) | — | ~200ms |
+| export_as_mogrt | `TGLT Lower Third — Chuyen Gia.mogrt` (em-dash Unicode) | 89.2 KB | ~600ms |
+| render_composition Lossless | `tglt_lt_lossless.mov` | 13.68 MB | 2698ms |
+| render_composition H.264 15Mbps | `tglt_lt_h264_15mbps.mp4` | 0.51 MB | 2560ms |
+| import_mogrt → Premiere SANDBOX | clip "TGLT Lower Third — Chuyen Gia" | — | — |
+| MOGRT clientControls inspect | 3 controls (Bar Color type=4, Subtitle type=6, Name type=6) | — | — |
+
+Unicode em-dash + dấu tiếng Việt ("Nguyễn", "Chuyên gia", "lò nướng") round-trip qua AE→zip→Premiere import→clientControls 100% không corrupt. Render time ~2.6s cho comp 5s 1080p là acceptable. `otherQueuedRestored:0` consistently — không touch user queue.
 
 ### Pattern orchestration (không cần build tool, Claude làm)
 
