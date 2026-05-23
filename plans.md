@@ -161,6 +161,8 @@ Claude:
 5. **Tool MCP architecture cho local tool**: thêm `localHandler?: (args)=>Promise<any>` vào TOOLS entry. Dispatcher check `localHandler` trước → bypass AE bridge. Generator vẫn dùng cho AE tools (Phase 0-1 + Phase 2.2).
 6. **mogrtify safety**: refuse-on-dirty là RIGHT default. Người dùng có project chưa save mà tool open project khác = mất data. `force=true` opt-in để discard explicitly. Sau export: `app.project.close(DO_NOT_SAVE_CHANGES)` luôn — không bao giờ mutate file `.aep` nguồn trên đĩa.
 7. **AutoExpose 2-branch (text Source Text + shape fill)** đủ cho ≥60% .aep template thông dụng. Saber Light.aep (toàn solid + PNG) miss đúng cả 2 branch → 0 expose → tool surface egCount=0 error, không silent fail.
+8. **Mogrtify file lớn mất nhiều phút.** Verified live: "Minimal Titles Pack" 28MB / 1272 items → mogrtify ~4 phút. Client default timeout 90s trong file-communicator quá ngắn — cần raise cao hơn cho template package lớn. Server-side hoạt động đúng (response file vẫn được write sau khi client đã timeout). Caller nên pass timeout phù hợp với file size.
+9. **Modal dialog từ external .aep có thể block CEP bridge polling.** Khi mogrtify open .aep có dependency missing (font, plugin), AE có thể pop modal mà `beginSuppressDialogs` không cover được. Triệu chứng: bridge folder có command stuck + ping timeout. Resolution: user dismiss modal trong AE GUI; tool sẽ resume bình thường (verified case "Minimal Titles Pack" — eventually no modal, just slow).
 
 ### Production-flow test record Phase 2 (2026-05-23, AE 26.2.1x2)
 
@@ -174,6 +176,7 @@ Claude:
 | mogrtify_existing_aep | dirty project + force=false | ✅ refused đúng spec với error rõ |
 | mogrtify_existing_aep | target.aep clean + autoExpose | ✅ exposed 2 props (BG Bar Fill Color + Hello Mogrtify Source Text), MOGRT 17321 bytes, prior restored clean |
 | mogrtify_existing_aep | Saber Light.aep (solids only) | ✅ surface egCount=0 error đúng (không silent fail), prior vẫn restored |
+| mogrtify_existing_aep + Premiere import | "Minimal Titles Pack" 28MB / 1272 items, comp idx=1 (9 layers) | ✅ ~4 phút render, MOGRT 252KB với 5 fill-color controls (font Montserrat-Bold, only ADBE Fill effect), import vào Premiere SANDBOX OK với clip name "Minimal Title 01 (TGLT)"; client timeout 180s không đủ cho file lớn (server hoạt động đúng) |
 
 ---
 
