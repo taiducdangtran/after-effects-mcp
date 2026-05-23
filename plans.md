@@ -17,9 +17,9 @@
 | **Phase 0** — Validator + EG foundation | ✅ **DONE** 2026-05-22 | 3/3 | `6362d2b` | All 3 tool verified E2E trên AE 26.2.1x2 |
 | **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` + _(pending)_ | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
 | **Phase 2** — Asset library integration | ✅ **DONE (core)** 2026-05-23 | 3/6 | _(pending)_ | 3 core tool verified live. 2.4–2.6 conditional skipped — audit chứng minh library ≥80% mogrtOnly OK, chỉ end_card + logo_reveal thiếu MOGRT |
-| **Phase 3** — Brand kit + Premiere-aware | ⏸ pending | 0/4 | — | brand-kit.json, apply_brand_kit, match Premiere sequence |
+| **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | _(pending)_ | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
 | **Phase 4** — Skill TGLT integration | ⏸ pending | 0/3 | — | Mở rộng tglt-graphics-mogrt, tạo tglt-ae-from-idea, update MEMORY.md |
-| **Tổng tool MCP** | | **75** (65 gốc + 3 Phase 0 + 4 Phase 1 + 3 Phase 2) | | Mục tiêu cuối: 65 + 20 = 85 tool |
+| **Tổng tool MCP** | | **79** (65 gốc + 3 P0 + 4 P1 + 3 P2 + 4 P3) | | Mục tiêu cuối: 65 + 20 = 85 tool |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -188,14 +188,35 @@ Claude:
 
 | # | Tool | Mô tả | Trạng thái | File dự kiến |
 |---|---|---|---|---|
-| 3.1 | Tạo `~/tglt-brand-kit.json` | Schema: logo path, primary color (#C81030), secondary color, fonts (SVN-Gilroy / Be Vietnam Pro), intro/outro template path | `[ ] TODO` | `~/tglt-brand-kit.json` |
-| 3.2 | `apply_brand_kit_tglt` | Đọc brand-kit.json + inject vào comp đang active (set màu solid, đổi font text, replace logo) | `[ ] TODO` | `src/tools/brand/apply-kit.ts` |
-| 3.3 | `match_premiere_sequence_settings` | Cross-MCP: gọi `premiere-pro-mcp.get_sequence_settings()` → set AE comp settings match (width/height/fps) | `[ ] TODO` | `src/tools/brand/match-sequence.ts` |
-| 3.4 | `set_default_font_tglt` | Đảm bảo font TGLT có trong AE font list, fallback nếu không có | `[ ] TODO` | `src/tools/brand/font-defaults.ts` |
+| 3.1 | Tạo `~/tglt-brand-kit.json` | Schema: brand, fullName, version, colors (primary/secondary/accent/white/black với hex + rgb01), fonts (heading/body/mono với postScriptName + fallback), logo (primary/white), templates (intro/outro), subBrands. Outside-repo (user-specific) — default `~/tglt-brand-kit.json`, override `TGLT_BRAND_KIT_PATH`. | `[x] DONE 2026-05-23` | `~/tglt-brand-kit.json` (user-side); loader `src/library/brandKit.ts` |
+| 3.2 | `apply_brand_kit_tglt` | localHandler đọc brand-kit, build script qua `generateApplyBrandKit`, execute. Heuristic: text fontSize >= headingMinSize (default 36) → heading font; else body font. Shape: snap first fill colour của mỗi shape layer về primary. `scope: fonts \| colors \| all`. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/brandGenerators.ts` |
+| 3.3 | `match_premiere_sequence_settings` | Pure generator nhận width/height/frameRate/pixelAspectRatio/duration → set comp.* properties. Cross-MCP orchestration (gọi premiere-mcp lấy settings trước) là responsibility của Claude orchestrator, không bake vào tool. | `[x] DONE 2026-05-23` | same |
+| 3.4 | `set_default_font_tglt` (probe) | `app.fonts.getFontsByPostScriptName(name)` + check `app.fonts.missingOrSubstitutedFonts` set. 3 outcome: `installed` / `substituted` / `not_installed`. Default probe brand-kit fonts. | `[x] DONE 2026-05-23` | same |
+| 3.5 | `get_brand_kit` (utility) | Trả về full brand kit JSON cho Claude orchestrator inspect. Local — không touch AE. | `[x] DONE 2026-05-23` | same |
 
 ### Tiêu chí xong Phase 3
-- [ ] Tạo MOGRT mới mặc định màu/font TGLT, không cần tự nhớ tham số
-- [ ] Comp AE auto-match Premiere sequence đang mở (vd: Premiere 9:16 → comp AE cũng 9:16)
+- [x] Tạo MOGRT mới mặc định màu/font TGLT, không cần tự nhớ tham số — ✅ `apply_brand_kit_tglt` set fonts + colors trên comp từ brand-kit; verified live: text Helvetica → SVN-Gilroy heading + BeVietnamPro-Regular body, shape fill xanh → primary red [0.784,0.063,0.188]
+- [x] Comp AE auto-match Premiere sequence đang mở — ✅ `match_premiere_sequence_settings` verified live: 640×360/30fps → 1920×1080/30fps, `allMatch: true`. Orchestrator gọi `premiere-pro-mcp.get_active_sequence()` để lấy params, rồi pass vào tool.
+
+### Lessons learned (Phase 3 — brand-kit + font probing)
+1. **Font probe via TextDocument round-trip không reliable.** `doc.font = "Anything"` + setValue + read-back returns "Anything" verbatim cho random strings, nhưng silent-substitute cho display names ("Be Vietnam Pro"). False positive đáng kể trong test đầu (NonexistentFontXYZ báo available:true).
+2. **Authoritative API: `app.fonts.missingOrSubstitutedFonts`** (AE 2024+). Combined với `app.fonts.getFontsByPostScriptName(name).length`:
+   - length 0 → never referenced → `not_installed`
+   - length > 0 && in missingOrSubstituted → AE đang fake → `substituted`
+   - length > 0 && not in missingOrSubstituted → `installed`
+3. **`app.fonts.allFonts` includes EVERY font ever referenced** by any open project, kể cả missing. Membership alone không đủ proof of install. Project artifact "ghost" font names tích lũy qua session.
+4. **`technology` field trên FontObject không phải installed-vs-missing flag.** Distribution rộng (12412/12413/12414/12415) nhưng cả installed (BeVietnamPro 12413, SVN-Gilroy 12412) lẫn missing (NonexistentFontXYZ 12412) lẫn quái lạ (Helvetica 12413, Menlo-Regular 12413 nhưng MenloRegular 12412). Nó là format hint, không reliable cho probe.
+5. **PostScript name vs display name khác nhau.** `Be Vietnam Pro` (display) vs `BeVietnamPro-Regular` (PostScript). Brand kit MUST dùng PostScript name. Plain-English name fail probe đúng.
+6. **localHandler ctx pattern:** dispatcher pass `{ communicator }` qua arg thứ 2 của localHandler. Pure-local tool ignore ctx; hybrid tool (cần load config local + run JSX) gọi `ctx.communicator.executeScript(generatedScript)`. Cho phép kiến trúc sạch — generator pure, MCP wrapper logic ở stdio-server.
+
+### Production-flow test record Phase 3 (2026-05-23, AE 26.2.1x2)
+
+| Tool | Test | Kết quả |
+|---|---|---|
+| get_brand_kit | load `~/tglt-brand-kit.json` | brand=TGLT, 5 colors, 3 fonts loaded |
+| set_default_font_tglt | probe 8 fonts (4 valid PostScript + 4 invalid/missing) | 4 installed, 1 substituted (MenloRegular sai PostScript), 3 not_installed. 0 false-positive. |
+| match_premiere_sequence_settings | comp 640×360/30fps → 1920×1080/30fps PAR 1.0 | allMatch=true, comp.width/height/frameRate/pixelAspect đều updated |
+| apply_brand_kit_tglt | comp test với Helvetica heading 56pt + Helvetica body 18pt + shape fill xanh | 3 changes: Headline font → SVN-Gilroy (size 56 >= 36), Body → BeVietnamPro-Regular, BG Bar fill → primary red. Read-back verify đúng. |
 
 ---
 

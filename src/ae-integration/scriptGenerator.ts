@@ -138,6 +138,13 @@ export {
   generateMogrtifyExistingAep
 } from './generators/libraryGenerators.js';
 
+// Brand-kit + Premiere-aware generators (Phase 3 of TGLT pipeline)
+export {
+  generateProbeFonts,
+  generateApplyBrandKit,
+  generateMatchSequenceSettings
+} from './generators/brandGenerators.js';
+
 // Helpers (for direct use if needed)
 export {
   escapeString,
