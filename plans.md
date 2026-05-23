@@ -20,7 +20,7 @@
 | **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | _(pending)_ | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
 | **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | `a001b16` + premiere `0620a86` | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory + arithmetic typo fix from meta-test |
 | **Phase 2.5** — Template card generators (fill audit gaps) | ✅ **DONE** 2026-05-23 | 2/2 | _(pending)_ | `create_end_card_mogrt` + `create_logo_reveal_mogrt` — close `end_card` & `logo_reveal` gaps audit found |
-| **Tổng tool MCP** | | **81** (65 gốc + 3 P0 + 4 P1 + 3 P2 + 4 P3 + 2 P2.5) | | Mục tiêu cuối: 65 + 20 = 85 tool — còn 4 slots |
+| **Tổng tool MCP** | | **82** (66 gốc + 3 P0 + 4 P1 + 3 P2 + 4 P3 + 2 P2.5) | | Mục tiêu cuối: 66 + 19 = 85 tool — còn 3 slots |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
