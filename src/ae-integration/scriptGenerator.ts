@@ -145,6 +145,12 @@ export {
   generateMatchSequenceSettings
 } from './generators/brandGenerators.js';
 
+// Template-card generators (Phase 2.5 — fill catalog gaps for end_card + logo_reveal)
+export {
+  generateCreateEndCardMogrt,
+  generateCreateLogoRevealMogrt
+} from './generators/templateCardsGenerators.js';
+
 // Helpers (for direct use if needed)
 export {
   escapeString,

@@ -18,8 +18,9 @@
 | **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` + _(pending)_ | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
 | **Phase 2** — Asset library integration | ✅ **DONE (core)** 2026-05-23 | 3/6 | _(pending)_ | 3 core tool verified live. 2.4–2.6 conditional skipped — audit chứng minh library ≥80% mogrtOnly OK, chỉ end_card + logo_reveal thiếu MOGRT |
 | **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | _(pending)_ | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
-| **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | _(skill commit pending in premiere-pro-mcp repo)_ | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory |
-| **Tổng tool MCP** | | **79** (65 gốc + 3 P0 + 4 P1 + 3 P2 + 4 P3) | | Mục tiêu cuối: 65 + 20 = 85 tool |
+| **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | `a001b16` + premiere `0620a86` | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory + arithmetic typo fix from meta-test |
+| **Phase 2.5** — Template card generators (fill audit gaps) | ✅ **DONE** 2026-05-23 | 2/2 | _(pending)_ | `create_end_card_mogrt` + `create_logo_reveal_mogrt` — close `end_card` & `logo_reveal` gaps audit found |
+| **Tổng tool MCP** | | **81** (65 gốc + 3 P0 + 4 P1 + 3 P2 + 4 P3 + 2 P2.5) | | Mục tiêu cuối: 65 + 20 = 85 tool — còn 4 slots |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -140,11 +141,24 @@ Claude:
 | 2.5 | `create_callout_v2` | **SKIP** — callout_popup đã có 117 MOGRT (ok), không cần build. | `[~] SKIPPED (audit OK)` | _(defer)_ |
 | 2.6 | `create_infographic_bar` | **SKIP** — infographic đã có 1415 MOGRT (ok), không cần build. | `[~] SKIPPED (audit OK)` | _(defer)_ |
 
-**Audit findings (chuẩn cho future P2 generator nếu cần):** mogrtOnly cho thấy 2 element MISSING (0 MOGRT trong category):
+**Audit findings (đã action):** mogrtOnly cho thấy 2 element MISSING (0 MOGRT trong category):
 - `end_card` (intro_outro): 1406 file total nhưng 0 MOGRT — chủ yếu là `.aep` / `.aegraphic` / `.mp4`.
 - `logo_reveal`: chỉ 13 file total, 0 MOGRT.
 
-Đề xuất generator P2.5: `create_end_card_mogrt`, `create_logo_reveal_mogrt` — defer cho đến khi có nhu cầu cụ thể từ pipeline.
+**Status:** ✅ ĐÃ BUILD `create_end_card_mogrt` + `create_logo_reveal_mogrt` ở Phase 2.5 (2026-05-23). Library coverage giờ 10/10 elements OK qua tools built-in. Cả 2 generator one-shot: build comp → autoExpose properties → exportAsMotionGraphicsTemplate trong 1 call.
+
+**Phase 2.5 verified live (AE 26.2.1x2):**
+
+| Tool | Scenario | Output | Verified |
+|---|---|---|---|
+| create_end_card_mogrt | defaults HD | 96.1KB | 4 EG props (Title/Subtitle/Channel/Button Color), idempotent |
+| create_end_card_mogrt | 4K 6s custom text Fuji | 133.4KB | clientControls đúng, Vietnamese diacritics + em-dash giữ; Premiere SANDBOX import OK |
+| create_logo_reveal_mogrt | text "LOGO" placeholder HD | 80.9KB | 1 EG prop (Brand), logoSource=text |
+| create_logo_reveal_mogrt | real Fuji Smart PNG | 186.4KB | 1 EG prop, logoSource=file (imported), scale+opacity animation |
+
+**Bug found + fixed trong build:**
+12. `export` là reserved word ES3 — không dùng làm property key trong object literal. Renamed `export: exportResult` → `output: exportResult` ở cả 2 generator. SyntaxError "Illegal use of reserved word" surface ngay run đầu, fix nhanh.
+13. `setTemporalEaseAtKey` cho Scale (spatial multi-dim property) — parameter array length mismatch (AE expect 3 elements khi 3D-toggle, 2 khi 2D, dynamic). Same family bug #8. **Fix:** bỏ ease block cho logo Scale, dùng linear keyframes (acceptable cho 1s reveal). Comment in-code reference bug #8.
 
 **Lưu ý:** Tasks 2.4–2.6 KHÔNG nhất thiết phải làm. Chỉ build nếu audit 2.3 chứng minh library thiếu. Default assumption: library đủ cho ≥70% case.
 

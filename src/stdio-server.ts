@@ -1427,6 +1427,59 @@ const TOOLS = [
       required: ['width', 'height', 'frameRate']
     },
     generator: generators.generateMatchSequenceSettings
+  },
+
+  // ============================================
+  // PHASE 2.5 — TEMPLATE CARDS (fill catalog gaps)
+  // ============================================
+  // Audit (mogrtOnly:true) showed end_card and logo_reveal categories had 0
+  // MOGRTs across 144k assets. These two generators close that gap.
+  {
+    name: 'create_end_card_mogrt',
+    description: 'Build a TGLT end-card / outro composition (background solid + title + subtitle + channel name + CTA button shape with rounded corners), auto-expose 4 editable Essential Graphics properties (Title, Subtitle, Channel, Button Color), and (if autoExport=true, the default) export as MOGRT in one call. Idempotent — removes a prior comp of the same name before building. Defaults are TGLT brand (black bg, primary red button, SVN-Gilroy heading + BeVietnamPro-Regular body).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compName: { type: 'string', description: 'Composition name. Default "TGLT_EndCard".' },
+        width: { type: 'number', description: 'Default 1920' },
+        height: { type: 'number', description: 'Default 1080' },
+        frameRate: { type: 'number', description: 'Default 30' },
+        duration: { type: 'number', description: 'Seconds. Default 5.' },
+        titleText: { type: 'string', description: 'Default "Cảm ơn đã xem"' },
+        subtitleText: { type: 'string', description: 'Default "Subscribe để xem thêm video hay"' },
+        channelText: { type: 'string', description: 'Default "Thế Giới Lọc Tổng"' },
+        backgroundColor: { type: 'array', items: { type: 'number' }, description: 'RGB 0..1 triple. Default TGLT black [0.059,0.067,0.082].' },
+        buttonColor: { type: 'array', items: { type: 'number' }, description: 'RGB 0..1 triple. Default TGLT primary red [0.784,0.063,0.188].' },
+        headingFont: { type: 'string', description: 'PostScript name. Default "SVN-Gilroy".' },
+        bodyFont: { type: 'string', description: 'PostScript name. Default "BeVietnamPro-Regular".' },
+        autoExport: { type: 'boolean', description: 'Run exportAsMotionGraphicsTemplate inline after build. Default true.' },
+        outputFolder: { type: 'string', description: 'Where the .mogrt is written. Default ~/Documents/ae-mcp-output/mogrt.' },
+        templateName: { type: 'string', description: 'MOGRT template name shown in Premiere. Defaults to compName.' }
+      }
+    },
+    generator: generators.generateCreateEndCardMogrt
+  },
+  {
+    name: 'create_logo_reveal_mogrt',
+    description: 'Build a TGLT logo-reveal composition with a scale-up + fade-in animation over the first 1 second and a brand tagline that fades in after 1.2s. If logoPath is provided and exists, imports the PNG/SVG as the logo layer; otherwise uses a "LOGO" text placeholder. Auto-exposes the Brand text Source Text as an Essential Graphics property and (if autoExport=true) exports as MOGRT in one call. Default duration 3s.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compName: { type: 'string', description: 'Composition name. Default "TGLT_LogoReveal".' },
+        width: { type: 'number', description: 'Default 1920' },
+        height: { type: 'number', description: 'Default 1080' },
+        frameRate: { type: 'number', description: 'Default 30' },
+        duration: { type: 'number', description: 'Seconds. Default 3.' },
+        logoPath: { type: 'string', description: 'Absolute path to PNG/SVG logo. If missing/invalid, falls back to a text "LOGO" placeholder.' },
+        brandText: { type: 'string', description: 'Default "THẾ GIỚI LỌC TỔNG".' },
+        brandFont: { type: 'string', description: 'PostScript name. Default "SVN-Gilroy".' },
+        backgroundColor: { type: 'array', items: { type: 'number' }, description: 'RGB 0..1 triple. Default TGLT black [0.059,0.067,0.082].' },
+        autoExport: { type: 'boolean', description: 'Default true.' },
+        outputFolder: { type: 'string', description: 'Default ~/Documents/ae-mcp-output/mogrt.' },
+        templateName: { type: 'string', description: 'Default compName.' }
+      }
+    },
+    generator: generators.generateCreateLogoRevealMogrt
   }
 ];
 
