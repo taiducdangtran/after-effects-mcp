@@ -228,3 +228,96 @@ export function generateListProjectItems(params: { type?: string }): string {
 
   return script;
 }
+
+// ============================================================================
+// PHASE 6 — import_premiere_sequence (6.14)
+// ============================================================================
+//
+// Import a .prproj file into the current AE project. AE can import Premiere Pro
+// project files — sequences appear as CompItems in the project panel.
+//
+// Behaviour with beginSuppressDialogs:
+//   AE shows a "Choose Sequences" dialog when importing .prproj. When dialogs
+//   are suppressed, AE silently imports the FIRST sequence (or all, depending on
+//   AE version). The tool snapshots item IDs before/after to detect what was added.
+//
+// folderName: after import, moves new items into a named folder (creates if absent).
+// sequenceName: partial-match filter to identify the target composition name.
+
+export function generateImportPremiereSequence(params: {
+  path: string;
+  sequenceName?: string;
+  folderName?: string;
+}): string {
+  const seqFilter  = params.sequenceName ? '"' + escapeString(params.sequenceName) + '"' : 'null';
+  const folderName = params.folderName   ? '"' + escapeString(params.folderName)   + '"' : 'null';
+
+  let script = '';
+  script += generateProjectCheck();
+
+  script += [
+    'app.beginSuppressDialogs();',
+    '',
+    'var _ppPath = "' + escapeString(params.path) + '";',
+    'var _ppFile = new File(_ppPath);',
+    'if (!_ppFile.exists) {',
+    '  app.endSuppressDialogs(false);',
+    '  throw new Error("File not found: " + _ppPath);',
+    '}',
+    '',
+    '// Snapshot existing item IDs before import',
+    'var _beforeIds = {};',
+    'for (var _bi = 1; _bi <= app.project.numItems; _bi++) {',
+    '  _beforeIds[app.project.item(_bi).id] = true;',
+    '}',
+    '',
+    'var _importOpts = new ImportOptions(_ppFile);',
+    'try {',
+    '  app.project.importFile(_importOpts);',
+    '} catch (eImp) {',
+    '  app.endSuppressDialogs(false);',
+    '  throw new Error("Import failed: " + (eImp.message || String(eImp)));',
+    '}',
+    '',
+    '// Find destination folder (create if needed)',
+    'var _destFolder = null;',
+    'if (' + folderName + ') {',
+    '  for (var _fi = 1; _fi <= app.project.numItems; _fi++) {',
+    '    var _fChk = app.project.item(_fi);',
+    '    if (_fChk instanceof FolderItem && _fChk.name === ' + folderName + ') { _destFolder = _fChk; break; }',
+    '  }',
+    '  if (!_destFolder) _destFolder = app.project.items.addFolder(' + folderName + ');',
+    '}',
+    '',
+    '// Collect new items; move to folder if requested',
+    'var _newItems = [];',
+    'for (var _ni = 1; _ni <= app.project.numItems; _ni++) {',
+    '  var _nit = app.project.item(_ni);',
+    '  if (_beforeIds[_nit.id]) continue;',
+    '  var _nInfo = { id: _nit.id, name: _nit.name, type: "unknown", width: 0, height: 0, frameRate: 0, duration: 0 };',
+    '  if (_nit instanceof CompItem) {',
+    '    _nInfo.type = "composition";',
+    '    _nInfo.width = _nit.width; _nInfo.height = _nit.height;',
+    '    _nInfo.frameRate = _nit.frameRate; _nInfo.duration = _nit.duration;',
+    '  } else if (_nit instanceof FootageItem) { _nInfo.type = "footage"; }',
+    '  else if (_nit instanceof FolderItem)  { _nInfo.type = "folder"; }',
+    '  _newItems.push(_nInfo);',
+    '  if (_destFolder) { try { _nit.parentFolder = _destFolder; } catch (eMv) {} }',
+    '}',
+    '',
+    '// Filter by sequenceName if requested',
+    'var _seqFilter = ' + seqFilter + ';',
+    'var _matchedSeqs = [];',
+    'for (var _si2 = 0; _si2 < _newItems.length; _si2++) {',
+    '  var _nit2 = _newItems[_si2];',
+    '  if (_nit2.type === "composition" && (_seqFilter === null || _nit2.name.indexOf(_seqFilter) !== -1)) {',
+    '    _matchedSeqs.push(_nit2);',
+    '  }',
+    '}',
+    '',
+    'app.endSuppressDialogs(false);',
+    '({ path: _ppPath, importedCount: _newItems.length, imported: _newItems, matchedSequences: _matchedSeqs, folderCreated: !!_destFolder });'
+  ].join('\n');
+
+  return wrapInUndoGroup(script, 'Import Premiere Sequence');
+}

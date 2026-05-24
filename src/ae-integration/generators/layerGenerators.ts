@@ -1275,6 +1275,92 @@ export function generateSetCameraDepthOfField(params: {
  *
  * Refuses non-text layers. Setting the path implicitly enables Path Options.
  */
+// ============================================================================
+// PHASE 6 — replace_layer_with_comp (6.15)
+// ============================================================================
+//
+// Replaces the source of an AV layer with another project item (comp or footage)
+// using AVLayer.replaceSource(newItem, fixedDuration).
+//
+//   fixedDuration=true  → keep original layer duration (default — layer bar stays same length)
+//   fixedDuration=false → trim/extend layer to match new source duration
+//
+// Source lookup precedence: sourceCompId > sourceCompName > sourceItemId > sourceItemName
+
+export function generateReplaceLayerWithComp(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  sourceCompId?: number;
+  sourceCompName?: string;
+  sourceItemId?: number;
+  sourceItemName?: string;
+  fixedDuration?: boolean;
+}): string {
+  if (
+    params.sourceCompId === undefined &&
+    !params.sourceCompName &&
+    params.sourceItemId === undefined &&
+    !params.sourceItemName
+  ) {
+    return 'throw new Error("replace_layer_with_comp: provide sourceCompId, sourceCompName, sourceItemId, or sourceItemName");\n';
+  }
+
+  const fixed = params.fixedDuration !== false; // default true
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'if (!(layer instanceof AVLayer)) {\n';
+  script += '  throw new Error("replace_layer_with_comp: target must be an AV layer. Got: " + (layer ? layer.constructor.name : "null"));\n';
+  script += '}\n';
+
+  script += 'var newSource = null;\n';
+
+  if (params.sourceCompId !== undefined) {
+    script += 'for (var _si = 1; _si <= app.project.numItems; _si++) {\n';
+    script += '  var _it = app.project.item(_si);\n';
+    script += '  if (_it instanceof CompItem && _it.id === ' + params.sourceCompId + ') { newSource = _it; break; }\n';
+    script += '}\n';
+  } else if (params.sourceCompName) {
+    script += 'for (var _si = 1; _si <= app.project.numItems; _si++) {\n';
+    script += '  var _it = app.project.item(_si);\n';
+    script += '  if (_it instanceof CompItem && _it.name === "' + escapeString(params.sourceCompName) + '") { newSource = _it; break; }\n';
+    script += '}\n';
+  } else if (params.sourceItemId !== undefined) {
+    script += 'for (var _si = 1; _si <= app.project.numItems; _si++) {\n';
+    script += '  if (app.project.item(_si).id === ' + params.sourceItemId + ') { newSource = app.project.item(_si); break; }\n';
+    script += '}\n';
+  } else if (params.sourceItemName) {
+    script += 'for (var _si = 1; _si <= app.project.numItems; _si++) {\n';
+    script += '  if (app.project.item(_si).name === "' + escapeString(params.sourceItemName) + '") { newSource = app.project.item(_si); break; }\n';
+    script += '}\n';
+  }
+
+  script += 'if (!newSource) {\n';
+  script += '  throw new Error("replace_layer_with_comp: source item not found in project");\n';
+  script += '}\n';
+
+  script += 'var _oldName = layer.source ? layer.source.name : "unknown";\n';
+  script += 'var _oldId   = layer.source ? layer.source.id   : -1;\n';
+  script += 'layer.replaceSource(newSource, ' + fixed + ');\n';
+
+  script += generateResultObject({
+    success: 'true',
+    compName: 'comp.name',
+    layerName: 'layer.name',
+    layerIndex: 'layer.index',
+    oldSource: '{ id: _oldId, name: _oldName }',
+    newSource: '{ id: newSource.id, name: newSource.name }',
+    fixedDuration: String(fixed)
+  });
+
+  return wrapInUndoGroup(script, 'Replace Layer Source');
+}
+
 export function generateAddTextOnPath(params: {
   compId?: number;
   compName?: string;

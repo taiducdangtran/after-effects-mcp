@@ -736,3 +736,145 @@ export function generateCreateInfographicBar(params: {
     '({ compName: compNameStr, width: ' + w + ', height: ' + h + ', frameRate: ' + fps + ', duration: ' + dur + ', layers: 4, exposedCount: egCount, exposedProperties: exposed, autoExport: ' + autoExport + ', output: exportResult });'
   ].join('\n');
 }
+
+// ============================================================================
+// PHASE 6 — create_dual_aspect_mogrt (6.13)
+// ============================================================================
+//
+// Takes an existing comp (16:9 or any aspect) and produces TWO MOGRT files:
+//   (a) the original aspect — exported as-is
+//   (b) a vertical 9:16 version — comp duplicated, canvas resized to vertW×vertH,
+//       layer positions scaled proportionally (x * vertW/origW, y * vertH/origH)
+//
+// Limitation: only static Position values are scaled (keyframed positions keep
+// their original keyframe data). Recommend reviewing the vertical version in AE
+// after export. This mirrors Adobe's own auto-reframe which also needs manual QC.
+//
+// Export uses exportAsMotionGraphicsTemplate which INVALIDATES comp references.
+// We capture the vertical comp ID before any export to re-lookup it after.
+
+export function generateCreateDualAspectMogrt(params: {
+  compId?: number;
+  compName?: string;
+  vertWidth?: number;         // default 1080
+  vertHeight?: number;        // default 1920
+  vertSuffix?: string;        // suffix for vertical comp/MOGRT name, default "— Vertical"
+  outputFolder?: string;
+  overwrite?: boolean;        // default true
+}): string {
+  const vertW      = params.vertWidth  || 1080;
+  const vertH      = params.vertHeight || 1920;
+  const vertSuffix = escapeString(params.vertSuffix || '— Vertical');
+  const outFolder  = escapeString(params.outputFolder || DEFAULT_MOGRT_FOLDER);
+  const overwrite  = params.overwrite !== false ? 'true' : 'false';
+
+  // Comp lookup code: find source comp by ID or name
+  let compLookup = '';
+  if (params.compId !== undefined) {
+    compLookup = [
+      'var _srcComp = null;',
+      'for (var _ci = 1; _ci <= app.project.numItems; _ci++) {',
+      '  var _cit = app.project.item(_ci);',
+      '  if (_cit instanceof CompItem && _cit.id === ' + params.compId + ') { _srcComp = _cit; break; }',
+      '}'
+    ].join('\n');
+  } else if (params.compName) {
+    const cn = escapeString(params.compName);
+    compLookup = [
+      'var _srcComp = null;',
+      'for (var _ci = 1; _ci <= app.project.numItems; _ci++) {',
+      '  var _cit = app.project.item(_ci);',
+      '  if (_cit instanceof CompItem && _cit.name === "' + cn + '") { _srcComp = _cit; break; }',
+      '}'
+    ].join('\n');
+  } else {
+    compLookup = 'var _srcComp = app.project.activeItem instanceof CompItem ? app.project.activeItem : null;';
+  }
+
+  return [
+    'app.beginSuppressDialogs();',
+    'function sanitizeName(s) { return String(s).replace(/[\\/\\\\:\\*\\?"<>\\|]/g, "_"); }',
+    '',
+    compLookup,
+    'if (!_srcComp) {',
+    '  app.endSuppressDialogs(false);',
+    '  throw new Error("create_dual_aspect_mogrt: source comp not found");',
+    '}',
+    '',
+    '// Capture scalars BEFORE export (export invalidates comp reference)',
+    'var _origW    = _srcComp.width;',
+    'var _origH    = _srcComp.height;',
+    'var _origFps  = _srcComp.frameRate;',
+    'var _origDur  = _srcComp.duration;',
+    'var _origName = _srcComp.name;',
+    'var _origId   = _srcComp.id;',
+    'var _vertW    = ' + vertW + ';',
+    'var _vertH    = ' + vertH + ';',
+    '',
+    '// ── Step 1: Duplicate source comp → vertical version ──────────────────────',
+    'var _vertComp = _srcComp.duplicate();',
+    'var _vertId   = _vertComp.id;',
+    'var _vertName = _origName + " ' + vertSuffix + '";',
+    '_vertComp.name = _vertName;',
+    '',
+    '// Resize duplicate canvas to vertical dimensions',
+    '_vertComp.width  = _vertW;',
+    '_vertComp.height = _vertH;',
+    '',
+    '// Scale static layer positions proportionally to new canvas size',
+    'var _scaleX = _vertW / _origW;',
+    'var _scaleY = _vertH / _origH;',
+    'var _posAdjusted = [];',
+    'for (var _li = 1; _li <= _vertComp.numLayers; _li++) {',
+    '  var _vl = _vertComp.layer(_li);',
+    '  if (!(_vl instanceof AVLayer)) continue;',
+    '  try {',
+    '    var _tg = _vl.property("ADBE Transform Group");',
+    '    if (!_tg) continue;',
+    '    var _posProp = _tg.property("ADBE Position");',
+    '    if (!_posProp || _posProp.numKeys > 0) continue;', // skip keyframed positions
+    '    var _pos = _posProp.value;',
+    '    var _nx = _pos[0] * _scaleX;',
+    '    var _ny = _pos[1] * _scaleY;',
+    '    _posProp.setValue([_nx, _ny]);',
+    '    _posAdjusted.push({ layer: _vl.name, from: [_pos[0], _pos[1]], to: [_nx, _ny] });',
+    '  } catch (ePL) {}',
+    '}',
+    '',
+    '// ── Step 2: Export original (source aspect) as MOGRT ─────────────────────',
+    'var _outDir = new Folder("' + outFolder + '");',
+    'if (!_outDir.exists) _outDir.create();',
+    'var _hName = sanitizeName(_origName);',
+    'var _vNameSafe = sanitizeName(_vertName);',
+    '',
+    'try { _srcComp.motionGraphicsTemplateName = _hName; } catch (eN) {}',
+    'var _hOk = false;',
+    'try { _hOk = _srcComp.exportAsMotionGraphicsTemplate(' + overwrite + ', _outDir.fsName); } catch (eH) {}',
+    '// _srcComp reference is now INVALID after export',
+    '',
+    '// ── Step 3: Re-find vertical comp by ID, then export ─────────────────────',
+    'var _vComp2 = null;',
+    'for (var _pi = 1; _pi <= app.project.numItems; _pi++) {',
+    '  if (app.project.item(_pi).id === _vertId) { _vComp2 = app.project.item(_pi); break; }',
+    '}',
+    'var _vOk = false;',
+    'if (_vComp2) {',
+    '  try { _vComp2.motionGraphicsTemplateName = _vNameSafe; } catch (eVN) {}',
+    '  try { _vOk = _vComp2.exportAsMotionGraphicsTemplate(' + overwrite + ', _outDir.fsName); } catch (eV) {}',
+    '  // _vComp2 now invalid too',
+    '}',
+    '',
+    'var _hFile = new File(_outDir.fsName + "/" + _hName + ".mogrt");',
+    'var _vFile = new File(_outDir.fsName + "/" + _vNameSafe + ".mogrt");',
+    '',
+    'app.endSuppressDialogs(false);',
+    '({',
+    '  sourceCompName: _origName,',
+    '  original: { templateName: _hName, width: _origW, height: _origH, exportOk: !!_hOk, filePath: _hFile.fsName, fileExists: _hFile.exists, fileSize: _hFile.exists ? _hFile.length : 0 },',
+    '  vertical: { templateName: _vNameSafe, width: _vertW, height: _vertH, exportOk: !!_vOk, filePath: _vFile.fsName, fileExists: _vFile.exists, fileSize: _vFile.exists ? _vFile.length : 0 },',
+    '  positionsAdjusted: _posAdjusted.length,',
+    '  positionDetails: _posAdjusted,',
+    '  note: "Keyframed positions not auto-scaled — review vertical comp in AE if layers use animated Position."',
+    '});'
+  ].join('\n');
+}

@@ -12,7 +12,8 @@ export {
   generateCloseProject,
   generateGetProjectInfo,
   generateImportFootage,
-  generateListProjectItems
+  generateListProjectItems,
+  generateImportPremiereSequence
 } from './generators/projectGenerators.js';
 
 // Composition generators
@@ -46,7 +47,8 @@ export {
   generateFreezeFrame,
   generateSet3DLayer,
   generateSetCameraDepthOfField,
-  generateAddTextOnPath
+  generateAddTextOnPath,
+  generateReplaceLayerWithComp
 } from './generators/layerGenerators.js';
 
 // Keyframe generators
@@ -152,7 +154,7 @@ export {
   generateNavigateMarkers
 } from './generators/markerGenerators.js';
 
-// Validation + Essential Graphics generators (Phase 0 of TGLT pipeline)
+// Validation + Essential Graphics generators (Phase 0 + Phase 6 of TGLT pipeline)
 export {
   generateValidateForMogrtExport,
   generateInspectEssentialGraphicsPanel,
@@ -160,7 +162,8 @@ export {
   generateAddMogrtDropdownControl,
   generateAddMogrtSliderRange,
   generateAddMogrtColorPicker,
-  generateAddMogrtCheckbox
+  generateAddMogrtCheckbox,
+  generateGroupMogrtProperties
 } from './generators/validationGenerators.js';
 
 // Export pipeline generators (Phase 1 + Phase 5c batch render)
@@ -177,20 +180,22 @@ export {
   generateMogrtifyExistingAep
 } from './generators/libraryGenerators.js';
 
-// Brand-kit + Premiere-aware generators (Phase 3 of TGLT pipeline)
+// Brand-kit + Premiere-aware generators (Phase 3 + Phase 6 of TGLT pipeline)
 export {
   generateProbeFonts,
   generateApplyBrandKit,
-  generateMatchSequenceSettings
+  generateMatchSequenceSettings,
+  generateSetVietnameseFontSafe
 } from './generators/brandGenerators.js';
 
-// Template-card generators (Phase 2.4–2.6 — TGLT-branded template MOGRTs)
+// Template-card generators (Phase 2.4–2.6 + Phase 6 — TGLT-branded template MOGRTs)
 export {
   generateCreateEndCardMogrt,
   generateCreateLogoRevealMogrt,
   generateCreateLowerThirdV2,
   generateCreateCalloutV2,
-  generateCreateInfographicBar
+  generateCreateInfographicBar,
+  generateCreateDualAspectMogrt
 } from './generators/templateCardsGenerators.js';
 
 // Helpers (for direct use if needed)

@@ -758,3 +758,92 @@ export function generateAddMogrtCheckbox(params: {
     'checkbox'
   );
 }
+
+// ============================================================================
+// PHASE 6 — group_mogrt_properties (6.12)
+// ============================================================================
+//
+// Visual grouping in the EG panel has no ExtendScript API for creating group
+// containers. What we CAN do reliably: rename EG controllers to share a common
+// prefix ("GroupName — ControlName"), making them visually contiguous in the
+// Premiere MOGRT editor once sorted.
+//
+// Strategy:
+//  1. Build a map of current controller names by index
+//  2. For each index matching a name in controllerNames[], rename it
+//  3. Re-read after each rename (indices can shift if AE re-sorts internally)
+//
+// Known quirk (Phase 6 notes): setMotionGraphicsControllerName() is not 100%
+// reliable when called many times in one script pass — AE sometimes ignores the
+// call if the index is stale. We work around this by reading the full list fresh
+// before each rename and using a name-lookup instead of a cached index.
+
+export function generateGroupMogrtProperties(params: {
+  compId?: number;
+  compName?: string;
+  groupName: string;
+  controllerNames: string[];   // EG display names to rename under this group
+  separator?: string;          // default " — "
+}): string {
+  if (!params.groupName) {
+    return 'throw new Error("group_mogrt_properties: groupName is required");\n';
+  }
+  if (!params.controllerNames || params.controllerNames.length === 0) {
+    return 'throw new Error("group_mogrt_properties: controllerNames[] must have at least 1 entry");\n';
+  }
+
+  const sep     = escapeString(params.separator || ' — ');
+  const grpName = escapeString(params.groupName);
+  const wantedArr = '[' + params.controllerNames.map(n => '"' + escapeString(n) + '"').join(', ') + ']';
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+
+  script += [
+    '',
+    'app.beginSuppressDialogs();',
+    '',
+    'var _sep     = "' + sep + '";',
+    'var _grp     = "' + grpName + '";',
+    'var _wanted  = ' + wantedArr + ';',
+    'var _renamed = [];',
+    'var _notFound = [];',
+    '',
+    '// For each target name, scan the controller list fresh (to avoid stale indices)',
+    'for (var _wi = 0; _wi < _wanted.length; _wi++) {',
+    '  var _target = _wanted[_wi];',
+    '  var _found  = false;',
+    '  var _total  = comp.motionGraphicsTemplateControllerCount;',
+    '  for (var _ci = 1; _ci <= _total; _ci++) {',
+    '    var _cur = comp.getMotionGraphicsTemplateControllerName(_ci);',
+    '    if (_cur === _target) {',
+    '      var _newName = _grp + _sep + _target;',
+    '      try {',
+    '        comp.setMotionGraphicsControllerName(_ci, _newName);',
+    '        // Verify the rename took (quirk: sometimes silently ignored)',
+    '        var _verify = comp.getMotionGraphicsTemplateControllerName(_ci);',
+    '        _renamed.push({ from: _target, to: _newName, verified: (_verify === _newName) });',
+    '      } catch (eR) {',
+    '        _renamed.push({ from: _target, to: _newName, verified: false, err: (eR.message || String(eR)) });',
+    '      }',
+    '      _found = true;',
+    '      break;',
+    '    }',
+    '  }',
+    '  if (!_found) _notFound.push(_target);',
+    '}',
+    '',
+    '// Build current state of all controllers',
+    'var _allControllers = [];',
+    'var _tot2 = comp.motionGraphicsTemplateControllerCount;',
+    'for (var _ai = 1; _ai <= _tot2; _ai++) {',
+    '  _allControllers.push({ index: _ai, name: comp.getMotionGraphicsTemplateControllerName(_ai) });',
+    '}',
+    '',
+    'app.endSuppressDialogs(false);',
+    '({ compName: comp.name, groupName: _grp, separator: _sep, renamed: _renamed, notFound: _notFound, totalControllers: _tot2, controllers: _allControllers });'
+  ].join('\n');
+
+  return script;
+}

@@ -1551,6 +1551,93 @@ const TOOLS = [
   },
 
   // ============================================
+  // PHASE 6 — Remaining 5 tools
+  // ============================================
+  {
+    name: 'group_mogrt_properties',
+    description: 'Rename Essential Graphics controllers so they share a common group prefix ("GroupName — ControlName"), creating visual grouping in the Premiere MOGRT editor. AE has no scripting API for true EG panel group containers; this name-prefix approach is the reliable scriptable alternative. Uses comp.setMotionGraphicsControllerName() — re-reads the controller list before each rename to avoid stale-index issues.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId:          { type: 'number' },
+        compName:        { type: 'string' },
+        groupName:       { type: 'string', description: 'Group label to prepend (e.g. "Text Controls").' },
+        controllerNames: { type: 'array', items: { type: 'string' }, description: 'Current EG display names of the controllers to rename into this group.' },
+        separator:       { type: 'string', description: 'String inserted between group and control name. Default " — " (em-dash with spaces).' }
+      },
+      required: ['groupName', 'controllerNames']
+    },
+    generator: generators.generateGroupMogrtProperties
+  },
+  {
+    name: 'create_dual_aspect_mogrt',
+    description: 'Take an existing comp (typically 16:9) and produce TWO MOGRT files: one in the original aspect and one resized to vertical (default 1080×1920 / 9:16). The vertical comp is a duplicate with its canvas resized and static layer positions scaled proportionally. Keyframed positions are not automatically scaled — review the vertical comp in AE after export. Both MOGRTs are written to the output folder; the vertical comp remains in the AE project for manual QC.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId:       { type: 'number', description: 'Comp ID (leave blank to use active comp).' },
+        compName:     { type: 'string', description: 'Comp name (leave blank to use active comp).' },
+        vertWidth:    { type: 'number', description: 'Vertical canvas width. Default 1080.' },
+        vertHeight:   { type: 'number', description: 'Vertical canvas height. Default 1920.' },
+        vertSuffix:   { type: 'string', description: 'Suffix added to duplicate comp/template name. Default "— Vertical".' },
+        outputFolder: { type: 'string', description: 'MOGRT output folder path. Default ~/Documents/ae-mcp-output/mogrt.' },
+        overwrite:    { type: 'boolean', description: 'Overwrite existing .mogrt files. Default true.' }
+      }
+    },
+    generator: generators.generateCreateDualAspectMogrt
+  },
+  {
+    name: 'import_premiere_sequence',
+    description: 'Import a Premiere Pro project file (.prproj) into the current AE project. AE converts each sequence to a CompItem. With dialogs suppressed, AE imports sequences without prompting (behaviour varies by AE version — may import all sequences or the first one). Snapshots project item IDs before/after to report exactly what was added. Optionally organises new items into a named folder and filters compositions by a partial name match.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path:         { type: 'string', description: 'Absolute path to the .prproj file.' },
+        sequenceName: { type: 'string', description: 'Partial name filter — returned in matchedSequences[].' },
+        folderName:   { type: 'string', description: 'Project bin name to move imported items into (created if absent).' }
+      },
+      required: ['path']
+    },
+    generator: generators.generateImportPremiereSequence
+  },
+  {
+    name: 'replace_layer_with_comp',
+    description: 'Replace the source of an AV layer with another project item (composition or footage). Uses AVLayer.replaceSource(newItem, fixedDuration). fixedDuration=true (default) keeps the layer\'s existing duration in the timeline; fixedDuration=false adjusts the layer bar to match the new source duration. Source lookup order: sourceCompId → sourceCompName → sourceItemId → sourceItemName.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId:         { type: 'number' },
+        compName:       { type: 'string' },
+        layerIndex:     { type: 'number', description: '1-based layer index in the comp.' },
+        layerName:      { type: 'string', description: 'Layer name (used if layerIndex not provided).' },
+        sourceCompId:   { type: 'number', description: 'ID of a CompItem to use as the new source.' },
+        sourceCompName: { type: 'string', description: 'Name of a CompItem in the project.' },
+        sourceItemId:   { type: 'number', description: 'ID of any project item (comp or footage).' },
+        sourceItemName: { type: 'string', description: 'Name of any project item.' },
+        fixedDuration:  { type: 'boolean', description: 'Keep original layer duration. Default true.' }
+      }
+    },
+    generator: generators.generateReplaceLayerWithComp
+  },
+  {
+    name: 'set_vietnamese_font_safe',
+    description: 'Scan all text layers in a comp. For each layer whose font is missing/substituted (per app.fonts.missingOrSubstitutedFonts) or is in the optional unsafeList, replace it with a Vietnamese-safe fallback font. Default safe fonts: SVN-Gilroy (heading, fontSize ≥ headingMinSize) and BeVietnamPro-Regular (body). Both verified installed in TGLT pipeline. Use dryRun=true to preview changes without applying them.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId:          { type: 'number' },
+        compName:        { type: 'string' },
+        safeBodyFont:    { type: 'string', description: 'PostScript name of safe body font. Default "BeVietnamPro-Regular".' },
+        safeHeadingFont: { type: 'string', description: 'PostScript name of safe heading font. Default "SVN-Gilroy".' },
+        headingMinSize:  { type: 'number', description: 'Font size threshold: layer ≥ this size uses heading font. Default 36.' },
+        unsafeList:      { type: 'array', items: { type: 'string' }, description: 'Additional PostScript font names to replace regardless of install status.' },
+        dryRun:          { type: 'boolean', description: 'Preview replacements without writing. Default false.' }
+      }
+    },
+    generator: generators.generateSetVietnameseFontSafe
+  },
+
+  // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
   // ============================================
   {

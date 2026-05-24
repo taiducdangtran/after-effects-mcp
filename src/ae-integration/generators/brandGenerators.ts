@@ -175,6 +175,101 @@ export function generateApplyBrandKit(params: {
 // from premiere-pro-mcp and passes the values in — this generator does the AE-side
 // mutation only, no cross-MCP IPC.
 
+// ============================================================================
+// 6.16 — set_vietnamese_font_safe
+// ============================================================================
+//
+// Scan all text layers in a comp. For each layer, check if the current font:
+//   (a) is in app.fonts.missingOrSubstitutedFonts → definitely broken, replace
+//   (b) is in the caller-supplied unsafeList → replace regardless of install status
+// Leave other fonts untouched (editor's deliberate choice).
+//
+// Default safe fallback: BeVietnamPro-Regular (body) and SVN-Gilroy (heading ≥ headingMinSize).
+// Both verified installed in Phase 3 TGLT smoke tests.
+
+export function generateSetVietnameseFontSafe(params: {
+  compId?: number;
+  compName?: string;
+  safeBodyFont?: string;       // default "BeVietnamPro-Regular"
+  safeHeadingFont?: string;    // default "SVN-Gilroy"
+  headingMinSize?: number;     // default 36
+  unsafeList?: string[];       // additional fonts to forcibly replace (PostScript names)
+  dryRun?: boolean;
+}): string {
+  const safeBody    = escapeString(params.safeBodyFont    || 'BeVietnamPro-Regular');
+  const safeHeading = escapeString(params.safeHeadingFont || 'SVN-Gilroy');
+  const minSize     = params.headingMinSize !== undefined ? params.headingMinSize : 36;
+  const dryRun      = params.dryRun ? 'true' : 'false';
+  const extraUnsafe = (params.unsafeList || []).map(f => '"' + escapeString(f) + '"').join(', ');
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+
+  script += [
+    '',
+    'app.beginSuppressDialogs();',
+    'if (!("fonts" in app)) {',
+    '  throw new Error("app.fonts not available — AE build older than 2024. Cannot detect missing fonts.");',
+    '}',
+    '',
+    'var missingSet = {};',
+    'try {',
+    '  var _ml = app.fonts.missingOrSubstitutedFonts;',
+    '  for (var _mi = 0; _mi < _ml.length; _mi++) missingSet[String(_ml[_mi])] = true;',
+    '} catch (eM) {}',
+    '',
+    'var extraUnsafe = [' + extraUnsafe + '];',
+    'var extraSet = {};',
+    'for (var _ei = 0; _ei < extraUnsafe.length; _ei++) extraSet[extraUnsafe[_ei]] = true;',
+    '',
+    'var safeBody    = "' + safeBody + '";',
+    'var safeHeading = "' + safeHeading + '";',
+    'var headingMin  = ' + minSize + ';',
+    'var doDryRun    = ' + dryRun + ';',
+    '',
+    'var scanned = [], replaced = [], skipped = [], errors = [];',
+    '',
+    'for (var li = 1; li <= comp.numLayers; li++) {',
+    '  var _layer = comp.layer(li);',
+    '  if (_layer.matchName !== "ADBE Text Layer") continue;',
+    '  var _docProp = null;',
+    '  try { _docProp = _layer.property("ADBE Text Properties").property("ADBE Text Document"); } catch (e) {}',
+    '  if (!_docProp) { errors.push({ layer: _layer.name, err: "ADBE Text Document not found" }); continue; }',
+    '',
+    '  var _doc = null;',
+    '  try { _doc = _docProp.value; } catch (e) { errors.push({ layer: _layer.name, err: "getValue failed" }); continue; }',
+    '',
+    '  var _curFont = _doc.font;',
+    '  var _needsReplace = missingSet[_curFont] || extraSet[_curFont];',
+    '  scanned.push({ layer: _layer.name, font: _curFont, missing: !!missingSet[_curFont], inExtraList: !!extraSet[_curFont] });',
+    '',
+    '  if (!_needsReplace) { skipped.push(_layer.name); continue; }',
+    '',
+    '  var _targetFont = (_doc.fontSize >= headingMin) ? safeHeading : safeBody;',
+    '',
+    '  if (doDryRun) {',
+    '    replaced.push({ layer: _layer.name, from: _curFont, to: _targetFont, dryRun: true });',
+    '    continue;',
+    '  }',
+    '',
+    '  try {',
+    '    _doc.font = _targetFont;',
+    '    _docProp.setValue(_doc);',
+    '    var _afterFont = _docProp.value.font;',
+    '    replaced.push({ layer: _layer.name, from: _curFont, to: _targetFont, actual: _afterFont, ok: (_afterFont === _targetFont) });',
+    '  } catch (eR) {',
+    '    errors.push({ layer: _layer.name, err: "setValue failed: " + (eR.message || eR) });',
+    '  }',
+    '}',
+    '',
+    'app.endSuppressDialogs(false);',
+    '({ compName: comp.name, layersScanned: scanned.length, replacedCount: replaced.length, replaced: replaced, skipped: skipped, errors: errors, scanned: scanned });'
+  ].join('\n');
+
+  return script;
+}
+
 export function generateMatchSequenceSettings(params: {
   compId?: number;
   compName?: string;
