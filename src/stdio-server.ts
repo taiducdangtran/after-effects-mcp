@@ -1296,7 +1296,7 @@ const TOOLS = [
   },
   {
     name: 'apply_lut',
-    description: 'BEST-EFFORT PREP for a 3D LUT (.cube/.3dl/.look) on a layer. ⚠️ AE LIMITATION: AE does NOT permit programmatic loading of a custom LUT file from ExtendScript (verified via 3 attempts, all hang on file picker dialogs that beginSuppressDialogs cannot catch, or fail with type errors). This tool: (1) applies Lumetri Color (default) or standalone Apply Color LUT (standalone=true) to give the editor a ready slot, (2) returns the LUT file path + step-by-step manualSteps instruction for the editor to load the LUT via AE UI manually. Style C TVC color grade pipeline. Status always = "manual-load-required".',
+    description: 'BEST-EFFORT PREP for a 3D LUT (.cube/.3dl/.look) on a layer. ⚠️ AE LIMITATION: AE does NOT permit programmatic loading of a custom LUT file from ExtendScript (verified via 3 attempts, all hang on file picker dialogs that beginSuppressDialogs cannot catch, or fail with type errors). This tool applies Lumetri Color to give the editor a ready slot, then returns the LUT file path + step-by-step manualSteps instruction for the editor to load the LUT via AE UI manually. Style C TVC color grade pipeline. Returns `prepDone:true` + `status:"manual-load-required"`.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1305,7 +1305,7 @@ const TOOLS = [
         layerIndex: { type: 'number' },
         layerName: { type: 'string' },
         lutPath: { type: 'string', description: 'Absolute path to LUT file (.cube/.3dl/.look)' },
-        standalone: { type: 'boolean', description: 'Default false (Lumetri). If true, applies standalone Apply Color LUT effect — WARNING: AE will pop a file picker dialog that requires manual Cancel.' }
+        standalone: { type: 'boolean', description: 'RETIRED (bug #11): throws if true. The standalone Apply Color LUT effect pops a native file picker that beginSuppressDialogs cannot suppress and that does NOT auto-dismiss after CEP timeout — bridge stays frozen until manual Cancel in AE. Use the default Lumetri path.' }
       },
       required: ['lutPath']
     },

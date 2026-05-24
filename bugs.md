@@ -231,7 +231,15 @@ Không có `type`, mảng `[100,100]` không round-trip đúng qua tầng MCP/va
 
 ---
 
-## Bug #10 — HIGH: `close_project(save: true)` trên Untitled → native Save As dialog treo CEP bridge
+## Bug #10 — ✅ FIXED (2026-05-24): `close_project(save: true)` trên Untitled → native Save As dialog treo CEP bridge
+
+**Fix**: [projectGenerators.ts:88-117](src/ae-integration/generators/projectGenerators.ts#L88) — thêm guard `if (!app.project.file) throw …` ngay trước nhánh `CloseOptions.SAVE_CHANGES`, dùng đúng message pattern của bug #1 (save_project no-path). Untitled + save:true giờ throw 33ms thay vì treo 60s.
+
+**Cần re-test live sau khi reload server**: `pkill -f after-effects-mcp/dist/index.js` để nạp dist mới, rồi lặp lại Test E trong phiên trước (create_project → close_project save:true) → kỳ vọng throw rõ, không treo.
+
+---
+
+## Bug #10 (gốc) — HIGH: `close_project(save: true)` trên Untitled → native Save As dialog treo CEP bridge
 
 **Phát hiện**: 2026-05-24, audit modal-dialog coverage sau Phase 5b.
 
@@ -268,6 +276,63 @@ if (params.save) {
 - ⚠️ `mogrtify_existing_aep` open/close/reopen prior project ([libraryGenerators.ts:191](src/ae-integration/generators/libraryGenerators.ts#L191)) dùng `DO_NOT_SAVE_CHANGES` → an toàn cho close; reopen `app.open(priorFile)` đã guard `priorFile.exists`.
 
 **Quy luật chung** (cho generator viết sau): bất kỳ chỗ nào gọi `app.project.save()` (no-arg) hoặc `close(CloseOptions.SAVE_CHANGES)` PHẢI guard `app.project.file != null` trước. Suppress ở host.jsx không cứu được native picker.
+
+---
+
+## Bug #11 — ✅ FIXED (2026-05-24): `apply_lut(standalone:true)` retire param + thay `success` → `prepDone`
+
+**Fix**: [effectsGenerators.ts:1052-1064](src/ae-integration/generators/effectsGenerators.ts#L1052) — hard-block `standalone===true` ở generator (throw rõ, dẫn bug ID #11). Nhánh Lumetri default giữ nguyên. Đồng thời: dọn nhánh standalone code chết, bỏ `app.beginSuppressDialogs/end` redundant (host.jsx đã wrap), đổi field `success` → `prepDone` để hết mâu thuẫn semantic với `status:"manual-load-required"`. Schema description ở [stdio-server.ts:1308](src/stdio-server.ts#L1308) cũng đổi thành "RETIRED (bug #11)".
+
+**Cần re-test live sau khi reload server**: lặp lại Test 5 phiên trước (apply_lut standalone:true) → kỳ vọng throw ngay không treo, không mở file picker. Lumetri default path (Test 3) phải tiếp tục PASS với field `prepDone:true` thay `success:true`.
+
+**Breaking change cho automation**: caller nào trước đây dùng response `success: lutEffect !== null` phải đọc lại `prepDone`. Tài liệu (note field trong response) đã cập nhật.
+
+---
+
+## Bug #11 (gốc) — HIGH (sau live verify): `apply_lut(standalone:true)` treo bridge VĨNH VIỄN cho đến khi user Cancel tay
+
+**Phát hiện**: 2026-05-24, static code review Phase 5c. **Verify LIVE 2026-05-24**: nặng hơn dự đoán (xem Live Repro Evidence bên dưới).
+
+**Mức độ**: **HIGH** (nâng từ Medium sau live test). Chỉ trigger khi caller pass `standalone:true`, default `false` an toàn. NHƯNG nếu trigger, dialog KHÔNG auto-dismiss như bug #10 — bridge treo cho tới khi có người Cancel tay trong AE.
+
+**Live Repro Evidence (2026-05-24)**:
+1. `apply_lut(layerName:"TrimRect", lutPath:"/tmp/identity.cube", standalone:true)` → AE bật native file picker → CEP timeout 60s.
+2. Sau timeout, `list_compositions` (bất kỳ call sau đó) cũng timeout 60s — bridge KHÔNG hồi phục.
+3. User confirm "đã Cancel" lần đầu — bridge VẪN timeout (thực ra dialog vẫn còn hiện ở AE, user nhầm).
+4. User Cancel lần 2 (xác định rõ dialog đóng) — `list_compositions` về 100ms ngay → bridge sống lại.
+5. So sánh bug #10 (close_project save:true Untitled): dialog SAVE-AS auto-dismiss sau timeout → bridge tự hồi phục 10s. Bug #11 KHÔNG có cơ chế đó — picker này blocking đến cùng.
+
+**Root cause**: cùng quirk bug #10 — `app.beginSuppressDialogs()` KHÔNG suppress native file picker. Phase 5c chọn cách "best-effort": add effect rồi để editor click Cancel tay. Nhưng nếu automation chain gọi `apply_lut(standalone:true)` không có editor ngồi cạnh → bridge chết.
+
+**Schema đã warning** ([stdio-server.ts:1308](src/stdio-server.ts#L1308)): `"⚠️ WARNING: AE will pop a file picker dialog that requires manual Cancel."`. Nhưng warning ở description không ngăn được tool dispatcher.
+
+**Fix đề xuất** (chọn 1):
+- (a) **Block tham số `standalone:true` cứng** — throw error ngay nếu pass (parameter retired): `if (params.standalone === true) throw new Error("standalone mode disabled — see bug #11");`. An toàn nhất, ép user dùng nhánh Lumetri.
+- (b) Yêu cầu **double-opt-in flag** (`iKnowThisHangs: true`) để chạy `standalone:true`, raise CEP timeout dài hơn 60s, document trong manualSteps là editor PHẢI có mặt.
+- (c) Giữ nguyên — chấp nhận risk (option hiện tại).
+
+**Tôi recommend (a)**: tool đã best-effort cho default Lumetri; nhánh standalone không thật sự thêm value vì cả 2 đều yêu cầu manual load. Bỏ option = hết bug.
+
+---
+
+## Phase 5c Live Smoke (2026-05-24, sau khi user reconnect MCP client)
+
+5/5 test PASS (4 happy path + 1 edge guard + 1 bug repro).
+
+| # | Tool | Test | Kết quả |
+|---|------|------|---------|
+| 1 | `add_shape_trim_paths` | Rect 800×4, animate End 0→100 over 2s từ t=0.2 | ✅ 4 props (Start/Offset/Trim Multiple Shapes/End:keyframed), 0 errors, 127ms |
+| 2 | `add_shape_repeater` | Ellipse 30×30, 8 copies × 45° rotation, scale 95%, opacity 100→30 | ✅ 8 props (3 top + 5 transform incl. anchor/pos/scale/rot/start+endOp), 0 errors, 143ms |
+| 3 | `apply_lut` (Lumetri) | Identity 2x2x2 .cube → TrimRect | ✅ effect "Lumetri Color" applied, manualSteps trả path đúng, 51ms |
+| 3b | `apply_lut` LUT file không tồn tại | `/tmp/not-exist.cube` | ✅ throw error rõ 109ms (guard `lutFile.exists`) |
+| 4 | `render_queue_batch` | Comp 640×360 1s, Lossless .mov + H264 .mp4 | ✅ 2 file thật trên đĩa (mov 1.24MB + mp4 12KB), file types đúng (QuickTime + ISO MP4), render 689ms, executionTime 904ms |
+| 5 | `apply_lut(standalone:true)` | Bug #11 repro | 🐛 BRIDGE TREO confirmed (xem Bug #11 trên — nâng level Medium → HIGH) |
+
+Code review observations từ static pass (vẫn áp dụng):
+- ✅ Trim paths group access path đúng (`ADBE Root Vectors Group` → `property(idx)` → `ADBE Vectors Group`).
+- ✅ Repeater matchName `ADBE Vector Repeater Transform` xác nhận đúng.
+- ⚠️ `generateRenderQueueBatch` ([exportGenerators.ts:463,571](src/ae-integration/generators/exportGenerators.ts#L463)) explicit `beginSuppressDialogs/end` redundant vì host.jsx wrap rồi — clean up đề xuất.
+- ⚠️ `generateApplyLut` field `success: lutEffect !== null` mâu thuẫn `status: "manual-load-required"` — gây hiểu lầm cho automation. Đề xuất `success:false` hoặc rename `prepDone`.
 
 ---
 
