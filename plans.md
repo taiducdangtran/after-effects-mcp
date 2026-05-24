@@ -25,12 +25,72 @@
 | **Phase 5b** — Editor-grade P1 (keylight + warp stabilizer + text animator range + audio ducking) | ✅ **DONE** 2026-05-24 | 5/5 | `ab01397` + `caee42d` + `5b01604` | Smoke verified live AE 2026 5/5. **3 bug fix giữa chừng:** (a) Ultra Key đổi → Keylight vì AE 2026 KHÔNG có Ultra Key (Premiere-only); (b) Warp Stabilizer matchName là `ADBE SubspaceStabilizer` không phải `ADBE Warp Stabilizer VFX`; (c) Keylight "Screen Matte" là flat header KHÔNG phải PropertyGroup — matte children top-level như Lumetri. Final result: 11/11 props apply OK (5 top-level + 6 matte). |
 | **Phase 5c** — Editor-grade P2 (trim paths + repeater + render batch + LUT prep) | ✅ **DONE** 2026-05-24 | 4/4 | `58ba092` + bug-fix `f05959d` | Smoke verified live AE 2026 4/4. trim_paths 4/4 props + animate, repeater 7/7 props, render_queue_batch 2/2 outputs (Lossless 1.2MB + H264 13KB, 1.2s), apply_lut best-effort prep (AE hard-limit documented: ExtendScript không load được .cube LUT — manual UI step required). Post-ship audit phát hiện 2 modal-dialog leak (#10 close_project, #11 apply_lut standalone) — fix `f05959d` đóng cả 2. |
 | **Phase 6** — Motion Graphics Pro + Premiere bridge (time remap, MOGRT controls nâng cao, 3D camera, dual-aspect, prproj import) | ✅ **DONE** 2026-05-25 | 16/16 | ngày 1: `cb15be6`→`e6fdee5`; ngày 2: `7f168a5` | Tools 6.1-6.16 shipped + smoke 36/36 pass. **Tất cả nhóm CLOSED.** Ngày 2 (2026-05-25) đóng: 6.12 group_mogrt_properties + 6.13 create_dual_aspect_mogrt + 6.14 import_premiere_sequence + 6.15 replace_layer_with_comp + 6.16 set_vietnamese_font_safe. Known quirk (6.12): `getMotionGraphicsTemplateControllerName` đôi khi trả effect name thay vì egDisplayName — dùng `inspect_essential_graphics_panel` để xem tên thật trước khi group. Known (6.14): happy path chưa verify (no .prproj file available for test). |
-| **Phase 7** — VFX Practical + Docs Recipe (tracking, particle built-in, voice cleanup, color match, scope check) | 📋 **PLANNED** | 0/14 | — | Bắt đầu sau Phase 6. Skill: `tglt-ae-motion-recipes` (20+ recipe) + `tglt-ae-troubleshoot`. Docs: motion-recipes.md, troubleshooting-vi.md, conversation-patterns.md. Rủi ro: tracker analyze + 3D camera tracker UI-bound. |
+| **Phase 7** — VFX Practical + Docs Recipe (tracking, particle built-in, voice cleanup, color match, scope check) | ✅ **DONE** 2026-05-25 | 14/14 | `98d2b5f` | 14/14 smoke OK. Limits: sampleImage cần pre-render cache (7.10/7.11); tracker UI-bound (7.1-7.3); 3D Camera Tracker solve UI-only (7.4). matchName live: `ADBE 3D Tracker`, CC PSysII fallback OK. Skill+Docs deferred Phase 8. |
 | **Phase 8** — Finishing + Audit + VFX nặng (roto/CA fill/Mocha wrapper, audit project health, render preset đầy đủ) | 📋 **PLANNED** | 0/12 | — | Phase rủi ro cao nhất. Skill: `tglt-ae-glossary`. Docs: ae-to-mogrt-bridge.md, non-editor-vi.md. Roto Brush stroke + Send to AME macOS = wrapper best-effort, không hứa full auto. |
-| **Tổng tool MCP (hiện tại)** | | **118** (102 + 16 P6) | ✅ Phase 6 DONE 16/16 — 36/36 smoke pass | Commit `7f168a5` 2026-05-25 |
+| **Tổng tool MCP (hiện tại)** | | **132** (118 + 14 P7) | ✅ Phase 7 DONE 14/14 — 50/50 smoke pass | Commit `98d2b5f` 2026-05-25 |
 | **Tổng tool MCP (dự kiến sau Phase 8)** | | **~144** (118 + 14 P7 + 12 P8) | 🎯 Mục tiêu: editor professional + non-editor accessible | Target 2026-Q3 |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
+
+---
+
+## MINDSET & NOTES TRIỂN KHAI
+
+> Đây là ghi chú "cách build" đúc rút từ Phase 0→6 — không phải doc kỹ thuật mà là hướng dẫn cho bản thân (hoặc Claude session sau) để tiếp tục cùng nhịp.
+
+### Nguyên tắc 1 — Build lean, test live ngay, fix trước khi đi tiếp
+
+Không build 10 tool rồi test. Pattern đúng:
+```
+build tool → npm run build → pkill + reload CEP → 1 smoke call → nếu fail: fix → lại
+```
+Mỗi bug phát hiện khi tool còn "mới" dễ fix hơn gấp 5 lần sau khi đã build thêm 3 tool khác. Phase 5b chứng minh: 3 bug fix (Ultra Key → Keylight / warp stab matchName / Keylight flat header) phát hiện ngay smoke lần 1, giải quyết cùng session không carry-over.
+
+### Nguyên tắc 2 — Batch hợp lý: N tool cùng nhóm → 1 restart
+
+Tool giống nhau về generator file và logic có thể build batch (6.9 + 6.10 + 6.11 — cùng `generateSinglePropertyExpressionControl` wrapper). Nhưng **không batch tool khác nhóm** vì nếu tool 2 bị lỗi, khó isolate. Rule of thumb: ≤4 tool/batch, cùng 1 file generator.
+
+### Nguyên tắc 3 — Smoke test chọn comp thật, không tạo comp giả
+
+Từ Phase 0 dùng comp TGLT thật (`Thế Giới Lọc Tổng`). Comp giả (640×360, 1 layer solid) ẩn bug mà comp production 1920×1080 nhiều layer mới trigger. Ví dụ: `headingMinSize=36` heuristic fail trên 4K comp có body text 48pt — phát hiện vì dùng comp 4K thật.
+
+### Nguyên tắc 4 — Ghi DECISIONS LOG ngay khi bug xảy ra
+
+Mỗi bug fix cần ghi: *(a) triệu chứng* → *(b) nguyên nhân thật* → *(c) fix* → *(d) cách test*. Phase 5 có 14 bug fix được log → Phase 6 không gặp lại bug tương tự nào. Phase 6 có 7 bug fix → Phase 7 sẽ tiếp tục hưởng lợi.
+
+### Nguyên tắc 5 — Khi AE API không rõ: probe trước, assume sau
+
+Trước Phase 5b: assume Ultra Key có trong AE → sai. Fix: probe live bằng `apply_effect` với matchName thật. Trước Phase 5c: assume Lumetri nested group → sai (flat). Fix: probe bằng `modify_effect_properties`. **Nếu không chắc matchName/property structure → viết probe script nhỏ chạy trong AE console trước khi code generator.**
+
+### Nguyên tắc 6 — Không hứa API không có
+
+3 lần trong Phase 5-6 tool description phải thay đổi vì AE không expose API như doc nói:
+- LUT auto-load → "best-effort prep + manualSteps"
+- EG panel group container → "rename prefix workaround"
+- `auto_reframe_sequence` Premiere dependency → "scale proportionally, QC thủ công"
+
+Better to ship tool có limit rõ ràng còn hơn tool hứa nhiều nhưng fail lặng.
+
+### Nguyên tắc 7 — Velocity thực tế
+
+| Session | Tool/ngày | Điều kiện |
+|---|---|---|
+| Phase 5a (ngày 1) | 3 tool | Có lesson từ Phase 0-4 làm nền |
+| Phase 5b (ngày 1) | 5 tool | Batch 2 audio tool, đã hiểu pattern |
+| Phase 5c (ngày 1) | 4 tool | Batch shape filter + render |
+| Phase 6 ngày 1 | 11 tool | Đỉnh cao — nhóm A+B+C thông suốt |
+| Phase 6 ngày 2 | 5 tool | Nhóm D, tool cao rủi ro hơn |
+
+Khi velocity drop (< 3 tool/ngày) thường do: (1) AE API không documented → cần probe, (2) bug phức tạp cần debug nhiều lần, (3) scope creep (tool bỗng cần cross-MCP). **Không cố push thêm tool khi đang debug — fix sạch trước.**
+
+### Mindset cho Phase 7 (VFX/Tracking)
+
+Phase 7 rủi ro khác Phase 5-6: **nhiều tool bị giới hạn bởi AE UI** (tracker analyze, 3D camera solver, Content-Aware Fill). Strategy:
+
+1. **UI-bound tools → wrapper + clear documentation**: đừng giả vờ tool fully-automatic khi thực ra chỉ setup. Ghi rõ "tool sets up X, editor presses Analyze in AE UI, then call apply_tracker_to_layer".
+2. **Probe tracker API trước khi code**: `app.project.activeItem.layer(1).property("ADBE Tracker Group")` — check xem có accessible không trên AE 2026.
+3. **Particle tools (CC Particle World, Particle Systems II)**: matchName probe cần, vì CC plugin matchName không stable qua AE version. Test với `list_effects` trước.
+4. **Color scope check (7.11)**: export PNG frame → phân tích histogram ở TS layer là cách duy nhất. Chậm nhưng không có API khác. Accept ~2s/frame.
 
 ---
 
