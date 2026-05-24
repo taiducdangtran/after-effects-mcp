@@ -27,8 +27,10 @@
 | **Phase 6** — Motion Graphics Pro + Premiere bridge (time remap, MOGRT controls nâng cao, 3D camera, dual-aspect, prproj import) | ✅ **DONE** 2026-05-25 | 16/16 | ngày 1: `cb15be6`→`e6fdee5`; ngày 2: `7f168a5` | Tools 6.1-6.16 shipped + smoke 36/36 pass. **Tất cả nhóm CLOSED.** Ngày 2 (2026-05-25) đóng: 6.12 group_mogrt_properties + 6.13 create_dual_aspect_mogrt + 6.14 import_premiere_sequence + 6.15 replace_layer_with_comp + 6.16 set_vietnamese_font_safe. Known quirk (6.12): `getMotionGraphicsTemplateControllerName` đôi khi trả effect name thay vì egDisplayName — dùng `inspect_essential_graphics_panel` để xem tên thật trước khi group. Known (6.14): happy path chưa verify (no .prproj file available for test). |
 | **Phase 7** — VFX Practical + Docs Recipe (tracking, particle built-in, voice cleanup, color match, scope check) | ✅ **DONE** 2026-05-25 | 14/14 | `98d2b5f` | 14/14 smoke OK. Limits: sampleImage cần pre-render cache (7.10/7.11); tracker UI-bound (7.1-7.3); 3D Camera Tracker solve UI-only (7.4). matchName live: `ADBE 3D Tracker`, CC PSysII fallback OK. Skill+Docs deferred Phase 8. |
 | **Phase 8** — Finishing + Audit + VFX nặng (roto/CA fill/Mocha wrapper, audit project health, render preset đầy đủ) | 📋 **PLANNED** | 0/12 | — | Phase rủi ro cao nhất. Skill: `tglt-ae-glossary`. Docs: ae-to-mogrt-bridge.md, non-editor-vi.md. Roto Brush stroke + Send to AME macOS = wrapper best-effort, không hứa full auto. |
+| **Phase 9** — AI Premium (Whisper transcription, auto-edit, AI keyframe generator, auto color grading/LUT suggestion) | 🔮 **FUTURE** | 0/4 | — | Nguồn gốc từ `mcp-server-upgrade-plan.md` Phase C (2026-05). Spike cần thiết trước khi code — Whisper qua subprocess OK, auto-edit cần define scope rõ hơn. |
 | **Tổng tool MCP (hiện tại)** | | **132** (118 + 14 P7) | ✅ Phase 7 DONE 14/14 — 50/50 smoke pass | Commit `98d2b5f` 2026-05-25 |
 | **Tổng tool MCP (dự kiến sau Phase 8)** | | **~144** (118 + 14 P7 + 12 P8) | 🎯 Mục tiêu: editor professional + non-editor accessible | Target 2026-Q3 |
+| **Tổng tool MCP (dự kiến sau Phase 9)** | | **~148** (+4 AI tools) | 🔮 AI premium tier — phụ thuộc spike kết quả | Target 2026-Q4 |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -713,6 +715,7 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 
 | Date | Change | By |
 |---|---|---|
+| 2026-05-25 | Phase 9 AI Premium PLANNED — Whisper, auto-edit, AI keyframes, auto color grading. Nguồn gốc từ `mcp-server-upgrade-plan.md` Phase C. Archive ref: `docs/plans/archive/mcp-server-upgrade-phase-b-origin.md` | Claude (Sonnet 4.6) |
 | 2026-05-22 | Plan v1 created from deep research findings | Claude (Opus 4.7) |
 | 2026-05-23 | Phase 5 added — editor-grade core (4 gap blocker: mask / lumetri / keying / text animator) sau audit "đủ chưa cho editor pro" | Claude (Opus 4.7 1M) |
 | 2026-05-24 | Phase 5b + 5c verified live (98 → 102 tool) + post-ship modal-dialog audit phát hiện bug #10 (close_project save:true Untitled) + bug #11 (apply_lut standalone:true) — cả 2 fix `f05959d` | Claude (Opus 4.7) |
