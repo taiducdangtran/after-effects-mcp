@@ -414,3 +414,161 @@ export function generateAddPropertyToEssentialGraphics(params: {
 
   return script;
 }
+
+// ============================================================================
+// PHASE 6 — MOGRT controls (Expression Controls effects)
+// ============================================================================
+
+/**
+ * Generate script to add a Dropdown Menu Control (Expression Controls effect)
+ * to a layer, populate its menu items, optionally select a default item, and
+ * optionally expose it to the Essential Graphics panel.
+ *
+ * AE 16.0 (CC 2019) added `Property.setPropertyParameters([item1, item2, …])`
+ * which is the only way to set dropdown items via scripting. Older AE versions
+ * cannot populate items programmatically and throw "Function
+ * setPropertyParameters is undefined".
+ *
+ * The dropdown's value is a 1-based index into the items array.
+ *
+ * MOGRT mapping: when exposed via Essential Graphics, the editor in Premiere
+ * sees a dropdown with the same item labels and can switch between them.
+ * Expressions on other properties can read this dropdown via
+ * `effect("Dropdown Name")("Menu")` to drive preset logic.
+ */
+export function generateAddMogrtDropdownControl(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  effectName?: string;            // display name for the effect (defaults to AE default)
+  items: string[];                // dropdown items (≥ 1 required, recommended ≥ 2)
+  defaultIndex?: number;          // 1-based default selected index (default 1)
+  exposeToEssentialGraphics?: boolean; // default true — auto-expose to MOGRT
+  egDisplayName?: string;         // optional display name when exposed
+}): string {
+  if (!params.items || params.items.length < 1) {
+    return 'throw new Error("items required: array of at least 1 dropdown item label");\n';
+  }
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var dbgStep = "add-effect";\n';
+  script += 'try {\n';
+
+  // Add the Dropdown Control effect
+  script += 'var effects = layer.property("ADBE Effect Parade");\n';
+  script += 'if (!effects) throw new Error("Layer has no Effect Parade — non-effectable layer?");\n';
+  script += 'var dropdownEffect = effects.addProperty("ADBE Dropdown Control");\n';
+  script += 'if (!dropdownEffect) throw new Error("Failed to add Dropdown Menu Control effect — AE < 16.0?");\n';
+
+  // Rename effect is deferred until AFTER setPropertyParameters + re-resolve
+  // — that call resets the effect ref and apparently the display name too
+  // (verified: rename before setPropertyParameters does not stick).
+
+  // Capture effect index BEFORE setPropertyParameters — that call invalidates
+  // BOTH the effect reference AND the menu property reference. Need to
+  // re-resolve via effects.property(effectIndex).property(1) afterwards.
+  script += 'dbgStep = "capture-effect-index";\n';
+  script += 'var effectIndex = dropdownEffect.propertyIndex;\n';
+
+  // The Menu property is the FIRST property of the effect.
+  const itemsLiteral = '[' + params.items.map(s => '"' + escapeString(s) + '"').join(', ') + ']';
+  script += 'dbgStep = "get-menu-prop";\n';
+  script += 'var menuProp = dropdownEffect.property(1);\n';
+  script += 'if (!menuProp) throw new Error("Dropdown effect first property not found");\n';
+  script += 'dbgStep = "setPropertyParameters";\n';
+  script += 'try {\n';
+  script += '  menuProp.setPropertyParameters(' + itemsLiteral + ');\n';
+  script += '} catch (e) {\n';
+  script += '  throw new Error("setPropertyParameters failed (AE < 16.0 unsupported): " + (e.message || e));\n';
+  script += '}\n';
+
+  // Re-resolve BOTH effect and menuProp via effects (the Parade) — setPropertyParameters
+  // invalidates child refs (verified live AE 2026). Parade itself stays valid.
+  script += 'dbgStep = "re-resolve-effect-and-menu";\n';
+  script += 'dropdownEffect = effects.property(effectIndex);\n';
+  script += 'if (!dropdownEffect) throw new Error("Effect ref lost after setPropertyParameters");\n';
+  script += 'menuProp = dropdownEffect.property(1);\n';
+  script += 'if (!menuProp) throw new Error("Menu prop lost after re-resolve");\n';
+
+  // Apply rename NOW, after re-resolve — rename before setPropertyParameters
+  // gets reset to the default "Dropdown Menu Control N" name (verified live).
+  if (params.effectName) {
+    script += 'dbgStep = "rename-effect";\n';
+    script += 'try { dropdownEffect.name = "' + escapeString(params.effectName) + '"; } catch (e) {}\n';
+  }
+
+  // Set default selected index (1-based)
+  const defaultIndex = params.defaultIndex && params.defaultIndex > 0 ? params.defaultIndex : 1;
+  script += 'dbgStep = "setValue-default";\n';
+  script += 'try { menuProp.setValue(' + defaultIndex + '); } catch (e) {}\n';
+
+  // CAPTURE all readback values BEFORE addToMotionGraphicsTemplate.
+  // That call invalidates property/effect/layer references just like
+  // exportAsMotionGraphicsTemplate does at the comp level (verified bug from
+  // Phase 1). Touching dropdownEffect.name or menuProp.value AFTER the
+  // EG-add ends in "ReferenceError: Object is invalid".
+  script += 'dbgStep = "snapshot-values";\n';
+  script += 'var snapName = layer.name;\n';
+  script += 'var snapIndex = layer.index;\n';
+  script += 'var snapEffectName = dropdownEffect.name;\n';
+  script += 'var snapEffectMatchName = dropdownEffect.matchName;\n';
+  script += 'var snapSelectedIndex = menuProp.value;\n';
+  script += 'var snapCompName = comp.name;\n';
+
+  // Optionally expose to Essential Graphics panel.
+  // After addToMotionGraphicsTemplate, the only safe operations are on `app`
+  // and on freshly-relooked-up objects (comp by ID, layer by index, etc.).
+  // We avoid touching the stored refs from here on.
+  const exposeToEG = params.exposeToEssentialGraphics !== false;
+  if (exposeToEG) {
+    script += 'dbgStep = "addToMotionGraphicsTemplate";\n';
+    script += 'var exposedOk = false;\n';
+    script += 'var egCompId = comp.id;\n'; // remember comp ID to re-resolve after the call
+    script += 'try {\n';
+    script += '  exposedOk = menuProp.addToMotionGraphicsTemplate(comp);\n';
+    script += '} catch (e) {}\n';
+    if (params.egDisplayName) {
+      // Re-resolve comp via its id (the prior `comp` ref is invalidated).
+      script += 'try {\n';
+      script += '  var compAfter = app.project.itemByID(egCompId);\n';
+      script += '  if (compAfter && exposedOk) {\n';
+      script += '    var n2 = compAfter.motionGraphicsTemplateControllerCount;\n';
+      script += '    try { compAfter.setMotionGraphicsControllerName(n2, "' + escapeString(params.egDisplayName) + '"); } catch (e) {}\n';
+      script += '  }\n';
+      script += '} catch (e) {}\n';
+    }
+    // Read post-add controller count by re-resolving comp
+    script += 'var egCountAfter = 0;\n';
+    script += 'try {\n';
+    script += '  var compFinal = app.project.itemByID(egCompId);\n';
+    script += '  if (compFinal) egCountAfter = compFinal.motionGraphicsTemplateControllerCount;\n';
+    script += '} catch (e) {}\n';
+  } else {
+    script += 'var exposedOk = false;\n';
+    script += 'var egCountAfter = comp.motionGraphicsTemplateControllerCount;\n';
+  }
+
+  // Close the outer diagnostic try block
+  script += '} catch (e) {\n';
+  script += '  throw new Error("[add_mogrt_dropdown_control step:" + dbgStep + "] " + (e.message || e));\n';
+  script += '}\n';
+
+  script += 'var result = {};\n';
+  script += 'result.success = true;\n';
+  script += 'result.layerName = snapName;\n';
+  script += 'result.layerIndex = snapIndex;\n';
+  script += 'result.effectName = snapEffectName;\n';
+  script += 'result.effectMatchName = snapEffectMatchName;\n';
+  script += 'result.itemCount = ' + params.items.length + ';\n';
+  script += 'result.selectedIndex = snapSelectedIndex;\n';
+  script += 'result.exposedToEG = ' + (exposeToEG ? 'exposedOk' : 'false') + ';\n';
+  script += 'result.egControllerCount = egCountAfter;\n';
+  script += 'result;\n';
+
+  return script;
+}

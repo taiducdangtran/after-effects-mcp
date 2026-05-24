@@ -1475,6 +1475,26 @@ const TOOLS = [
     },
     generator: generators.generateAnimateAlongPath
   },
+  {
+    name: 'add_mogrt_dropdown_control',
+    description: 'Add a Dropdown Menu Control (Expression Controls effect) to a layer with custom items, optionally expose it to Essential Graphics so the Premiere MOGRT editor sees it as a dropdown. items[] is the list of labels; defaultIndex (1-based) sets the initial selection; effectName renames the effect in the AE timeline. Requires AE 16.0+ (CC 2019) — uses Property.setPropertyParameters(). exposeToEssentialGraphics=true (default) auto-adds to MOGRT controller list; pass egDisplayName for a custom label. Expressions on other props can read selection via `effect("Name")("Menu")`.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        items: { type: 'array', items: { type: 'string' }, description: 'Dropdown item labels (≥ 1 required, recommend ≥ 2).' },
+        effectName: { type: 'string', description: 'Optional rename of the effect in AE timeline (defaults to AE default "Dropdown Menu Control").' },
+        defaultIndex: { type: 'number', description: '1-based initial selected index. Default 1.' },
+        exposeToEssentialGraphics: { type: 'boolean', description: 'Auto-expose the dropdown to Essential Graphics so MOGRT editor sees it. Default true.' },
+        egDisplayName: { type: 'string', description: 'Display name in Essential Graphics panel (only effective when exposeToEssentialGraphics=true).' }
+      },
+      required: ['items']
+    },
+    generator: generators.generateAddMogrtDropdownControl
+  },
 
   // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
