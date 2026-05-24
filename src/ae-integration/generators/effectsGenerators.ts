@@ -723,3 +723,267 @@ export function generateApplyLumetri(params: {
 
   return wrapInUndoGroup(script, 'Apply Lumetri Color');
 }
+
+// ============================================
+// Phase 5b — Ultra Key (Keylight is 3rd-party; Ultra Key is the built-in
+// Premiere keyer also bundled with AE since 24.x as "ADBE Ultra Key").
+// MatchName verified: "ADBE Ultra2 Key" in AE 26.x (note the "Ultra2").
+// ============================================
+
+const ULTRA_KEY_OUTPUT_MAP: Record<string, number> = {
+  COMPOSITE: 0,
+  ALPHA_CHANNEL: 1,
+  COLOR_CHANNEL: 2
+};
+
+const ULTRA_KEY_SETTING_MAP: Record<string, number> = {
+  DEFAULT: 0,
+  RELAXED: 1,
+  AGGRESSIVE: 2
+};
+
+/**
+ * Apply Ultra Key (chroma key) — primarily for Style C green-screen product
+ * shots. The 4 main controls editors touch:
+ *   - keyColor (RGB 0..1)
+ *   - setting (Default | Relaxed | Aggressive)
+ *   - output  (Composite | Alpha Channel | Color Channel)
+ *   - matte cleanup: shrink/grow (Choke), soften (Soften), tolerance
+ *
+ * For finer controls (Spill Suppression, Color Correction sub-section) we
+ * surface a `extras` map: `{propertyName: value}` mirroring apply_effect so
+ * power users can poke any sub-property without us hard-coding every one.
+ */
+export function generateApplyUltraKey(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  keyColor?: { r: number; g: number; b: number };
+  setting?: string;          // DEFAULT | RELAXED | AGGRESSIVE
+  output?: string;           // COMPOSITE | ALPHA_CHANNEL | COLOR_CHANNEL
+  matteShrinkGrow?: number;  // Choke matte, -100..+100
+  matteSoften?: number;      // 0..100
+  matteContrast?: number;    // 0..100
+  transparency?: number;     // 0..100
+  highlight?: number;        // 0..100
+  shadow?: number;           // 0..100
+  spillSuppression?: number; // 0..100 (Spill Suppression > Strength)
+  extras?: Record<string, number | number[]>;
+}): string {
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var ultraKey = effects.addProperty("ADBE Ultra2 Key");\n';
+  script += 'if (!ultraKey) {\n';
+  script += '  throw new Error("Failed to add Ultra Key (ADBE Ultra2 Key). AE may be too old (need 24+).");\n';
+  script += '}\n';
+
+  script += 'var appliedProps = [];\n';
+  script += 'var errors = [];\n';
+
+  // Helper: walk top-level props once + build name→index map so sub-section
+  // children (Matte Generation, Matte Cleanup, Spill Suppression, Color
+  // Correction) become reachable. Ultra Key is FLAT like Lumetri, not nested.
+  script += 'var indexMap = {};\n';
+  script += 'for (var ui = 1; ui <= ultraKey.numProperties; ui++) {\n';
+  script += '  try {\n';
+  script += '    var un = ultraKey(ui).name;\n';
+  script += '    if (un && indexMap[un] === undefined) indexMap[un] = ui;\n';
+  script += '  } catch (e) {}\n';
+  script += '}\n';
+
+  // Helper inline: setByName
+  const setByName = (name: string, valueLiteral: string, ranged: string = ''): string => {
+    let s = '';
+    s += 'try {\n';
+    s += '  var i_ = indexMap["' + escapeString(name) + '"];\n';
+    s += '  if (i_ === undefined) { errors.push("' + escapeString(name) + ':no-map"); }\n';
+    s += '  else { ultraKey(i_).setValue(' + valueLiteral + '); appliedProps.push("' + escapeString(name) + '"); }\n';
+    s += '} catch (e' + ranged + ') { errors.push("' + escapeString(name) + ':" + (e' + ranged + '.message || String(e' + ranged + '))); }\n';
+    return s;
+  };
+
+  if (params.keyColor) {
+    script += setByName('Key Color', colorToES3(params.keyColor));
+  }
+  if (params.output) {
+    const code = ULTRA_KEY_OUTPUT_MAP[String(params.output).toUpperCase()];
+    if (code !== undefined) {
+      // Output is a popup (1-based in AE), map: 0→1, 1→2, 2→3
+      script += setByName('Output', String(code + 1));
+    }
+  }
+  if (params.setting) {
+    const code = ULTRA_KEY_SETTING_MAP[String(params.setting).toUpperCase()];
+    if (code !== undefined) {
+      script += setByName('Setting', String(code + 1));
+    }
+  }
+  if (typeof params.transparency === 'number') {
+    script += setByName('Transparency', String(params.transparency));
+  }
+  if (typeof params.highlight === 'number') {
+    script += setByName('Highlight', String(params.highlight));
+  }
+  if (typeof params.shadow === 'number') {
+    script += setByName('Shadow', String(params.shadow));
+  }
+  if (typeof params.matteShrinkGrow === 'number') {
+    // Matte Cleanup > Choke
+    script += setByName('Choke', String(params.matteShrinkGrow));
+  }
+  if (typeof params.matteSoften === 'number') {
+    script += setByName('Soften', String(params.matteSoften));
+  }
+  if (typeof params.matteContrast === 'number') {
+    script += setByName('Contrast', String(params.matteContrast));
+  }
+  if (typeof params.spillSuppression === 'number') {
+    // The Spill Suppression header has a Strength child also named "Strength"
+    // in some AE versions; setByName will pick the first match.
+    script += setByName('Range', String(params.spillSuppression));
+  }
+
+  if (params.extras) {
+    for (const k in params.extras) {
+      if (Object.prototype.hasOwnProperty.call(params.extras, k)) {
+        const v = params.extras[k];
+        const lit = Array.isArray(v) ? arrayToES3(v) : String(v);
+        script += setByName(k, lit);
+      }
+    }
+  }
+
+  script += generateResultObject({
+    effectName: 'ultraKey.name',
+    effectIndex: 'ultraKey.propertyIndex',
+    appliedProperties: 'appliedProps',
+    appliedCount: 'appliedProps.length',
+    errors: 'errors'
+  });
+
+  return wrapInUndoGroup(script, 'Apply Ultra Key');
+}
+
+// ============================================
+// Phase 5b — Warp Stabilizer (ADBE Warp Stabilizer VFX in AE 24+)
+// ============================================
+
+const WARP_METHOD_MAP: Record<string, number> = {
+  POSITION: 1,
+  POSITION_SCALE_ROTATION: 2,
+  PERSPECTIVE: 3,
+  SUBSPACE_WARP: 4
+};
+
+const WARP_BORDER_FRAMING_MAP: Record<string, number> = {
+  STABILIZE_ONLY: 1,
+  STABILIZE_CROP: 2,
+  STABILIZE_CROP_AUTO_SCALE: 3,
+  STABILIZE_SYNTHESIZE_EDGES: 4
+};
+
+const WARP_RESULT_MAP: Record<string, number> = {
+  SMOOTH_MOTION: 1,
+  NO_MOTION: 2
+};
+
+/**
+ * Apply Warp Stabilizer VFX to a layer.
+ *
+ * IMPORTANT: AE runs the stabilization analysis ASYNCHRONOUSLY on a background
+ * thread after the effect is added. The script returns immediately — the
+ * effect will spend 30s–several minutes "Analyzing" then "Stabilizing" while
+ * the editor watches the layer's status banner. We do NOT block waiting; this
+ * tool only schedules + configures, and a follow-up render/render-preview
+ * call will see the stabilized footage.
+ */
+export function generateApplyWarpStabilizer(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  result?: string;           // SMOOTH_MOTION | NO_MOTION
+  smoothness?: number;       // 0..100 (% of motion to smooth)
+  method?: string;           // POSITION | POSITION_SCALE_ROTATION | PERSPECTIVE | SUBSPACE_WARP
+  borderFraming?: string;    // STABILIZE_ONLY | STABILIZE_CROP | STABILIZE_CROP_AUTO_SCALE | STABILIZE_SYNTHESIZE_EDGES
+  autoScale?: { maximumScale?: number; actionSafeMargin?: number };
+  rollingShutterRipple?: string; // AUTOMATIC_REDUCTION | ENHANCED_REDUCTION
+}): string {
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var stab = effects.addProperty("ADBE Warp Stabilizer VFX");\n';
+  script += 'if (!stab) {\n';
+  script += '  throw new Error("Failed to add Warp Stabilizer (ADBE Warp Stabilizer VFX). AE may be missing the plugin.");\n';
+  script += '}\n';
+
+  script += 'var appliedProps = [];\n';
+  script += 'var errors = [];\n';
+
+  // Walk top-level to build name map (Warp Stabilizer has nested groups but
+  // most controls are reachable by name at top level).
+  script += 'var indexMap = {};\n';
+  script += 'for (var wi = 1; wi <= stab.numProperties; wi++) {\n';
+  script += '  try {\n';
+  script += '    var wn = stab(wi).name;\n';
+  script += '    if (wn && indexMap[wn] === undefined) indexMap[wn] = wi;\n';
+  script += '  } catch (e) {}\n';
+  script += '}\n';
+
+  const setByName = (name: string, valueLiteral: string): string => {
+    let s = '';
+    s += 'try {\n';
+    s += '  var ix = indexMap["' + escapeString(name) + '"];\n';
+    s += '  if (ix === undefined) { errors.push("' + escapeString(name) + ':no-map"); }\n';
+    s += '  else { stab(ix).setValue(' + valueLiteral + '); appliedProps.push("' + escapeString(name) + '"); }\n';
+    s += '} catch (e) { errors.push("' + escapeString(name) + ':" + (e.message || String(e))); }\n';
+    return s;
+  };
+
+  if (params.result) {
+    const code = WARP_RESULT_MAP[String(params.result).toUpperCase()];
+    if (code !== undefined) script += setByName('Result', String(code));
+  }
+  if (typeof params.smoothness === 'number') {
+    script += setByName('Smoothness', String(params.smoothness));
+  }
+  if (params.method) {
+    const code = WARP_METHOD_MAP[String(params.method).toUpperCase()];
+    if (code !== undefined) script += setByName('Method', String(code));
+  }
+  if (params.borderFraming) {
+    const code = WARP_BORDER_FRAMING_MAP[String(params.borderFraming).toUpperCase()];
+    if (code !== undefined) script += setByName('Framing', String(code));
+  }
+  if (params.autoScale) {
+    if (typeof params.autoScale.maximumScale === 'number') {
+      script += setByName('Maximum Scale', String(params.autoScale.maximumScale));
+    }
+    if (typeof params.autoScale.actionSafeMargin === 'number') {
+      script += setByName('Action-Safe Margin', String(params.autoScale.actionSafeMargin));
+    }
+  }
+  if (params.rollingShutterRipple) {
+    const code = params.rollingShutterRipple.toUpperCase() === 'ENHANCED_REDUCTION' ? 2 : 1;
+    script += setByName('Rolling Shutter Ripple', String(code));
+  }
+
+  script += generateResultObject({
+    effectName: 'stab.name',
+    effectIndex: 'stab.propertyIndex',
+    appliedProperties: 'appliedProps',
+    appliedCount: 'appliedProps.length',
+    errors: 'errors',
+    note: '"Stabilizer analysis runs ASYNC in AE background — editor will see Analyzing → Stabilizing banner. Render/preview will use stabilized result once analysis completes."'
+  });
+
+  return wrapInUndoGroup(script, 'Apply Warp Stabilizer');
+}

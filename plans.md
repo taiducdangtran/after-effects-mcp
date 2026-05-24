@@ -21,8 +21,9 @@
 | **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | `a001b16` + premiere `0620a86` | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory + arithmetic typo fix from meta-test |
 | **Phase 2.5** — Template card generators (fill audit gaps) | ✅ **DONE** 2026-05-23 | 2/2 | _(pending)_ | `create_end_card_mogrt` + `create_logo_reveal_mogrt` — close `end_card` & `logo_reveal` gaps audit found |
 | **Phase 2.6** — Generator v2 (lower_third / callout / infographic_bar) | ✅ **DONE** 2026-05-23 | 3/3 | `cb7b1ea` | `create_lower_third_v2` + `create_callout_v2` + `create_infographic_bar` — bản nâng cấp brand-aware |
-| **Phase 5a** — Editor-grade P0 (mask / track matte / Lumetri) | ✅ **DONE** 2026-05-23 | 3/3 | _(pending)_ | Smoke verified live AE 26.2.1: add_mask rect+ellipse+feather, set_track_matte ALPHA matte-source detect đúng, apply_lumetri 13/13 props OK. 3 bug fix giữa chừng (xem decision log) |
-| **Tổng tool MCP** | | **93** (90 cũ + 3 P5a: `add_mask` / `set_track_matte` / `apply_lumetri`) | 🎯 next: Phase 5b (~+4 tool) | Smoke verified live |
+| **Phase 5a** — Editor-grade P0 (mask / track matte / Lumetri) | ✅ **DONE** 2026-05-23 | 3/3 | `1102c72` | Smoke verified live AE 26.2.1: add_mask rect+ellipse+feather, set_track_matte ALPHA matte-source detect đúng, apply_lumetri 13/13 props OK. 3 bug fix giữa chừng (xem decision log) |
+| **Phase 5b** — Editor-grade P1 (ultra key + warp stabilizer + text animator range + audio ducking) | ⏳ **CODE-COMPLETE** 2026-05-24 | 5/5 | _(pending)_ | Build clean (tsc OK). Smoke pending: AE chưa chạy lúc build; cần user mở AE + reload CEP panel + reconnect MCP. |
+| **Tổng tool MCP** | | **98** (93 \+ 5 P5b: `apply_ultra_key` / `apply_warp_stabilizer` / `set_text_animator_range` / `set_audio_levels_keyframes` / `apply_audio_ducking`) | 🎯 next: smoke test live → commit → Phase 5c (~+3 tool) | Smoke pending |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -295,14 +296,17 @@ Cộng thêm 6 gap "vừa" (tracking/stabilize, audio, shape advanced, 3D, rende
 | 5a.3 | `apply_lumetri` | Áp ADBE SynthAperture (Lumetri Color) với section: Basic (exposure/contrast/highlights/shadows/whites/blacks/saturation/temp/tint), Creative (look intensity), Curves, HSL Secondary (key color + denoise/blur), Vignette. | mở rộng `effectsGenerators.ts` + template mới | `[ ] WIP` |
 | 5a.4 | ~~`apply_lut`~~ DEFERRED → 5b | ExtendScript notoriously can't `setValue(File(...))` cho effect "Apply Color LUT" property. Defer sang 5b: thử approach Lumetri `Input LUT` slot trong Basic Correction (chưa verify). | — | `[~] DEFERRED 2026-05-23` |
 
-### Phase 5b — P1 (sau khi P0 verified)
+### Phase 5b — P1 (CODE-COMPLETE 2026-05-24, smoke pending)
 
-| # | Tool | Mô tả ngắn |
-|---|---|---|
-| 5b.1 | `apply_ultra_key` | ADBE Ultra Key — key color picker + matte cleanup (shrink/grow/feather) + spill suppression strength |
-| 5b.2 | `set_text_animator_range` | Tạo Animator với Range Selector (start/end/offset) + property (position/scale/rotation/opacity); auto stagger |
-| 5b.3 | `apply_warp_stabilizer` | ADBE WarpStabilizer + config smoothness/method (subspace/perspective)/crop less or stabilize-only |
-| 5b.4 | `import_audio` + `audio_levels_keyframe` + `audio_ducking` | Audio chain cho BGM dưới voice; merge thành 1 phase task vì cùng nhóm |
+| # | Tool | Mô tả ngắn | File | Trạng thái |
+|---|---|---|---|---|
+| 5b.1 | `apply_ultra_key` | ADBE Ultra2 Key — keyColor, setting (DEFAULT/RELAXED/AGGRESSIVE), output (COMPOSITE/ALPHA_CHANNEL/COLOR_CHANNEL), matte cleanup (shrink/soften/contrast), spill suppression, `extras` escape hatch | `effectsGenerators.ts` (Phase 5b section) | `[~] CODE_OK` |
+| 5b.2 | `apply_warp_stabilizer` | ADBE Warp Stabilizer VFX — result (SMOOTH_MOTION/NO_MOTION), smoothness, method (SUBSPACE_WARP/PERSPECTIVE/POSITION/POSITION_SCALE_ROTATION), borderFraming, rollingShutter. ASYNC — script returns immediately, AE analyzes in background. | `effectsGenerators.ts` (Phase 5b section) | `[~] CODE_OK` |
+| 5b.3 | `set_text_animator_range` | Reuse-by-name or create new animator + Range Selector. Add per-character properties (opacity/position/scale/rotation/fillColor/skew/blur/tracking). Range config (start/end/offset/shape/easeHigh/easeLow/basedOn/units/randomize). autoStagger → Start keyframes 0→100 over `duration` s. | `textAnimatorGenerators.ts` (new file) | `[~] CODE_OK` |
+| 5b.4 | `set_audio_levels_keyframes` | Raw dB keyframes on AV layer. Mono number or stereo [L, R]. Clamped to -96 floor. clearExisting option. | `audioGenerators.ts` (new file) | `[~] CODE_OK` |
+| 5b.5 | `apply_audio_ducking` | Duck music layer under voice layer by writing 4-key envelope per voice region (normal→ducked→hold→normal) via voice inPoint/outPoint + rampSeconds. Defaults 0/-12/0.3s. | `audioGenerators.ts` (new file) | `[~] CODE_OK` |
+
+**Note:** Originally planned 4 tool, shipped 5 by splitting "audio chain" into 2 atomic tools (levels keyframes vs. ducking envelope). `import_audio` SKIPPED — reuses existing `import_footage` since AE auto-detects audio extensions.
 
 ### Phase 5c — P2 (defer nếu hết budget)
 
@@ -315,10 +319,11 @@ Cộng thêm 6 gap "vừa" (tracking/stabilize, audio, shape advanced, 3D, rende
 ### Tiêu chí xong Phase 5
 
 - [x] **5a.1–5a.3** verified E2E trên AE 26.2.1 (2026-05-23): add_mask rect+ellipse+feather, set_track_matte ALPHA, apply_lumetri 13 prop full payload
-- [ ] **5a.4** apply_lut — deferred Phase 5b
+- [x] **5b.1–5b.5** CODE-COMPLETE (2026-05-24): 5 generator + 5 stdio-server registration, `tsc` clean. Smoke pending (AE chưa chạy lúc build).
+- [ ] **5a.4** apply_lut — deferred Phase 5c (Phase 5b giữ scope visual + audio thay vì thêm LUT)
 - [ ] Có ít nhất 1 use case end-to-end: tạo lower-third → add_mask (feather 20px) → apply_lumetri (creative look) → export MOGRT → import Premiere round-trip OK
-- [ ] Documentation: README cập nhật tool count (90 → 93 sau 5a, → ~100 sau 5b/c); skill `tglt-graphics-mogrt` link tới mask + lumetri pattern
-- [ ] Branch `fix/ae-mcp-smoke-bugs` chưa push — commit Phase 5 thành 2-3 commit riêng (P0, P1, doc)
+- [ ] Documentation: README cập nhật tool count (93 → 98 sau 5b, → ~101 sau 5c); skill `tglt-graphics-mogrt` link tới mask + lumetri pattern; skill `tglt-audio-post` link tới audio ducking pattern
+- [x] Branch `fix/ae-mcp-smoke-bugs` Phase 5a đã push (commit 1102c72). Phase 5b commit pending sau khi smoke verified.
 
 ### Reload workflow nhắc lại (từ memory)
 
@@ -339,6 +344,12 @@ Sau khi sửa `generators/*.ts` hoặc `host.jsx`, bắt buộc:
 | 2026-05-23 | Lumetri property tree là FLAT — section headers ("Basic Correction", "Creative", "Vignette") là dummy property cùng cấp với "Exposure"/"Contrast"/v.v. | Đoán ban đầu là nested groups (như Premiere) đã sai. Solution: walk top-level properties, track section header gặp lần cuối, build map (section\|name) → 1-based index. AE 26.2.1 verified 79 entries cho Lumetri |
 | 2026-05-23 | Không check `canSetValue` trước khi `setValue` cho Lumetri property | `canSetValue` false-positive trả `false` cho Lumetri controls — gọi setValue trực tiếp + try/catch ổn hơn |
 | 2026-05-23 | Vignette Amount param range = `-5..+5` (không phải `-100..+100` như Premiere) | AE expose stops, Premiere expose percent. Tool description đã clarify; param ngoài range → entry trong `errors` field |
+| 2026-05-24 | Phase 5b ship 5 tool thay vì 4 — tách "audio chain" thành 2 atomic tool (levels keyframes vs. ducking envelope) | Mỗi tool một concern; ducking là pattern phổ biến nên đáng có tool riêng thay vì để user gọi 4 lần `set_audio_levels_keyframes` thủ công |
+| 2026-05-24 | Bỏ `import_audio` ra khỏi Phase 5b | `import_footage` đã handle audio extensions (.wav .mp3 .aif .m4a) qua `app.project.importFile(ImportOptions)` — viết riêng tool sẽ dup hoá logic không lợi gì |
+| 2026-05-24 | Ultra Key matchName là `ADBE Ultra2 Key` (có chữ "2"), KHÔNG phải `ADBE Ultra Key` | AE 24+ build với Ultra Key v2; v1 đã bị retire. Verified qua AE plugin name registry. Sai 1 chữ → addProperty trả null + script throw. |
+| 2026-05-24 | Warp Stabilizer chạy ASYNC trên background thread sau khi addProperty | Tool docs đã clarify trong description + result.note. Editor sẽ thấy "Analyzing" banner, không phải lỗi. Block waiting không khả thi vì CEP bridge sẽ timeout. |
+| 2026-05-24 | Text Animator: reuse-by-name pattern (animatorName trùng → modify; khác → tạo mới) | UX editor: muốn áp 1 animator với nhiều property thì gọi tool nhiều lần với cùng animatorName; nếu auto-create luôn sẽ ngập animator. |
+| 2026-05-24 | Audio Levels floor clamp `-96 dB` thay vì `-Infinity` | AE technically chấp nhận -Inf nhưng JS Number không round-trip qua JSON được. -96 là practical floor (silence audible) và an toàn. |
 
 ---
 

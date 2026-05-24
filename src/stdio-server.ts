@@ -1034,6 +1034,166 @@ const TOOLS = [
   },
 
   // ============================================
+  // PHASE 5b — EDITOR-GRADE P1
+  // ============================================
+  {
+    name: 'apply_ultra_key',
+    description: 'Apply Ultra Key (ADBE Ultra2 Key) chroma keyer — primarily for Style C green-screen product shots. Pass keyColor as {r,g,b} (0..1) to pick the key color, setting=DEFAULT/RELAXED/AGGRESSIVE for matte calculation, output=COMPOSITE/ALPHA_CHANNEL/COLOR_CHANNEL for preview mode. Matte cleanup via matteShrinkGrow (-100..+100) + matteSoften (0..100). `extras` map allows poking any sub-property by name. Fault-tolerant per setter.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        keyColor: {
+          type: 'object',
+          description: 'Chroma key color in 0..1 RGB (e.g. green screen ≈ {r:0,g:1,b:0})',
+          properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } }
+        },
+        setting: { type: 'string', enum: ['DEFAULT', 'RELAXED', 'AGGRESSIVE'] },
+        output: { type: 'string', enum: ['COMPOSITE', 'ALPHA_CHANNEL', 'COLOR_CHANNEL'] },
+        matteShrinkGrow: { type: 'number', description: 'Choke matte, -100..+100' },
+        matteSoften: { type: 'number', description: 'Soften matte edges, 0..100' },
+        matteContrast: { type: 'number', description: '0..100' },
+        transparency: { type: 'number', description: '0..100' },
+        highlight: { type: 'number', description: '0..100' },
+        shadow: { type: 'number', description: '0..100' },
+        spillSuppression: { type: 'number', description: '0..100' },
+        extras: {
+          type: 'object',
+          description: 'Power-user escape hatch: {propertyName: value} for any sub-property',
+          additionalProperties: true
+        }
+      }
+    },
+    generator: generators.generateApplyUltraKey
+  },
+  {
+    name: 'apply_warp_stabilizer',
+    description: 'Apply Warp Stabilizer VFX to a layer. IMPORTANT: AE analyzes ASYNC in background — script returns immediately; the layer will show Analyzing → Stabilizing banner for 30s to several minutes. Render/preview after analysis completes will see the stabilized result. Common config: result=SMOOTH_MOTION + smoothness 50 + method=SUBSPACE_WARP + borderFraming=STABILIZE_CROP_AUTO_SCALE.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        result: { type: 'string', enum: ['SMOOTH_MOTION', 'NO_MOTION'] },
+        smoothness: { type: 'number', description: '0..100, percent of motion to smooth' },
+        method: { type: 'string', enum: ['POSITION', 'POSITION_SCALE_ROTATION', 'PERSPECTIVE', 'SUBSPACE_WARP'] },
+        borderFraming: { type: 'string', enum: ['STABILIZE_ONLY', 'STABILIZE_CROP', 'STABILIZE_CROP_AUTO_SCALE', 'STABILIZE_SYNTHESIZE_EDGES'] },
+        autoScale: {
+          type: 'object',
+          properties: {
+            maximumScale: { type: 'number', description: '0..1000' },
+            actionSafeMargin: { type: 'number', description: 'percent' }
+          }
+        },
+        rollingShutterRipple: { type: 'string', enum: ['AUTOMATIC_REDUCTION', 'ENHANCED_REDUCTION'] }
+      }
+    },
+    generator: generators.generateApplyWarpStabilizer
+  },
+  {
+    name: 'set_text_animator_range',
+    description: 'Create or update a Text Animator + Range Selector on a text layer with fine control. Adds any combination of property animators (opacity/position/scale/rotation/fillColor/skew/blur/tracking). Range Selector config: start/end/offset (percent), shape/easeHigh/easeLow/basedOn/units, randomizeOrder. autoStagger=keyframes Start from 0→100 over `duration` seconds → classic wipe-in. Use for animated quotes, news chyrons, staggered titles.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        animatorName: { type: 'string', description: 'If matches an existing animator on the layer, reuse it; else create new with this name' },
+        properties: {
+          type: 'array',
+          description: 'Array of {type, value} per-character properties to animate',
+          items: {
+            type: 'object',
+            properties: {
+              type: { type: 'string', enum: ['opacity', 'position', 'scale', 'rotation', 'fillColor', 'fill_color', 'fill', 'skew', 'blur', 'tracking'] },
+              value: { description: 'Number for scalar properties; [x,y] or [x,y,z] for position/scale; [r,g,b] or [r,g,b,a] for fillColor' }
+            },
+            required: ['type', 'value']
+          }
+        },
+        range: {
+          type: 'object',
+          properties: {
+            start: { type: 'number' },
+            end: { type: 'number' },
+            offset: { type: 'number' },
+            shape: { type: 'string', enum: ['SQUARE', 'RAMP_UP', 'RAMP_DOWN', 'TRIANGLE', 'ROUND', 'SMOOTH'] },
+            basedOn: { type: 'string', enum: ['CHARACTERS', 'CHARACTERS_EXCL_SPACES', 'WORDS', 'LINES'] },
+            units: { type: 'string', enum: ['PERCENT', 'INDEX'] },
+            easeHigh: { type: 'number', description: '-100..+100' },
+            easeLow: { type: 'number', description: '-100..+100' },
+            randomizeOrder: { type: 'boolean' }
+          }
+        },
+        autoStagger: {
+          type: 'object',
+          properties: {
+            duration: { type: 'number', description: 'Seconds for Start to ramp 0→100' },
+            startTime: { type: 'number', description: 'When to begin stagger (default 0)' }
+          },
+          required: ['duration']
+        }
+      },
+      required: ['properties']
+    },
+    generator: generators.generateSetTextAnimatorRange
+  },
+  {
+    name: 'set_audio_levels_keyframes',
+    description: 'Set Audio Levels keyframes (dB) on an AV layer. Each keyframe: {time, db}. db can be a single number (mono → applied to both channels) or [leftDb, rightDb] for stereo split. Range -96..+24 dB (0 = unity). Set clearExisting=true to wipe existing keyframes first.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        keyframes: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              time: { type: 'number' },
+              db: { description: 'Number (mono) or [leftDb, rightDb] for stereo' }
+            },
+            required: ['time', 'db']
+          }
+        },
+        clearExisting: { type: 'boolean' }
+      },
+      required: ['keyframes']
+    },
+    generator: generators.generateSetAudioLevelsKeyframes
+  },
+  {
+    name: 'apply_audio_ducking',
+    description: 'Automatically duck a music layer under a voice layer by writing 4 Audio Levels keyframes per voice region (ramp down → hold → ramp up). Defaults: normalLevelDb=0, duckedLevelDb=-12, rampSeconds=0.3. Treats voice layer as one continuous in→out region; for multi-take voice, split into separate layers or call this tool per take. AE has no waveform-based VAD — true voice activity needs Premiere Auto Ducking.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        voiceLayerIndex: { type: 'number' },
+        voiceLayerName: { type: 'string' },
+        musicLayerIndex: { type: 'number' },
+        musicLayerName: { type: 'string' },
+        normalLevelDb: { type: 'number', description: 'Music level when voice silent, default 0' },
+        duckedLevelDb: { type: 'number', description: 'Music level under voice, default -12' },
+        rampSeconds: { type: 'number', description: 'Fade in/out time, default 0.3' },
+        clearExisting: { type: 'boolean' }
+      }
+    },
+    generator: generators.generateApplyAudioDucking
+  },
+
+  // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
   // ============================================
   {

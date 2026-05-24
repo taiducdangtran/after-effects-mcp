@@ -81,6 +81,8 @@ export {
   generateCopyEffects,
   generateListEffects,
   generateApplyLumetri,
+  generateApplyUltraKey,
+  generateApplyWarpStabilizer,
   getEffectTemplates
 } from './generators/effectsGenerators.js';
 
@@ -89,6 +91,17 @@ export {
   generateAddMask,
   generateSetTrackMatte
 } from './generators/maskGenerators.js';
+
+// Text Animator + Range Selector generator (Phase 5b)
+export {
+  generateSetTextAnimatorRange
+} from './generators/textAnimatorGenerators.js';
+
+// Audio generators (Phase 5b — BGM/voice ducking + levels keyframes)
+export {
+  generateSetAudioLevelsKeyframes,
+  generateApplyAudioDucking
+} from './generators/audioGenerators.js';
 
 // Template generators
 export {
