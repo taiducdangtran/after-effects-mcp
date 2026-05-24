@@ -1334,6 +1334,49 @@ const TOOLS = [
     },
     generator: generators.generateTimeRemapLayer
   },
+  {
+    name: 'add_speed_ramp',
+    description: 'Add a multi-point speed ramp via Time Remap. Each point in `points` maps a timeline time → source time. Optional per-point easeIn/easeOut (KeyframeEase {speed, influence}) shape the acceleration into/out of each kf — leave omitted for linear segments. Auto-enables Time Remap by default (toggles off→on if already enabled to reset state). After adding user kfs, removes AE\'s 2 default kfs at layer.inPoint/outPoint unless they coincide with user points or removeDefaults:false. Always keeps ≥1 kf alive (AE hides Time Remap when 0 keys exist). Use for slow-mo segments, speed-up endings, hit-point holds (compare time_remap_layer which is single-mode preset).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        points: {
+          type: 'array',
+          description: 'Array of {time, sourceTime, easeIn?, easeOut?} keyframes',
+          items: {
+            type: 'object',
+            properties: {
+              time: { type: 'number', description: 'Timeline time in seconds' },
+              sourceTime: { type: 'number', description: 'Source time in seconds (clamped to [0, source.duration])' },
+              easeIn: {
+                type: 'object',
+                properties: {
+                  speed: { type: 'number', description: 'Pixels/units per second' },
+                  influence: { type: 'number', description: '0.1..100' }
+                }
+              },
+              easeOut: {
+                type: 'object',
+                properties: {
+                  speed: { type: 'number' },
+                  influence: { type: 'number' }
+                }
+              }
+            },
+            required: ['time', 'sourceTime']
+          }
+        },
+        autoEnable: { type: 'boolean', description: 'Enable Time Remap if not already (default true); toggles off→on to reset to known 2-default-kf state' },
+        removeDefaults: { type: 'boolean', description: 'Remove AE\'s auto-created default kfs at layer.inPoint/outPoint after adding user points (default true). Never removes if it would leave 0 kfs (would trigger AE hidden-property state).' }
+      },
+      required: ['points']
+    },
+    generator: generators.generateAddSpeedRamp
+  },
 
   // ============================================
   // TEMPLATE TOOLS (Motion Graphics)

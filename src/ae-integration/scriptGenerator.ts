@@ -55,7 +55,8 @@ export {
   generateScaleKeyframeTiming,
   generateReverseKeyframes,
   generateCopyKeyframes,
-  generateGetKeyframes
+  generateGetKeyframes,
+  generateAddSpeedRamp
 } from './generators/keyframeGenerators.js';
 
 // Expression generators

@@ -540,3 +540,167 @@ export function generateGetKeyframes(params: {
 
   return script;
 }
+
+// ============================================
+// PHASE 6 — Motion Graphics Pro
+// ============================================
+
+/**
+ * Generate script to add a multi-point speed ramp to an AV layer via Time Remap.
+ *
+ * Each point maps a timeline time → source time. Adjacent points form linear
+ * segments by default (constant speed within); per-point easeIn/easeOut shape
+ * the acceleration into/out of each kf.
+ *
+ * Common patterns:
+ *   - Slow-mo segment: kf 0→0, kf 2→0.5 (very slow), kf 4→2 (back to normal speed)
+ *   - Hit point: kf 0→0, kf 1→0.4, kf 1.05→0.4 (HOLD), kf 1.05→0.4 (resume)
+ *   - Speed-up ending: kf 0→0, kf 4→4 (normal), kf 5→10 (2× speed for last 1s)
+ *
+ * If the layer has time remap NOT enabled and autoEnable=true (default), we
+ * toggle off→on to force AE to create its 2 default kfs at layer.inPoint and
+ * layer.outPoint. After adding user points, if removeDefaults=true (default)
+ * we remove those defaults (when their times don't collide with user points)
+ * — but always keep ≥1 kf alive to avoid AE's "property hidden" state.
+ */
+export function generateAddSpeedRamp(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  points: Array<{
+    time: number;
+    sourceTime: number;
+    easeIn?: { speed: number; influence: number };
+    easeOut?: { speed: number; influence: number };
+  }>;
+  autoEnable?: boolean;        // default true: enable time remap if not enabled
+  removeDefaults?: boolean;    // default true: remove AE's 2 auto-created default kfs after adding user points
+}): string {
+  if (!params.points || params.points.length === 0) {
+    return 'throw new Error("points required: at least 1 {time, sourceTime} point");\n';
+  }
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  // AVLayer guard — Time Remap requires AV layer with source
+  script += 'if (!(layer instanceof AVLayer)) {\n';
+  script += '  throw new Error("add_speed_ramp requires an AV layer (footage or composition)");\n';
+  script += '}\n';
+  script += 'if (!layer.source) {\n';
+  script += '  throw new Error("Layer has no source");\n';
+  script += '}\n';
+
+  script += 'var layerStart = layer.inPoint;\n';
+  script += 'var layerEnd = layer.outPoint;\n';
+  script += 'var srcDur = layer.source.duration;\n';
+
+  // Auto-enable (toggle off→on to guarantee 2 default kfs)
+  const autoEnable = params.autoEnable !== false;
+  if (autoEnable) {
+    script += 'if (layer.timeRemapEnabled) {\n';
+    script += '  layer.timeRemapEnabled = false;\n';
+    script += '}\n';
+    script += 'layer.timeRemapEnabled = true;\n';
+  } else {
+    script += 'if (!layer.timeRemapEnabled) {\n';
+    script += '  throw new Error("Time Remap is not enabled on this layer and autoEnable=false. Enable manually or pass autoEnable:true.");\n';
+    script += '}\n';
+  }
+
+  script += 'var trp = layer.property("ADBE Time Remapping");\n';
+  script += 'if (!trp) {\n';
+  script += '  throw new Error("Failed to access Time Remap property after enabling");\n';
+  script += '}\n';
+
+  // Snapshot the original default kf times (so we can remove them later if requested)
+  script += 'var defaultTimes = [];\n';
+  script += 'for (var i = 1; i <= trp.numKeys; i++) {\n';
+  script += '  defaultTimes.push(trp.keyTime(i));\n';
+  script += '}\n';
+
+  // Add user points one by one
+  script += 'var addedKfs = [];\n';
+  script += 'var userTimes = [];\n';
+
+  for (let i = 0; i < params.points.length; i++) {
+    const pt = params.points[i];
+    script += '// Point ' + (i + 1) + ' @ time=' + pt.time + ' sourceTime=' + pt.sourceTime + '\n';
+    script += 'var ptTime' + i + ' = ' + pt.time + ';\n';
+    script += 'var ptSrc' + i + ' = ' + pt.sourceTime + ';\n';
+    // Clamp sourceTime to [0, srcDur]
+    script += 'if (ptSrc' + i + ' < 0) ptSrc' + i + ' = 0;\n';
+    script += 'if (ptSrc' + i + ' > srcDur) ptSrc' + i + ' = srcDur;\n';
+    // addKey: if a key exists at this time, returns existing index (no-op insertion)
+    script += 'var idx' + i + ' = trp.addKey(ptTime' + i + ');\n';
+    script += 'trp.setValueAtKey(idx' + i + ', ptSrc' + i + ');\n';
+    script += 'userTimes.push(ptTime' + i + ');\n';
+
+    // Per-point ease (Time Remap is 1-D scalar so numDims = 1)
+    if (pt.easeIn || pt.easeOut) {
+      script += 'var inEase' + i + ' = [];\n';
+      script += 'var outEase' + i + ' = [];\n';
+      if (pt.easeIn) {
+        script += 'inEase' + i + '.push(new KeyframeEase(' + pt.easeIn.speed + ', ' + pt.easeIn.influence + '));\n';
+      } else {
+        script += 'inEase' + i + '.push(trp.keyInTemporalEase(idx' + i + ')[0]);\n';
+      }
+      if (pt.easeOut) {
+        script += 'outEase' + i + '.push(new KeyframeEase(' + pt.easeOut.speed + ', ' + pt.easeOut.influence + '));\n';
+      } else {
+        script += 'outEase' + i + '.push(trp.keyOutTemporalEase(idx' + i + ')[0]);\n';
+      }
+      script += 'trp.setTemporalEaseAtKey(idx' + i + ', inEase' + i + ', outEase' + i + ');\n';
+    }
+
+    script += 'addedKfs.push({ time: ptTime' + i + ', sourceTime: ptSrc' + i + ', easeIn: ';
+    script += pt.easeIn ? '"custom"' : '"default"';
+    script += ', easeOut: ';
+    script += pt.easeOut ? '"custom"' : '"default"';
+    script += ' });\n';
+  }
+
+  // Remove the original default kfs IF requested AND they're not user kf times
+  const removeDefaults = params.removeDefaults !== false;
+  if (removeDefaults) {
+    script += 'var removed = [];\n';
+    // Walk defaultTimes; for each, find a kf still at that time AND not in userTimes; remove
+    script += 'for (var d = 0; d < defaultTimes.length; d++) {\n';
+    script += '  var dt = defaultTimes[d];\n';
+    // Skip if user explicitly added a point at this time (collided with default)
+    script += '  var collides = false;\n';
+    script += '  for (var u = 0; u < userTimes.length; u++) {\n';
+    script += '    if (Math.abs(userTimes[u] - dt) < 0.0001) { collides = true; break; }\n';
+    script += '  }\n';
+    script += '  if (collides) continue;\n';
+    // Don't remove if it would leave < 1 kf (avoid hidden state)
+    script += '  if (trp.numKeys <= 1) break;\n';
+    // Scan kfs to find one still at dt
+    script += '  for (var k = trp.numKeys; k >= 1; k--) {\n';
+    script += '    if (Math.abs(trp.keyTime(k) - dt) < 0.0001) {\n';
+    script += '      trp.removeKey(k);\n';
+    script += '      removed.push(dt);\n';
+    script += '      break;\n';
+    script += '    }\n';
+    script += '  }\n';
+    script += '}\n';
+  } else {
+    script += 'var removed = [];\n';
+  }
+
+  script += generateResultObject({
+    success: 'true',
+    layerName: 'layer.name',
+    layerIndex: 'layer.index',
+    timeRemapEnabled: 'layer.timeRemapEnabled',
+    pointsAdded: 'addedKfs',
+    defaultsRemoved: 'removed',
+    finalKeyCount: 'trp.numKeys',
+    sourceDuration: 'srcDur'
+  });
+
+  return wrapInUndoGroup(script, 'Add Speed Ramp');
+}
