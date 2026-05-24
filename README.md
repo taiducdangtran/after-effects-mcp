@@ -7,19 +7,19 @@
 
 <h1 align="center">AE-MCP</h1>
 <p align="center"><strong>After Effects Model Context Protocol Server</strong></p>
-<p align="center">Automate Adobe After Effects with AI through 70+ MCP tools</p>
+<p align="center">Automate Adobe After Effects with AI through 100+ MCP tools</p>
 
 ---
 
 ## Overview
 
-AE-MCP is a comprehensive MCP server that enables AI assistants like Claude to directly control Adobe After Effects. It provides **70+ tools** covering the full motion graphics workflow — from creating compositions to applying professional effects and expressions.
+AE-MCP is a comprehensive MCP server that enables AI assistants like Claude to directly control Adobe After Effects. It provides **100+ tools** covering the full motion graphics workflow — from creating compositions to applying professional effects and expressions.
 
 ### Key Features
 
 | Feature | Description |
 |---------|-------------|
-| **70+ Tools** | Complete After Effects automation |
+| **100+ Tools** | Complete After Effects automation (102 as of Phase 5c, May 2026) |
 | **Animation Presets** | Spring physics, bounce, elastic, slide, fade |
 | **Expression Library** | 20+ pre-built expressions (wiggle, loop, physics) |
 | **Effect Templates** | One-click professional looks (cinematic, VHS, neon) |
@@ -145,6 +145,21 @@ The Claude Code skill provides specialized knowledge about After Effects workflo
 ### Markers & Timeline
 `add_composition_marker` · `add_layer_marker` · `get_markers` · `delete_marker` · `set_work_area`
 
+### MOGRT Export Pipeline (Phase 0–1)
+`validate_for_mogrt_export` · `add_property_to_essential_graphics` · `inspect_essential_graphics_panel` · `export_as_mogrt` · `list_render_presets` · `render_composition` · `get_output_folder`
+
+### TGLT Brand-Aware Generators (Phase 2.5–3)
+`create_lower_third_v2` · `create_callout_v2` · `create_infographic_bar` · `create_end_card_mogrt` · `create_logo_reveal_mogrt` · `mogrtify_existing_aep` · `apply_brand_kit_tglt` · `get_brand_kit` · `set_default_font_tglt` · `match_premiere_sequence_settings` · `query_tglt_asset_library` · `audit_library_coverage`
+
+### Editor-Grade Effects (Phase 5a–c)
+**Mask & Matte:** `add_mask` · `set_track_matte`
+**Color:** `apply_lumetri` · `apply_lut` (best-effort prep)
+**Keying & Stabilization:** `apply_keylight` · `apply_warp_stabilizer`
+**Typography:** `set_text_animator_range`
+**Audio:** `set_audio_levels_keyframes` · `apply_audio_ducking`
+**Shape Filters:** `add_shape_trim_paths` · `add_shape_repeater`
+**Batch Render:** `render_queue_batch` (multi-output single render)
+
 ---
 
 ## Quick Examples
@@ -251,7 +266,7 @@ AI Assistant (Claude)
         ↓
    MCP Server (Node.js)
         ↓ Write JSON command
-   ~/Documents/ae-mcp-commands/
+   ~/after-effects-mcp/ae-mcp-commands/
         ↓ Poll every 100ms
    CEP Extension
         ↓ Execute script
@@ -278,7 +293,7 @@ AI Assistant (Claude)
 <summary><strong>Commands timing out</strong></summary>
 
 1. Ensure the AE-MCP panel is **visible** in After Effects
-2. Check `~/Documents/ae-mcp-commands/` for command files
+2. Check `~/after-effects-mcp/ae-mcp-commands/` for command files
 3. Look at the panel's log for errors
 </details>
 

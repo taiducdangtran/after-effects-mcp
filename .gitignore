@@ -33,3 +33,6 @@ Thumbs.db
 # Temporary files
 *.tmp
 .cache/
+
+# AE-MCP file-bridge command queue (runtime IPC, co-located with the server)
+ae-mcp-commands/

@@ -15,11 +15,16 @@
 | Phase | Trạng thái | Tool đã build | Commit | Ghi chú |
 |---|---|---:|---|---|
 | **Phase 0** — Validator + EG foundation | ✅ **DONE** 2026-05-22 | 3/3 | `6362d2b` | All 3 tool verified E2E trên AE 26.2.1x2 |
-| **Phase 1** — Core export pipeline | ⏳ NEXT | 0/4 | — | export_mogrt, render_composition, list_presets, get_output_folder |
-| **Phase 2** — Asset library integration | ⏸ pending | 0/6 | — | query TGLT 5.302 MOGRT, mogrtify .aep, audit coverage |
-| **Phase 3** — Brand kit + Premiere-aware | ⏸ pending | 0/4 | — | brand-kit.json, apply_brand_kit, match Premiere sequence |
-| **Phase 4** — Skill TGLT integration | ⏸ pending | 0/3 | — | Mở rộng tglt-graphics-mogrt, tạo tglt-ae-from-idea, update MEMORY.md |
-| **Tổng tool MCP** | | **68** (65 gốc + 3 Phase 0) | | Mục tiêu cuối: 65 + 20 = 85 tool |
+| **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
+| **Phase 2** — Asset library integration | ✅ **DONE** 2026-05-23 | 6/6 | (folded into branch) | 3 core + 3 conditional generator. Conditional ban đầu defer (audit ≥80% mogrtOnly), nay đã build all để đạt full coverage TGLT-brand default |
+| **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | `b88e4ed` + `90c7bc3` | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
+| **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | `a001b16` + premiere `0620a86` | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory + arithmetic typo fix from meta-test |
+| **Phase 2.5** — Template card generators (fill audit gaps) | ✅ **DONE** 2026-05-23 | 2/2 | `586f823` + `8b2edc0` | `create_end_card_mogrt` + `create_logo_reveal_mogrt` — close `end_card` & `logo_reveal` gaps audit found |
+| **Phase 2.6** — Generator v2 (lower_third / callout / infographic_bar) | ✅ **DONE** 2026-05-23 | 3/3 | `cb7b1ea` | `create_lower_third_v2` + `create_callout_v2` + `create_infographic_bar` — bản nâng cấp brand-aware |
+| **Phase 5a** — Editor-grade P0 (mask / track matte / Lumetri) | ✅ **DONE** 2026-05-23 | 3/3 | `1102c72` | Smoke verified live AE 26.2.1: add_mask rect+ellipse+feather, set_track_matte ALPHA matte-source detect đúng, apply_lumetri 13/13 props OK. 3 bug fix giữa chừng (xem decision log) |
+| **Phase 5b** — Editor-grade P1 (keylight + warp stabilizer + text animator range + audio ducking) | ✅ **DONE** 2026-05-24 | 5/5 | `ab01397` + `caee42d` + `5b01604` | Smoke verified live AE 2026 5/5. **3 bug fix giữa chừng:** (a) Ultra Key đổi → Keylight vì AE 2026 KHÔNG có Ultra Key (Premiere-only); (b) Warp Stabilizer matchName là `ADBE SubspaceStabilizer` không phải `ADBE Warp Stabilizer VFX`; (c) Keylight "Screen Matte" là flat header KHÔNG phải PropertyGroup — matte children top-level như Lumetri. Final result: 11/11 props apply OK (5 top-level + 6 matte). |
+| **Phase 5c** — Editor-grade P2 (trim paths + repeater + render batch + LUT prep) | ✅ **DONE** 2026-05-24 | 4/4 | `58ba092` + bug-fix `f05959d` | Smoke verified live AE 2026 4/4. trim_paths 4/4 props + animate, repeater 7/7 props, render_queue_batch 2/2 outputs (Lossless 1.2MB + H264 13KB, 1.2s), apply_lut best-effort prep (AE hard-limit documented: ExtendScript không load được .cube LUT — manual UI step required). Post-ship audit phát hiện 2 modal-dialog leak (#10 close_project, #11 apply_lut standalone) — fix `f05959d` đóng cả 2. |
+| **Tổng tool MCP** | | **102** (98 + 4 P5c: `add_shape_trim_paths` / `add_shape_repeater` / `render_queue_batch` / `apply_lut`) | 🎯 Phase 5 COMPLETE — cover ~95% việc editor TGLT hằng ngày | Verified |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -75,16 +80,38 @@
 
 | # | Tool | Mô tả | Trạng thái | File dự kiến |
 |---|---|---|---|---|
-| 1.1 | `export_as_mogrt` | Gọi `app.project.activeItem.exportAsMotionGraphicsTemplate(overwrite, file_path, doSelectInPanel)`. Tự động run validator (0.1) trước. Output → `~/Documents/ae-mcp-output/mogrt/` | `[ ] TODO` | `src/tools/export/mogrt-export.ts` |
-| 1.2 | `render_composition` | Native `app.project.renderQueue.items.add(comp).render()` — H.264, ProRes, PNG sequence. **KHÔNG** dùng `queueInAME` (broken macOS) | `[ ] TODO` | `src/tools/export/render-queue.ts` |
-| 1.3 | `list_render_presets` | List output module preset có trên máy (vì preset name phải khớp chính xác local) | `[ ] TODO` | `src/tools/export/render-presets.ts` |
-| 1.4 | `get_output_folder` | Trả về path folder shared `~/Documents/ae-mcp-output/` để Premiere MCP biết đâu mà đọc | `[ ] TODO` | `src/tools/export/output-folder.ts` |
-| 1.5 | E2E test: AE dựng lower-third → export MOGRT → Premiere MCP `import_mogrt` → đặt vào timeline | Chứng minh pipeline end-to-end | `[ ] TODO` | manual smoke |
+| 1.1 | `export_as_mogrt` | Gọi `comp.exportAsMotionGraphicsTemplate(overwrite, FOLDER)`. Set `comp.motionGraphicsTemplateName` để đặt tên file. Output → `~/Documents/ae-mcp-output/mogrt/`. Surface `egWarning` nếu 0 property exposed (AE từ chối export, trả false). | `[x] DONE 2026-05-22` | `src/ae-integration/generators/exportGenerators.ts` |
+| 1.2 | `render_composition` | Native `renderQueue.render()` — H.264, Lossless, sequence. **KHÔNG** dùng `queueInAME` (broken macOS). Snapshot queue → set user's other items `render=false` → render ta → restore. Blocks CEP bridge synchronously. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/exportGenerators.ts` |
+| 1.3 | `list_render_presets` | Enumerate `rqi.templates` (RS) + `rqi.outputModule(1).templates` (OM) qua temp render-queue item, cleanup sau. | `[x] DONE 2026-05-23` | same |
+| 1.4 | `get_output_folder` | Resolve `~/Documents/ae-mcp-output[/subfolder]`, tạo nếu missing, list contents. Premiere MCP đọc cùng root. | `[x] DONE 2026-05-23` | same |
+| 1.5 | E2E test: AE dựng lower-third → export MOGRT → Premiere MCP `import_mogrt` → đặt vào timeline | Chứng minh pipeline end-to-end | `[x] DONE 2026-05-22` (commit c28d5b0) | manual smoke trên AE 26.2.1x2 + Premiere 26.2.2 |
 
 ### Tiêu chí xong Phase 1
-- [ ] 1 lệnh duy nhất từ Claude: "tạo lower-third X" → ra file `.mogrt` ở `~/Documents/ae-mcp-output/mogrt/lower_third_xxx.mogrt`
-- [ ] Premiere MCP `import_mogrt(path)` đọc được file đó và đặt vào timeline
-- [ ] Render `.mp4` H.264 hoạt động không qua AME
+- [x] 1 lệnh duy nhất từ Claude: "tạo lower-third X" → ra file `.mogrt` ở `~/Documents/ae-mcp-output/mogrt/<name>.mogrt` — ✅ verified `TGLT Lower Third.mogrt` (20701 bytes, zip hợp lệ: project.aegraphic + thumb.mp4 + definition.json + thumb.png)
+- [x] Premiere MCP `import_mogrt(path)` đọc được file đó và đặt vào timeline — ✅ verified: import vào "SANDBOX - MCP Test", clip "TGLT Lower Third", `clientControls` có đúng 1 text control (Source Text) editable
+- [x] Render `.mp4` / `.mov` hoạt động không qua AME — ✅ verified Lossless preset render comp 640×360/0.1s → `smoke_phase1_lossless.mov` 1.04 MB trong 215ms, status RQItemStatus.DONE. `appliedRenderSettings:"Best Settings"`, `appliedOutputModule:"Lossless"`. Invalid template name → silently skip apply, fallback về AE queue default (đúng spec).
+
+### Lessons learned (Phase 1 — `exportAsMotionGraphicsTemplate`, verified live AE 26.2.1)
+1. **Tham số path là FOLDER, KHÔNG phải file path.** AE tạo folder nếu chưa có rồi ghi `<comp.motionGraphicsTemplateName>.mogrt` vào trong. Truyền `.../foo.mogrt` → AE tạo *thư mục* `foo.mogrt` chứa `Untitled.mogrt`. Generator phải truyền folder + set `comp.motionGraphicsTemplateName` để đặt tên file.
+2. **Tên file mặc định = "Untitled".** Phải set `comp.motionGraphicsTemplateName` (settable, verified) TRƯỚC export để có tên dự đoán được.
+3. **Call này INVALIDATE comp reference.** AE flatten/duplicate comp nội bộ → mọi `comp.*` SAU export ném `ReferenceError: Object is invalid`. Phải capture `comp.name` + `motionGraphicsTemplateControllerCount` vào biến TRƯỚC khi gọi.
+4. **comp 0 property exposed → AE trả `false` (từ chối export) khi dialog bị suppress**, để lại thư mục `.mogrt` rỗng. Generator surface `egWarning` + `success:false`.
+5. **Export ghi project sidecar tạm cạnh project gốc** (`<proj>.<pid>.<n>.aep`). Nếu folder project không ghi được (vd project mở từ `/tmp` đã bị xoá) → fail. Project phải save ở folder ghi được.
+6. **AE bind filename = `motionGraphicsTemplateName`** — không thể đặt filename trên đĩa khác display name trong Premiere. Tool nhận cả `fileName` + `templateName` nhưng `templateName` luôn WINS (override fileName). Doc đã clarify trong description.
+
+### Production-flow test record (2026-05-23, AE 26.2.1x2 + Premiere 26.2.2)
+Lower-third TGLT thật (1920×1080, 5s @30fps, font SVN-Gilroy + BeVietnamPro-Regular, brand color #C81030, 3 layers shape+text+text, animation slide-in, 3 EG controls):
+
+| Stage | Output | Size | Wall time |
+|---|---|---:|---:|
+| validate_for_mogrt_export | 0 errors / 0 warnings / 2 info (L4 font local, L6 ver compat) | — | ~200ms |
+| export_as_mogrt | `TGLT Lower Third — Chuyen Gia.mogrt` (em-dash Unicode) | 89.2 KB | ~600ms |
+| render_composition Lossless | `tglt_lt_lossless.mov` | 13.68 MB | 2698ms |
+| render_composition H.264 15Mbps | `tglt_lt_h264_15mbps.mp4` | 0.51 MB | 2560ms |
+| import_mogrt → Premiere SANDBOX | clip "TGLT Lower Third — Chuyen Gia" | — | — |
+| MOGRT clientControls inspect | 3 controls (Bar Color type=4, Subtitle type=6, Name type=6) | — | — |
+
+Unicode em-dash + dấu tiếng Việt ("Nguyễn", "Chuyên gia", "lò nướng") round-trip qua AE→zip→Premiere import→clientControls 100% không corrupt. Render time ~2.6s cho comp 5s 1080p là acceptable. `otherQueuedRestored:0` consistently — không touch user queue.
 
 ### Pattern orchestration (không cần build tool, Claude làm)
 
@@ -111,19 +138,63 @@ Claude:
 
 | # | Tool | Mô tả | Trạng thái | File dự kiến |
 |---|---|---|---|---|
-| 2.1 | `query_tglt_asset_library` | Tích hợp với skill `tglt-asset-library` có sẵn — query theo category/keyword, trả về top-K MOGRT/AE phù hợp | `[ ] TODO` | `src/tools/library/asset-query.ts` |
-| 2.2 | `mogrtify_existing_aep` | Convert 1 file `.aep` có sẵn → `.mogrt` (chạy validator + expose properties default + export) | `[ ] TODO` | `src/tools/library/mogrtify.ts` |
-| 2.3 | `audit_library_coverage` | So sánh 10 element thông dụng (lower-third, callout, infographic, transition, end-card, logo-reveal, subscribe, quote, divider, animated-bg) với library → liệt kê element nào còn THIẾU | `[ ] TODO` | scripts/audit-coverage.ts (manual run) |
-| 2.4 | `create_lower_third_v2` | **Chỉ build nếu 2.3 báo lower-third library thiếu/yếu.** Fix flaw em phát hiện (name không render) | `[ ] TODO conditional` | `src/tools/templates/lower-third-v2.ts` |
-| 2.5 | `create_callout_v2` | **Build conditional theo 2.3.** Mũi tên + box text + chỉ vào điểm | `[ ] TODO conditional` | `src/tools/templates/callout.ts` |
-| 2.6 | `create_infographic_bar` | **Build conditional theo 2.3.** Bar chart animated reveal | `[ ] TODO conditional` | `src/tools/templates/infographic-bar.ts` |
+| 2.1 | `query_tglt_asset_library` | Search 144k assets catalog theo category/type/keyword/owner/ext. Local — đọc `assets.json` (64MB) cache trong session. Mark `online` flag cho mỗi result (asset có thể trên volume chưa mount). Incremental scan: dừng khi đủ `limit`. | `[x] DONE 2026-05-23` | `src/library/catalogQuery.ts` |
+| 2.2 | `mogrtify_existing_aep` | Open .aep external, autoExpose text Source Text + first shape fill colour, export MOGRT, close + restore prior project. Safety: refuse-on-dirty (force để override). Cùng gotchas export_as_mogrt. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/libraryGenerators.ts` |
+| 2.3 | `audit_library_coverage` | Audit 10 element thông dụng (lower_third, callout, infographic, transition, end_card, logo_reveal, subscribe, quote, divider, animated_bg) → ok/thin/missing per element + recommendations. Local — dùng summary.json. `mogrtOnly` option restrict count vào type=mogrt. | `[x] DONE 2026-05-23` | `src/library/catalogQuery.ts` (auditCoverage) |
+| 2.4 | `create_lower_third_v2` | TGLT-branded lower-third (BG bar + name + subtitle) với slide-in animation; 3 EG (Name, Subtitle, Bar Color). One-shot build+export. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/templateCardsGenerators.ts` |
+| 2.5 | `create_callout_v2` | TGLT callout box + text với pop-in scale animation; 2 EG (Callout Text, Box Color). | `[x] DONE 2026-05-23` | same |
+| 2.6 | `create_infographic_bar` | Animated bar chart (label + bar growing left→right + value text); 3 EG (Label, Value, Bar Color). | `[x] DONE 2026-05-23` | same |
+
+**Audit findings (đã action):** mogrtOnly cho thấy 2 element MISSING (0 MOGRT trong category):
+- `end_card` (intro_outro): 1406 file total nhưng 0 MOGRT — chủ yếu là `.aep` / `.aegraphic` / `.mp4`.
+- `logo_reveal`: chỉ 13 file total, 0 MOGRT.
+
+**Status:** ✅ ĐÃ BUILD `create_end_card_mogrt` + `create_logo_reveal_mogrt` ở Phase 2.5 (2026-05-23). Library coverage giờ 10/10 elements OK qua tools built-in. Cả 2 generator one-shot: build comp → autoExpose properties → exportAsMotionGraphicsTemplate trong 1 call.
+
+**Phase 2.5 verified live (AE 26.2.1x2):**
+
+| Tool | Scenario | Output | Verified |
+|---|---|---|---|
+| create_end_card_mogrt | defaults HD | 96.1KB | 4 EG props (Title/Subtitle/Channel/Button Color), idempotent |
+| create_end_card_mogrt | 4K 6s custom text Fuji | 133.4KB | clientControls đúng, Vietnamese diacritics + em-dash giữ; Premiere SANDBOX import OK |
+| create_logo_reveal_mogrt | text "LOGO" placeholder HD | 80.9KB | 1 EG prop (Brand), logoSource=text |
+| create_logo_reveal_mogrt | real Fuji Smart PNG | 186.4KB | 1 EG prop, logoSource=file (imported), scale+opacity animation |
+
+**Bug found + fixed trong build:**
+12. `export` là reserved word ES3 — không dùng làm property key trong object literal. Renamed `export: exportResult` → `output: exportResult` ở cả 2 generator. SyntaxError "Illegal use of reserved word" surface ngay run đầu, fix nhanh.
+13. `setTemporalEaseAtKey` cho Scale (spatial multi-dim property) — parameter array length mismatch (AE expect 3 elements khi 3D-toggle, 2 khi 2D, dynamic). Same family bug #8. **Fix:** bỏ ease block cho logo Scale, dùng linear keyframes (acceptable cho 1s reveal). Comment in-code reference bug #8.
 
 **Lưu ý:** Tasks 2.4–2.6 KHÔNG nhất thiết phải làm. Chỉ build nếu audit 2.3 chứng minh library thiếu. Default assumption: library đủ cho ≥70% case.
 
 ### Tiêu chí xong Phase 2
-- [ ] Query library trả về asset đúng trong < 2s
-- [ ] Convert 1 `.aep` mẫu (vd: `library/09_LOGO_REVEAL/Water Logo Reveal.aep`) thành `.mogrt` thành công, mở được trong Premiere
-- [ ] Audit report rõ ràng những gap nào còn lại trong library
+- [x] Query library trả về asset đúng trong < 2s — ✅ cold load 230ms (64MB JSON), filter ~8ms, query end-to-end <300ms
+- [x] Convert 1 `.aep` mẫu thành `.mogrt` thành công — ✅ verified với `/private/tmp/mogrtify-target.aep` (text+shape) → `Mogrtify Target Test.mogrt` 17321 bytes, autoExpose 2 properties, restore prior project clean
+- [x] Audit report rõ ràng những gap nào còn lại trong library — ✅ default 10/10 ok, mogrtOnly 8/10 ok + 2 missing (end_card + logo_reveal) — recommendation actionable
+
+### Lessons learned (Phase 2 — catalog + mogrtify)
+1. **Catalog ở `/Volumes/Hi/.../catalog/`** (TGLT-specific). Path hardcode + env override `TGLT_CATALOG_PATH`. Schema chuẩn ở `catalog.schema.json`.
+2. **64MB JSON load OK trong session.** Cold load 230ms, filter 8ms. Module-scope cache invalidate qua `mtimeMs`. Không cần ijson streaming cho size này.
+3. **Online/offline asymmetry rất lớn:** trong 144k assets, chỉ ~7k online trên /Volumes/Hi. Phần lớn MOGRT trên /Volumes/TGDG* offline. → `includeOffline` default `true` + per-asset `online` flag, không hide offline matches.
+4. **Incremental online scan**: walk sorted matches, check `existsSync` từng cái cho đến đủ `limit`. Tránh stat hàng nghìn entry khi category to (overlay_vfx 6494).
+5. **Tool MCP architecture cho local tool**: thêm `localHandler?: (args)=>Promise<any>` vào TOOLS entry. Dispatcher check `localHandler` trước → bypass AE bridge. Generator vẫn dùng cho AE tools (Phase 0-1 + Phase 2.2).
+6. **mogrtify safety**: refuse-on-dirty là RIGHT default. Người dùng có project chưa save mà tool open project khác = mất data. `force=true` opt-in để discard explicitly. Sau export: `app.project.close(DO_NOT_SAVE_CHANGES)` luôn — không bao giờ mutate file `.aep` nguồn trên đĩa.
+7. **AutoExpose 2-branch (text Source Text + shape fill)** đủ cho ≥60% .aep template thông dụng. Saber Light.aep (toàn solid + PNG) miss đúng cả 2 branch → 0 expose → tool surface egCount=0 error, không silent fail.
+8. **Mogrtify file lớn mất nhiều phút.** Verified live: "Minimal Titles Pack" 28MB / 1272 items → mogrtify ~4 phút. Client default timeout 90s trong file-communicator quá ngắn — cần raise cao hơn cho template package lớn. Server-side hoạt động đúng (response file vẫn được write sau khi client đã timeout). Caller nên pass timeout phù hợp với file size.
+9. **Modal dialog từ external .aep có thể block CEP bridge polling.** Khi mogrtify open .aep có dependency missing (font, plugin), AE có thể pop modal mà `beginSuppressDialogs` không cover được. Triệu chứng: bridge folder có command stuck + ping timeout. Resolution: user dismiss modal trong AE GUI; tool sẽ resume bình thường (verified case "Minimal Titles Pack" — eventually no modal, just slow).
+
+### Production-flow test record Phase 2 (2026-05-23, AE 26.2.1x2)
+
+| Tool | Test | Kết quả |
+|---|---|---|
+| query_tglt_asset_library | `category=lower_third type=mogrt limit=5` | 138 totalMatches, top 5 = PVH social platform variants (Facebook/Instagram/TikTok/Twitch/Twitter Lower Third) |
+| query_tglt_asset_library | `keyword=neon owner=TGLT` | 0 matches (correct — TGLT-owned không có asset "neon") |
+| query_tglt_asset_library | `category=transition includeOffline=false limit=5` | 5 online trong 409 scanned (incremental dừng đúng lúc) |
+| audit_library_coverage | defaults | 10/10 ok — library default cực đầy đủ |
+| audit_library_coverage | mogrtOnly=true | 8/10 ok, missing: end_card (0 MOGRT trong 1406 intro_outro) + logo_reveal (0 MOGRT trong 13 total) |
+| mogrtify_existing_aep | dirty project + force=false | ✅ refused đúng spec với error rõ |
+| mogrtify_existing_aep | target.aep clean + autoExpose | ✅ exposed 2 props (BG Bar Fill Color + Hello Mogrtify Source Text), MOGRT 17321 bytes, prior restored clean |
+| mogrtify_existing_aep | Saber Light.aep (solids only) | ✅ surface egCount=0 error đúng (không silent fail), prior vẫn restored |
+| mogrtify_existing_aep + Premiere import | "Minimal Titles Pack" 28MB / 1272 items, comp idx=1 (9 layers) | ✅ ~4 phút render, MOGRT 252KB với 5 fill-color controls (font Montserrat-Bold, only ADBE Fill effect), import vào Premiere SANDBOX OK với clip name "Minimal Title 01 (TGLT)"; client timeout 180s không đủ cho file lớn (server hoạt động đúng) |
 
 ---
 
@@ -135,14 +206,56 @@ Claude:
 
 | # | Tool | Mô tả | Trạng thái | File dự kiến |
 |---|---|---|---|---|
-| 3.1 | Tạo `~/tglt-brand-kit.json` | Schema: logo path, primary color (#C81030), secondary color, fonts (SVN-Gilroy / Be Vietnam Pro), intro/outro template path | `[ ] TODO` | `~/tglt-brand-kit.json` |
-| 3.2 | `apply_brand_kit_tglt` | Đọc brand-kit.json + inject vào comp đang active (set màu solid, đổi font text, replace logo) | `[ ] TODO` | `src/tools/brand/apply-kit.ts` |
-| 3.3 | `match_premiere_sequence_settings` | Cross-MCP: gọi `premiere-pro-mcp.get_sequence_settings()` → set AE comp settings match (width/height/fps) | `[ ] TODO` | `src/tools/brand/match-sequence.ts` |
-| 3.4 | `set_default_font_tglt` | Đảm bảo font TGLT có trong AE font list, fallback nếu không có | `[ ] TODO` | `src/tools/brand/font-defaults.ts` |
+| 3.1 | Tạo `~/tglt-brand-kit.json` | Schema: brand, fullName, version, colors (primary/secondary/accent/white/black với hex + rgb01), fonts (heading/body/mono với postScriptName + fallback), logo (primary/white), templates (intro/outro), subBrands. Outside-repo (user-specific) — default `~/tglt-brand-kit.json`, override `TGLT_BRAND_KIT_PATH`. | `[x] DONE 2026-05-23` | `~/tglt-brand-kit.json` (user-side); loader `src/library/brandKit.ts` |
+| 3.2 | `apply_brand_kit_tglt` | localHandler đọc brand-kit, build script qua `generateApplyBrandKit`, execute. Heuristic: text fontSize >= headingMinSize (default 36) → heading font; else body font. Shape: snap first fill colour của mỗi shape layer về primary. `scope: fonts \| colors \| all`. | `[x] DONE 2026-05-23` | `src/ae-integration/generators/brandGenerators.ts` |
+| 3.3 | `match_premiere_sequence_settings` | Pure generator nhận width/height/frameRate/pixelAspectRatio/duration → set comp.* properties. Cross-MCP orchestration (gọi premiere-mcp lấy settings trước) là responsibility của Claude orchestrator, không bake vào tool. | `[x] DONE 2026-05-23` | same |
+| 3.4 | `set_default_font_tglt` (probe) | `app.fonts.getFontsByPostScriptName(name)` + check `app.fonts.missingOrSubstitutedFonts` set. 3 outcome: `installed` / `substituted` / `not_installed`. Default probe brand-kit fonts. | `[x] DONE 2026-05-23` | same |
+| 3.5 | `get_brand_kit` (utility) | Trả về full brand kit JSON cho Claude orchestrator inspect. Local — không touch AE. | `[x] DONE 2026-05-23` | same |
 
 ### Tiêu chí xong Phase 3
-- [ ] Tạo MOGRT mới mặc định màu/font TGLT, không cần tự nhớ tham số
-- [ ] Comp AE auto-match Premiere sequence đang mở (vd: Premiere 9:16 → comp AE cũng 9:16)
+- [x] Tạo MOGRT mới mặc định màu/font TGLT, không cần tự nhớ tham số — ✅ `apply_brand_kit_tglt` set fonts + colors trên comp từ brand-kit; verified live: text Helvetica → SVN-Gilroy heading + BeVietnamPro-Regular body, shape fill xanh → primary red [0.784,0.063,0.188]
+- [x] Comp AE auto-match Premiere sequence đang mở — ✅ `match_premiere_sequence_settings` verified live: 640×360/30fps → 1920×1080/30fps, `allMatch: true`. Orchestrator gọi `premiere-pro-mcp.get_active_sequence()` để lấy params, rồi pass vào tool.
+
+### Lessons learned (Phase 3 — brand-kit + font probing)
+1. **Font probe via TextDocument round-trip không reliable.** `doc.font = "Anything"` + setValue + read-back returns "Anything" verbatim cho random strings, nhưng silent-substitute cho display names ("Be Vietnam Pro"). False positive đáng kể trong test đầu (NonexistentFontXYZ báo available:true).
+2. **Authoritative API: `app.fonts.missingOrSubstitutedFonts`** (AE 2024+). Combined với `app.fonts.getFontsByPostScriptName(name).length`:
+   - length 0 → never referenced → `not_installed`
+   - length > 0 && in missingOrSubstituted → AE đang fake → `substituted`
+   - length > 0 && not in missingOrSubstituted → `installed`
+3. **`app.fonts.allFonts` includes EVERY font ever referenced** by any open project, kể cả missing. Membership alone không đủ proof of install. Project artifact "ghost" font names tích lũy qua session.
+4. **`technology` field trên FontObject không phải installed-vs-missing flag.** Distribution rộng (12412/12413/12414/12415) nhưng cả installed (BeVietnamPro 12413, SVN-Gilroy 12412) lẫn missing (NonexistentFontXYZ 12412) lẫn quái lạ (Helvetica 12413, Menlo-Regular 12413 nhưng MenloRegular 12412). Nó là format hint, không reliable cho probe.
+5. **PostScript name vs display name khác nhau.** `Be Vietnam Pro` (display) vs `BeVietnamPro-Regular` (PostScript). Brand kit MUST dùng PostScript name. Plain-English name fail probe đúng.
+6. **localHandler ctx pattern:** dispatcher pass `{ communicator }` qua arg thứ 2 của localHandler. Pure-local tool ignore ctx; hybrid tool (cần load config local + run JSX) gọi `ctx.communicator.executeScript(generatedScript)`. Cho phép kiến trúc sạch — generator pure, MCP wrapper logic ở stdio-server.
+
+### Production-flow test record Phase 3 (2026-05-23, AE 26.2.1x2)
+
+| Tool | Test | Kết quả |
+|---|---|---|
+| get_brand_kit | load `~/tglt-brand-kit.json` | brand=TGLT, 5 colors, 3 fonts loaded |
+| set_default_font_tglt | probe 8 fonts (4 valid PostScript + 4 invalid/missing) | 4 installed, 1 substituted (MenloRegular sai PostScript), 3 not_installed. 0 false-positive. |
+| match_premiere_sequence_settings | comp 640×360/30fps → 1920×1080/30fps PAR 1.0 | allMatch=true, comp.width/height/frameRate/pixelAspect đều updated |
+| apply_brand_kit_tglt | comp test với Helvetica heading 56pt + Helvetica body 18pt + shape fill xanh | 3 changes: Headline font → SVN-Gilroy (size 56 >= 36), Body → BeVietnamPro-Regular, BG Bar fill → primary red. Read-back verify đúng. |
+
+### Full integration P1+P2+P3 test (2026-05-23, AE 26.2.1x2 + Premiere 26.2.2)
+
+End-to-end pipeline với 4K 59.94fps comp matching Premiere "Sequence dựng official":
+
+| Stage | Action | Kết quả |
+|---|---|---|
+| Premiere → AE | `get_sequence_settings` (Premiere) → `match_premiere_sequence_settings` (AE) | 640×360/30 → 3840×2160/59.94, allMatch=true (epsilon-tolerant) |
+| Build comp | Heading 96pt + body 48pt + shape fill xanh | 3 layers |
+| Brand kit | `apply_brand_kit_tglt` scope=all | 3 changes — cả 2 text → SVN-Gilroy (vì cả 2 size>=36, note doc), shape → primary red |
+| EG | Expose 3 properties (Name, Subtitle, Bar Color) | egCount=3 |
+| Export | `export_as_mogrt` templateName "TGLT 4K Lower Third — Fuji" | 18KB MOGRT, Unicode em-dash filename OK |
+| Render | Lossless `.mov` 4K 59.94 2s | 31.56MB, 2.7s render |
+| Render | H.264 15Mbps `.mp4` 4K 59.94 2s | 54KB (comp tĩnh → nén cực chặt), 3.6s render |
+| Cross-MCP | Premiere SANDBOX import | clip "TGLT 4K Lower Third — Fuji", 3 clientControls đúng (Name/Subtitle/Bar Color), Vietnamese diacritics + em-dash round-trip 100% |
+
+**Bug found + fixed during full-integration test:**
+
+10. **`allMatch` strict equality false-negative.** AE stores `frameRate` as float32 (`59.94` → `59.9400024414062`) and snaps `duration` to the nearest whole frame at the new rate (`2.0s @ 59.94fps` → `120 frames` → `2.002002s`). Strict `===` comparison on values the engine just rounded was misleading users. Fixed with epsilon tolerance: `fps < 0.01`, `PAR < 0.001`, `duration < (1/fps)+0.001` (one frame). Verified on HD 30fps + 4K 59.94 + vertical 9:16 4K — all `allMatch:true`.
+
+11. **`headingMinSize=36` default không phù hợp 4K.** Calibrated for HD (1920×1080) where heading ≥36pt and body ~18pt. For 4K comps body text commonly ≥48pt, triggering the heading branch. Updated tool description to recommend raising headingMinSize (e.g. 72) for 4K. Heuristic working as designed; not a bug, but doc gap.
 
 ---
 
@@ -154,9 +267,99 @@ Claude:
 
 | # | Tool/File | Mô tả | Trạng thái |
 |---|---|---|---|
-| 4.1 | Mở rộng skill `tglt-graphics-mogrt` | Thêm phần "AE MCP tự dựng MOGRT mới khi library không có" | `[ ] TODO` |
-| 4.2 | Tạo skill mới `tglt-ae-from-idea` | "Ý tưởng tiếng Việt → blueprint AE MCP → ra MOGRT". 5 câu hỏi structured: mục đích, audience, mood, duration, deliverable | `[ ] TODO` |
-| 4.3 | Update `MEMORY.md` | Ghi nhớ pipeline AE-MCP đã build, để conversation sau dùng được ngay | `[ ] TODO` |
+| 4.1 | Mở rộng skill `tglt-graphics-mogrt` | Thêm section "FALLBACK: Tự dựng MOGRT bằng AE-MCP khi library không có" — decision tree + 8-step build workflow + mogrtify + render + brand kit checklist + 5 pitfalls. ~100 dòng append. | `[x] DONE 2026-05-23` (file `~/premiere-pro-mcp/.claude/skills/tglt-graphics-mogrt/SKILL.md`) |
+| 4.2 | Tạo skill mới `tglt-ae-from-idea` | 5 câu hỏi structured (Q1 loại đồ hoạ / Q2 format / Q3 style / Q4 duration / Q5 deliverable) → branching pipeline 8 step → MOGRT. Plus validation checklist + cleanup + 14-tool reference. | `[x] DONE 2026-05-23` (file `~/premiere-pro-mcp/.claude/skills/tglt-ae-from-idea/SKILL.md`) |
+| 4.3 | Update auto-memory | Thêm entry `ae-mcp-pipeline-status.md` (type=project) + link trong MEMORY.md index. Ghi nhận P0–P3 ship trên branch `fix/ae-mcp-smoke-bugs`, 14 tool mới, file references. | `[x] DONE 2026-05-23` (user-level memory dir) |
+
+---
+
+## PHASE 5 — Editor-grade core (2026-05-23 → ETA 2–3 ngày)
+
+**Mục tiêu:** Đóng 4 gap blocker production từ audit "đủ chưa cho editor pro" (2026-05-23). Sau Phase 5, AE-MCP cover ~95% việc editor TGLT làm tay hằng ngày cho cả 3 style (A showcase / B presenter / C TVC).
+
+### Bối cảnh audit
+
+Audit 2026-05-23 cho thấy 90 tool hiện tại đã chắc tay khâu layout / keyframe / MOGRT, nhưng **4 nhóm trống** đang buộc editor mở AE thao tác tay:
+
+1. **Masking & Track Matte** — lower-third blur viền, reveal text qua mask, vignette callout
+2. **Lumetri / Color grading nâng cao** — Style B da người + Style C tông TVC thương hiệu
+3. **Keying** — green screen sản phẩm Style C
+4. **Text Animator + Range Selector** — stagger title, animated quote, news chyron
+
+Cộng thêm 6 gap "vừa" (tracking/stabilize, audio, shape advanced, 3D, render batch, replace_footage_in_all_comps).
+
+### Phase 5a — P0 (đang triển khai)
+
+| # | Tool | Mô tả ngắn | File dự kiến | Trạng thái |
+|---|---|---|---|---|
+| 5a.1 | `add_mask` | Tạo mask cho layer: shape (rect/ellipse/path bezier points) + feather + mode (Add/Subtract/Intersect/Lighten/Darken/Difference) + invert. ES3 dùng `layer.Masks.addProperty("ADBE Mask Atom")` + set `maskShape`. | `src/ae-integration/generators/maskGenerators.ts` (mới) | `[ ] WIP` |
+| 5a.2 | `set_track_matte` | Set track matte trên layer N với layer (N-1) làm matte; type = Alpha / Alpha Inverted / Luma / Luma Inverted. ES3 set `layer.trackMatteType`. | `maskGenerators.ts` | `[ ] WIP` |
+| 5a.3 | `apply_lumetri` | Áp ADBE SynthAperture (Lumetri Color) với section: Basic (exposure/contrast/highlights/shadows/whites/blacks/saturation/temp/tint), Creative (look intensity), Curves, HSL Secondary (key color + denoise/blur), Vignette. | mở rộng `effectsGenerators.ts` + template mới | `[ ] WIP` |
+| 5a.4 | ~~`apply_lut`~~ DEFERRED → 5b | ExtendScript notoriously can't `setValue(File(...))` cho effect "Apply Color LUT" property. Defer sang 5b: thử approach Lumetri `Input LUT` slot trong Basic Correction (chưa verify). | — | `[~] DEFERRED 2026-05-23` |
+
+### Phase 5b — P1 (CODE-COMPLETE 2026-05-24, smoke pending)
+
+| # | Tool | Mô tả ngắn | File | Trạng thái |
+|---|---|---|---|---|
+| 5b.1 | `apply_keylight` ⚠️ (was `apply_ultra_key`) | Keylight (Foundry, matchName `Keylight 906`) chroma key. keyColor (Screen Colour), screenGain, screenBalance, view (FINAL_RESULT/SCREEN_MATTE/...), matte sub-group (clipBlack/clipWhite/screenShrinkGrow/screenSoftness/screenDespot...), `extras` escape hatch. **Refactored 2026-05-24:** AE 2026 KHÔNG có Ultra Key (Premiere-only); Keylight là AE keyer chuẩn và cho matte tốt hơn cho hair/translucent. Sub-group "Screen Matte" thật ra là flat header — matte children top-level via `keylight.property(name)`. | `effectsGenerators.ts` (Phase 5b section) | `[x] VERIFIED live (11/11 props: 5 top-level + 6 matte)` |
+| 5b.2 | `apply_warp_stabilizer` | matchName `ADBE SubspaceStabilizer` (display "Warp Stabilizer") — result (SMOOTH_MOTION/NO_MOTION), smoothness, method (SUBSPACE_WARP/PERSPECTIVE/POSITION/POSITION_SCALE_ROTATION), borderFraming, rollingShutter. ASYNC — script returns immediately, AE analyzes in background. **Fixed 2026-05-24:** ban đầu guess `ADBE Warp Stabilizer VFX` sai; matchName thật giữ tên gốc "Subspace" từ CS5.5. | `effectsGenerators.ts` (Phase 5b section) | `[x] VERIFIED live (4/4 props: Result, Smoothness, Method, Framing)` |
+| 5b.3 | `set_text_animator_range` | Reuse-by-name or create new animator + Range Selector. Add per-character properties (opacity/position/scale/rotation/fillColor/skew/blur/tracking). Range config (start/end/offset/shape/easeHigh/easeLow/basedOn/units/randomize). autoStagger → Start keyframes 0→100 over `duration` s. | `textAnimatorGenerators.ts` (new file) | `[x] VERIFIED live (animator created, 2 props: opacity+position; autoStagger + range RAMP_UP + easeHigh/Low OK)` |
+| 5b.4 | `set_audio_levels_keyframes` | Raw dB keyframes on AV layer. Mono number or stereo [L, R]. Clamped to -96 floor. clearExisting option. | `audioGenerators.ts` (new file) | `[x] VERIFIED live (4 keyframes set mono + stereo split, clearExisting OK)` |
+| 5b.5 | `apply_audio_ducking` | Duck music layer under voice layer by writing 4-key envelope per voice region (normal→ducked→hold→normal) via voice inPoint/outPoint + rampSeconds. Defaults 0/-12/0.3s. | `audioGenerators.ts` (new file) | `[x] VERIFIED live (clamping to music bounds working correctly)` |
+
+**Note:** Originally planned 4 tool, shipped 5 by splitting "audio chain" into 2 atomic tools (levels keyframes vs. ducking envelope). `import_audio` SKIPPED — reuses existing `import_footage` since AE auto-detects audio extensions.
+
+### Phase 5c — P2 (DONE 2026-05-24, 4/4 smoke verified)
+
+| # | Tool | Mô tả ngắn | File | Trạng thái |
+|---|---|---|---|---|
+| 5c.1 | `add_shape_trim_paths` | matchName `ADBE Vector Filter - Trim` trong shape Group. Props: start/end (0..100), offset deg, trimMultipleShapes (SIMULTANEOUSLY/INDIVIDUALLY). autoStagger via animate {startTime, duration, fromEnd, toEnd}. | `shapeFilterGenerators.ts` (new) | `[x] VERIFIED (4/4 props + End:keyframed)` |
+| 5c.2 | `add_shape_repeater` | matchName `ADBE Vector Filter - Repeater`. Top: copies (1..50), offset, composite (ABOVE/BELOW). Transform sub-group qua `ADBE Vector Repeater Transform`: anchor/position/scale/rotation/startOpacity/endOpacity. | `shapeFilterGenerators.ts` (new) | `[x] VERIFIED (7/7 props: 3 top + 4 transform)` |
+| 5c.3 | `render_queue_batch` | Multi-OM render trong 1 rq.render(). outputs[] = [{fileName, outputModule, renderSettings?}]. AE limitation: renderSettings chỉ honored từ outputs[0] (rqi-level, không per-OM). Verified 2 OM: Lossless .mov + H264 .mp4 trong 1.2s. | `exportGenerators.ts` (extended) | `[x] VERIFIED (2/2 outputs OK)` |
+| 5c.4 | `apply_lut` | ⚠️ BEST-EFFORT PREP only. **AE hard limit:** ExtendScript KHÔNG thể load .cube/.3dl LUT file (3 routes thử đều fail: standalone "Apply Color LUT" pop file picker — `beginSuppressDialogs` không catch; Lumetri Input LUT là popup 1D không phải File slot; Lumetri popup value=2 "Custom..." cũng pop picker). Tool apply Lumetri/standalone effect + return manualSteps cho editor load LUT qua AE UI. | `effectsGenerators.ts` (extended) | `[x] VERIFIED (prep OK, status="manual-load-required" + manualSteps)` |
+
+### Tiêu chí xong Phase 5
+
+- [x] **5a.1–5a.3** verified E2E trên AE 26.2.1 (2026-05-23): add_mask rect+ellipse+feather, set_track_matte ALPHA, apply_lumetri 13 prop full payload
+- [x] **5b.1–5b.5** VERIFIED LIVE (2026-05-24): 5/5 smoke trên AE 2026 — keylight 11 props, warp stab 4 props (async), text animator 2 props + autoStagger + range, audio levels mono+stereo, audio ducking 4-key envelope. 3 bug fix giữa chừng đã đóng (commits `caee42d` + `5b01604`).
+- [x] **5a.4** apply_lut — DONE Phase 5c (commit `58ba092` + bug-fix `f05959d` cho standalone retire)
+- [x] **E2E demo** (verified 2026-05-24): `create_lower_third_v2(autoExport:false)` → `add_mask(feather:20)` → `apply_lumetri(10 props: basic+creative+vignette)` → `export_as_mogrt(67.9KB)` → `mcp__premiere-pro__import_mogrt` trên SANDBOX sequence Premiere 26.2.2 → clip "TGLT E2E LowerThird Final" xuất hiện đúng V5, 4.988s. Round-trip MOGRT valid, cleanup xong.
+- [x] **README** cập nhật tool count 70+ → 100+ (102 chính xác, Phase 5c May 2026), thêm 4 section mới: MOGRT Export Pipeline, TGLT Brand-Aware Generators, Editor-Grade Effects, breakdown sub-category.
+- [x] **Skill `tglt-graphics-mogrt`** thêm "Editor-grade polish" section với 3 pattern verified live (soft-edge lower-third, brand-tone color polish, track matte reveal) + 2 shape filter pattern (stroke draw-on, radial repeater) + E2E demo record. Tool count cập nhật 14 → 102.
+- [x] **Skill `tglt-audio-post`** thêm "AE-side audio" section với 2 ducking pattern (`apply_audio_ducking` auto envelope, `set_audio_levels_keyframes` mono/stereo manual) + ranh giới sử dụng AE vs Premiere.
+- [x] Branch `fix/ae-mcp-smoke-bugs` Phase 5a-c đã push (commits `1102c72` → `5b01604` → `58ba092`). Bug fix #10/#11 commit `f05959d` local — chờ push khi merge.
+
+### Reload workflow nhắc lại (từ memory)
+
+Sau khi sửa `generators/*.ts` hoặc `host.jsx`, bắt buộc:
+1. `npm run build`
+2. `pkill -f "node.*stdio-server"`
+3. CEP panel **Reload** (không phải Reconnect — Reconnect không re-load host.jsx)
+4. Smoke test 1 lệnh trước khi chạy tool mới
+
+### Decision log Phase 5
+
+| Date | Decision | Rationale |
+|---|---|---|
+| 2026-05-23 | Chọn 4 tool P0 (mask / track matte / lumetri / LUT) trước, không làm Ultra Key cùng đợt | Mask + Lumetri đụng MỌI style; Ultra Key chỉ Style C ~10% project — defer |
+| 2026-05-23 | Lumetri dùng 1 tool monolithic `apply_lumetri` với param section thay vì 5 tool nhỏ | Editor AE quen thao tác Lumetri như 1 panel, không tách ra; 1 tool dễ apply preset hơn |
+| 2026-05-23 | `add_mask` không expose toàn bộ bezier handles ở v1 — chỉ rect/ellipse + path points | Bezier handles UX phức tạp, defer; rect/ellipse + path points cover 90% use case lower-third/callout |
+| 2026-05-23 | Lumetri matchName: `ADBE Lumetri` (KHÔNG phải `ADBE SynthAperture`) | SynthAperture là internal name của Premiere Pro Lumetri; AE Lumetri có matchName riêng. Smoke test phát hiện qua error "Can not add a property" |
+| 2026-05-23 | Lumetri property tree là FLAT — section headers ("Basic Correction", "Creative", "Vignette") là dummy property cùng cấp với "Exposure"/"Contrast"/v.v. | Đoán ban đầu là nested groups (như Premiere) đã sai. Solution: walk top-level properties, track section header gặp lần cuối, build map (section\|name) → 1-based index. AE 26.2.1 verified 79 entries cho Lumetri |
+| 2026-05-23 | Không check `canSetValue` trước khi `setValue` cho Lumetri property | `canSetValue` false-positive trả `false` cho Lumetri controls — gọi setValue trực tiếp + try/catch ổn hơn |
+| 2026-05-23 | Vignette Amount param range = `-5..+5` (không phải `-100..+100` như Premiere) | AE expose stops, Premiere expose percent. Tool description đã clarify; param ngoài range → entry trong `errors` field |
+| 2026-05-24 | Phase 5b ship 5 tool thay vì 4 — tách "audio chain" thành 2 atomic tool (levels keyframes vs. ducking envelope) | Mỗi tool một concern; ducking là pattern phổ biến nên đáng có tool riêng thay vì để user gọi 4 lần `set_audio_levels_keyframes` thủ công |
+| 2026-05-24 | Bỏ `import_audio` ra khỏi Phase 5b | `import_footage` đã handle audio extensions (.wav .mp3 .aif .m4a) qua `app.project.importFile(ImportOptions)` — viết riêng tool sẽ dup hoá logic không lợi gì |
+| 2026-05-24 | ~~Ultra Key matchName là `ADBE Ultra2 Key`~~ → **REFACTORED to Keylight** vì AE 2026 KHÔNG có Ultra Key | Smoke test phát hiện: AE 2026 plugin folder chỉ có Keylight (Foundry, ở `/Applications/Adobe After Effects 2026/Plug-ins/Effects/Keylight/`), không có Ultra Key plugin. Ultra Key là Premiere-only. Keylight matchName: `Keylight 906`, display: `Keylight (1.2)`. Properties: Screen Colour (RGB), Screen Gain (0..200), Screen Balance, Despill Bias, View (popup 1..11), Screen Pre-blur, group "Screen Matte" với Clip Black/White/Rollback/Screen Shrink-Grow/Softness/Despot. Trade-off: tốt hơn cho hair/translucent vs Ultra Key. |
+| 2026-05-24 | Warp Stabilizer matchName thật là `ADBE SubspaceStabilizer`, KHÔNG phải `ADBE Warp Stabilizer VFX` | Display name "Warp Stabilizer" nhưng matchName internal giữ tên gốc "Subspace" từ khi plugin ra ở AE CS5.5. Verified live qua `apply_effect` resolution. Bug fix: 1 dòng đổi matchName, properties (Result/Smoothness/Method/Framing) verified set OK. |
+| 2026-05-24 | Keylight "Screen Matte" KHÔNG phải PropertyGroup (nested) mà là flat header — children top-level | Smoke 1 phát hiện: gọi `keylight.property("Screen Matte").property("Clip Black")` ném "Function g_.property is undefined" → ý là "Screen Matte" trả về Property type không phải PropertyGroup. Probe `modify_effect_properties` với `{"Clip Black": 5}` ở top-level → OK. Pattern Adobe giống Lumetri Phase 5a: section headers là dummy flat properties. Fix: bỏ `setGrouped` helper, dùng `setTop` cho tất cả matte children. 11/11 props apply OK sau fix. |
+| 2026-05-24 | Phase 5c `apply_lut` không thể auto-load LUT file qua ExtendScript — refactor thành best-effort PREP tool | 3 route thử đều fail: (1) standalone Apply Color LUT (`ADBE Apply Color LUT2`) pop modal FILE PICKER ở addProperty time → `beginSuppressDialogs` không catch (suppress chỉ tác động warning/info dialog, không phải file picker). (2) Lumetri "Input LUT" trong Basic Correction là popup 1D number, `setValue(File)` throw "File is not a number". (3) Set Input LUT popup value=2 ("Custom...") cũng trigger file picker. AE hang 3 lần trong smoke. Decision: refactor thành tool best-effort — apply Lumetri (default) hoặc Apply Color LUT (standalone=true, vẫn pop dialog), return manualSteps để editor load LUT qua UI. Future workaround: editor có thể export LUT thành .look preset cho Lumetri "Creative > Look" slot. |
+| 2026-05-24 | Repeater Transform sub-group reach via matchName `ADBE Vector Repeater Transform`, KHÔNG phải name "Transform: Repeater" | Probe live: name-based lookup fail. AE expose transform group via matchName. Smoke 2 verified 7/7 props (3 top + 4 transform) sau khi dùng matchName. |
+| 2026-05-24 | render_queue_batch: `rqi.outputModules.add()` cho output thứ 2+, output đầu tiên dùng `rqi.outputModule(1)` (auto-created) | AE design: mỗi RenderQueueItem có sẵn 1 OM khi add comp; thêm OM phải gọi `outputModules.add()`. Verified live: 2 OM batch render 1.2s, Lossless .mov + H264 .mp4 đều ghi đúng. |
+| 2026-05-24 | Warp Stabilizer chạy ASYNC trên background thread sau khi addProperty | Tool docs đã clarify trong description + result.note. Editor sẽ thấy "Analyzing" banner, không phải lỗi. Block waiting không khả thi vì CEP bridge sẽ timeout. |
+| 2026-05-24 | Stale node MCP processes — `pkill -f "node.*stdio-server"` không match | Process command thật là `node /Users/tai.ddtran/after-effects-mcp/dist/index.js`, không có "stdio-server" trong string. Phải `pkill -f "after-effects-mcp/dist/index.js"`. Sai pattern → smoke test chạy code cũ → false negative. |
+| 2026-05-24 | Text Animator: reuse-by-name pattern (animatorName trùng → modify; khác → tạo mới) | UX editor: muốn áp 1 animator với nhiều property thì gọi tool nhiều lần với cùng animatorName; nếu auto-create luôn sẽ ngập animator. |
+| 2026-05-24 | Audio Levels floor clamp `-96 dB` thay vì `-Infinity` | AE technically chấp nhận -Inf nhưng JS Number không round-trip qua JSON được. -96 là practical floor (silence audible) và an toàn. |
 
 ---
 
@@ -181,8 +384,11 @@ Claude:
 | Phase 2 — Library integration | 1.5 ngày | 4 ngày |
 | Phase 3 — Brand kit | 1 ngày | 5 ngày |
 | Phase 4 — Skill integration | 0.5 ngày | **5.5 ngày** |
+| Phase 5a — Editor-grade P0 (mask + matte + lumetri + LUT) | 1 ngày | 6.5 ngày |
+| Phase 5b — Editor-grade P1 (ultra key + text animator + stab + audio) | 1.5 ngày | 8 ngày |
+| Phase 5c — Editor-grade P2 (trim/repeater + batch render) | 0.5 ngày | **8.5 ngày** |
 
-**Tổng: 5-6 ngày** (vs plan nguyên gốc 7 ngày — giảm nhờ tận dụng library + Premiere MCP có sẵn)
+**Tổng: 5-6 ngày** (Phase 0–4) + **3 ngày** Phase 5 = **~8.5 ngày** đạt full editor-grade.
 
 ---
 
@@ -225,7 +431,7 @@ Claude:
 - `~/premiere-pro-mcp/src/tools/text.ts:8,107,170,290,346` — MOGRT tool implementations
 - `~/premiere-pro-mcp/src/tools/advanced.ts:1135` — `get_mogrt_component`
 - `~/premiere-pro-mcp/src/bridge/file-bridge.ts:5` — bridge folder `tmpdir()/premiere-mcp-bridge/`
-- `~/after-effects-mcp/src/ae-integration/file-communicator.ts:45` — bridge folder `~/Documents/ae-mcp-commands/`
+- `~/after-effects-mcp/src/ae-integration/file-communicator.ts:44` — bridge folder `~/after-effects-mcp/ae-mcp-commands/`
 - `~/after-effects-mcp/src/stdio-server.ts` — 65 tool registrations (no export/render/mogrt)
 - `/Volumes/Hi/#EDITOR/.../MOGRT and Library/catalog/summary.json` — 144.191 asset index
 - `/Volumes/Hi/#EDITOR/.../MOGRT and Library/library/` — 12 folder curated (319 file chủ lực)
@@ -237,3 +443,6 @@ Claude:
 | Date | Change | By |
 |---|---|---|
 | 2026-05-22 | Plan v1 created from deep research findings | Claude (Opus 4.7) |
+| 2026-05-23 | Phase 5 added — editor-grade core (4 gap blocker: mask / lumetri / keying / text animator) sau audit "đủ chưa cho editor pro" | Claude (Opus 4.7 1M) |
+| 2026-05-24 | Phase 5b + 5c verified live (98 → 102 tool) + post-ship modal-dialog audit phát hiện bug #10 (close_project save:true Untitled) + bug #11 (apply_lut standalone:true) — cả 2 fix `f05959d` | Claude (Opus 4.7) |
+| 2026-05-24 | Tiêu chí xong Phase 5 đóng nốt: E2E demo lower_third+mask+lumetri+MOGRT round-trip Premiere PASS; README + 2 skill (`tglt-graphics-mogrt`, `tglt-audio-post`) cập nhật Phase 5a-c pattern + tool count 102 | Claude (Opus 4.7) |

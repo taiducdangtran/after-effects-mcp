@@ -226,6 +226,15 @@ export function generateAddShapeLayer(params: {
 
   script += 'var layer = comp.layers.addShape();\n';
 
+  const shape = params.shape || 'rectangle';
+  const sizeW = params.size?.width || 200;
+  const sizeH = params.size?.height || 200;
+
+  // Build the shape inside a try/catch so any failure rolls back the empty
+  // layer instead of leaving garbage in the comp (e.g. the polystar
+  // "property is hidden" case).
+  script += 'try {\n';
+
   if (params.name) {
     script += 'layer.name = "' + escapeString(params.name) + '";\n';
   }
@@ -235,10 +244,6 @@ export function generateAddShapeLayer(params: {
   script += 'var shapeGroup = contents.addProperty("ADBE Vector Group");\n';
   script += 'var shapeContents = shapeGroup.property("Contents");\n';
 
-  const shape = params.shape || 'rectangle';
-  const sizeW = params.size?.width || 200;
-  const sizeH = params.size?.height || 200;
-
   if (shape === 'rectangle') {
     script += 'var rect = shapeContents.addProperty("ADBE Vector Shape - Rect");\n';
     script += 'rect.property("Size").setValue([' + sizeW + ', ' + sizeH + ']);\n';
@@ -246,28 +251,51 @@ export function generateAddShapeLayer(params: {
     script += 'var ellipse = shapeContents.addProperty("ADBE Vector Shape - Ellipse");\n';
     script += 'ellipse.property("Size").setValue([' + sizeW + ', ' + sizeH + ']);\n';
   } else if (shape === 'polygon') {
+    // Set Type to polygon (1) FIRST: this hides Inner Radius/Roundness, so we
+    // must not touch them afterward.
     script += 'var poly = shapeContents.addProperty("ADBE Vector Shape - Star");\n';
-    script += 'poly.property("Type").setValue(1);\n'; // polygon
-    script += 'poly.property("Points").setValue(' + (params.points || 6) + ');\n';
-    script += 'poly.property("Outer Radius").setValue(' + (params.outerRadius || 100) + ');\n';
+    script += 'poly.property("ADBE Vector Star Type").setValue(1);\n'; // polygon
+    script += 'poly.property("ADBE Vector Star Points").setValue(' + (params.points || 6) + ');\n';
+    script += 'poly.property("ADBE Vector Star Outer Radius").setValue(' + (params.outerRadius || 100) + ');\n';
   } else if (shape === 'star') {
-    script += 'var star = shapeContents.addProperty("ADBE Vector Shape - Star");\n';
-    script += 'star.property("Type").setValue(2);\n'; // star
-    script += 'star.property("Points").setValue(' + (params.points || 5) + ');\n';
-    script += 'star.property("Outer Radius").setValue(' + (params.outerRadius || 100) + ');\n';
-    script += 'star.property("Inner Radius").setValue(' + (params.innerRadius || 50) + ');\n';
+    // AE 26.2 never reliably un-hides the polystar Inner Radius via scripting:
+    // setValue() silently no-ops on the hidden property, and switching Type to
+    // star does not un-hide it within reach of any script (confirmed across
+    // multiple attempts incl. a separate-command 2-pass). So we build the star
+    // as a baked bezier path of exact geometry — deterministic, no hidden
+    // property, no second pass, no false positives. Trade-off: it's a static
+    // path, not a live editable polystar (Points/Inner Radius aren't adjustable
+    // in the AE UI afterward), which is acceptable since the live polystar path
+    // never worked anyway.
+    const innerR = params.innerRadius || 50;
+    const verts = computeStarVertices(params.points || 5, params.outerRadius || 100, innerR);
+    const zeroTangents = verts.map(() => [0, 0]);
+    script += 'var starGroup = shapeContents.addProperty("ADBE Vector Shape - Group");\n';
+    script += 'var starPath = starGroup.property("ADBE Vector Shape");\n';
+    script += 'var starShape = new Shape();\n';
+    script += 'starShape.vertices = ' + arrayToES3(verts) + ';\n';
+    script += 'starShape.inTangents = ' + arrayToES3(zeroTangents) + ';\n';
+    script += 'starShape.outTangents = ' + arrayToES3(zeroTangents) + ';\n';
+    script += 'starShape.closed = true;\n';
+    script += 'starPath.setValue(starShape);\n';
   }
 
-  // Add fill
-  if (params.fillColor) {
+  // Add fill (default to mid-gray when neither fill nor stroke is given, so the
+  // shape is actually visible instead of looking like an empty layer).
+  const hasFill = !!params.fillColor;
+  const hasStroke = !!params.strokeColor;
+  if (hasFill) {
     script += 'var fill = shapeContents.addProperty("ADBE Vector Graphic - Fill");\n';
-    script += 'fill.property("Color").setValue(' + colorToES3(params.fillColor) + ');\n';
+    script += 'fill.property("Color").setValue(' + colorToES3(params.fillColor!) + ');\n';
+  } else if (!hasStroke) {
+    script += 'var fill = shapeContents.addProperty("ADBE Vector Graphic - Fill");\n';
+    script += 'fill.property("Color").setValue([0.5, 0.5, 0.5]);\n';
   }
 
   // Add stroke
-  if (params.strokeColor) {
+  if (hasStroke) {
     script += 'var stroke = shapeContents.addProperty("ADBE Vector Graphic - Stroke");\n';
-    script += 'stroke.property("Color").setValue(' + colorToES3(params.strokeColor) + ');\n';
+    script += 'stroke.property("Color").setValue(' + colorToES3(params.strokeColor!) + ');\n';
     if (params.strokeWidth !== undefined) {
       script += 'stroke.property("Stroke Width").setValue(' + params.strokeWidth + ');\n';
     }
@@ -281,12 +309,46 @@ export function generateAddShapeLayer(params: {
     script += 'layer.property("Position").setValue([comp.width/2, comp.height/2]);\n';
   }
 
-  script += generateResultObject({
+  script += '} catch (eShape) {\n';
+  script += '  try { layer.remove(); } catch (eRollback) {}\n';
+  script += '  throw eShape;\n';
+  script += '}\n';
+
+  const resultProps: Record<string, string> = {
     index: 'layer.index',
-    name: 'layer.name'
-  });
+    name: 'layer.name',
+    shape: '"' + escapeString(shape) + '"'
+  };
+  if (shape === 'star') {
+    // Star is built as a baked path with exact geometry, so the inner radius is
+    // always honored. method documents how it was produced.
+    resultProps.innerRadiusApplied = 'true';
+    resultProps.innerRadiusRequested = String(params.innerRadius || 50);
+    resultProps.method = '"bakedPath"';
+  }
+  script += generateResultObject(resultProps);
 
   return wrapInUndoGroup(script, 'Add Shape Layer');
+}
+
+/**
+ * Compute the 2*N vertices of a star (alternating outer/inner radius), centred
+ * at the origin with the first point at the top. Used to build the star as a
+ * baked bezier path in generateAddShapeLayer (AE 26.2 cannot reliably set the
+ * live polystar Inner Radius via scripting).
+ */
+function computeStarVertices(points: number, outerR: number, innerR: number): number[][] {
+  const verts: number[][] = [];
+  const total = points * 2;
+  for (let i = 0; i < total; i++) {
+    const angle = -Math.PI / 2 + i * (Math.PI / points);
+    const r = i % 2 === 0 ? outerR : innerR;
+    verts.push([
+      Math.round(r * Math.cos(angle) * 10000) / 10000,
+      Math.round(r * Math.sin(angle) * 10000) / 10000
+    ]);
+  }
+  return verts;
 }
 
 /**
@@ -488,13 +550,42 @@ export function generatePrecomposeLayers(params: {
   script += 'var precompName = "' + escapeString(params.name) + '";\n';
   script += 'var moveAttributes = ' + (params.moveAttributes !== false) + ';\n';
 
-  // Precompose
-  script += 'var precompLayer = comp.layers.precompose(layerIndices, precompName, moveAttributes);\n';
+  // Precompose. Returns the new precomp CompItem (not a layer) in current AE
+  // versions; older docs describe an AVLayer. Read identifying fields
+  // defensively so a quirk in what precompose() returns can't turn a
+  // successful operation into a reported error (false-negative).
+  script += 'var precomp = comp.layers.precompose(layerIndices, precompName, moveAttributes);\n';
+  script += 'var precompName2 = precompName;\n';
+  script += 'var precompIndex = null;\n';
+  script += 'var sourceCompId = null;\n';
+  script += 'try {\n';
+  script += '  if (precomp) {\n';
+  script += '    if (precomp instanceof CompItem) {\n';
+  script += '      sourceCompId = precomp.id;\n';
+  script += '      precompName2 = precomp.name;\n';
+  script += '    } else {\n';
+  script += '      if (precomp.index !== undefined) { precompIndex = precomp.index; }\n';
+  script += '      if (precomp.name !== undefined) { precompName2 = precomp.name; }\n';
+  script += '      if (precomp.source && precomp.source.id !== undefined) { sourceCompId = precomp.source.id; }\n';
+  script += '    }\n';
+  script += '  }\n';
+  script += '} catch (e) {}\n';
+  // Fall back to locating the new comp by name if the return value was opaque.
+  script += 'if (sourceCompId === null) {\n';
+  script += '  for (var pi = 1; pi <= app.project.numItems; pi++) {\n';
+  script += '    var pit = app.project.item(pi);\n';
+  script += '    if (pit instanceof CompItem && pit.name === precompName) {\n';
+  script += '      sourceCompId = pit.id;\n';
+  script += '      break;\n';
+  script += '    }\n';
+  script += '  }\n';
+  script += '}\n';
 
   script += generateResultObject({
-    index: 'precompLayer.index',
-    name: 'precompLayer.name',
-    sourceCompId: 'precompLayer.source.id'
+    success: 'true',
+    index: 'precompIndex',
+    name: 'precompName2',
+    sourceCompId: 'sourceCompId'
   });
 
   return wrapInUndoGroup(script, 'Precompose Layers');
@@ -714,6 +805,118 @@ export function generateGetLayerInfo(params: {
   script += '}\n';
 
   script += 'info;\n';
+
+  return script;
+}
+
+/**
+ * Generate script to read the shape contents (groups, primitives, fills,
+ * strokes) of a shape layer — including polystar Type/Points/Inner Radius/
+ * Outer Radius, rect/ellipse Size, and bezier path vertices. Lets callers
+ * verify what add_shape_layer actually produced.
+ */
+export function generateGetShapeInfo(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+}): string {
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'if (!(layer instanceof ShapeLayer)) {\n';
+  script += '  throw new Error("Layer is not a shape layer: " + layer.name);\n';
+  script += '}\n';
+
+  // Safe sub-property value reader.
+  script += 'function aemcpReadVal(p, sub) {\n';
+  script += '  try {\n';
+  script += '    var sp = p.property(sub);\n';
+  script += '    if (sp) { return sp.value; }\n';
+  script += '  } catch (e) {}\n';
+  script += '  return null;\n';
+  script += '}\n';
+
+  // Describe a single (non-group) shape property by matchName.
+  script += 'function aemcpReadShape(prop) {\n';
+  script += '  var out = { name: prop.name, matchName: prop.matchName };\n';
+  script += '  var mn = prop.matchName;\n';
+  script += '  if (mn === "ADBE Vector Shape - Star") {\n';
+  script += '    var t = aemcpReadVal(prop, "ADBE Vector Star Type");\n';
+  script += '    out.type = (t === 1) ? "polygon" : "star";\n';
+  script += '    out.starType = t;\n';
+  script += '    out.points = aemcpReadVal(prop, "ADBE Vector Star Points");\n';
+  script += '    out.outerRadius = aemcpReadVal(prop, "ADBE Vector Star Outer Radius");\n';
+  script += '    out.innerRadius = aemcpReadVal(prop, "ADBE Vector Star Inner Radius");\n';
+  script += '    out.outerRoundness = aemcpReadVal(prop, "ADBE Vector Star Outer Roundess");\n';
+  script += '    out.innerRoundness = aemcpReadVal(prop, "ADBE Vector Star Inner Roundess");\n';
+  script += '    out.rotation = aemcpReadVal(prop, "ADBE Vector Star Rotation");\n';
+  script += '    out.position = aemcpReadVal(prop, "ADBE Vector Star Position");\n';
+  script += '  } else if (mn === "ADBE Vector Shape - Rect") {\n';
+  script += '    out.type = "rectangle";\n';
+  script += '    out.size = aemcpReadVal(prop, "ADBE Vector Rect Size");\n';
+  script += '    out.position = aemcpReadVal(prop, "ADBE Vector Rect Position");\n';
+  script += '    out.roundness = aemcpReadVal(prop, "ADBE Vector Rect Roundness");\n';
+  script += '  } else if (mn === "ADBE Vector Shape - Ellipse") {\n';
+  script += '    out.type = "ellipse";\n';
+  script += '    out.size = aemcpReadVal(prop, "ADBE Vector Ellipse Size");\n';
+  script += '    out.position = aemcpReadVal(prop, "ADBE Vector Ellipse Position");\n';
+  script += '  } else if (mn === "ADBE Vector Shape - Group") {\n';
+  script += '    out.type = "path";\n';
+  script += '    try {\n';
+  script += '      var sp = prop.property("ADBE Vector Shape");\n';
+  script += '      if (sp) {\n';
+  script += '        var shp = sp.value;\n';
+  script += '        out.closed = shp.closed;\n';
+  script += '        out.numVertices = shp.vertices ? shp.vertices.length : 0;\n';
+  script += '        out.vertices = shp.vertices;\n';
+  script += '      }\n';
+  script += '    } catch (e) {}\n';
+  script += '  } else if (mn === "ADBE Vector Graphic - Fill") {\n';
+  script += '    out.type = "fill";\n';
+  script += '    out.color = aemcpReadVal(prop, "ADBE Vector Fill Color");\n';
+  script += '    out.opacity = aemcpReadVal(prop, "ADBE Vector Fill Opacity");\n';
+  script += '  } else if (mn === "ADBE Vector Graphic - Stroke") {\n';
+  script += '    out.type = "stroke";\n';
+  script += '    out.color = aemcpReadVal(prop, "ADBE Vector Stroke Color");\n';
+  script += '    out.strokeWidth = aemcpReadVal(prop, "ADBE Vector Stroke Width");\n';
+  script += '    out.opacity = aemcpReadVal(prop, "ADBE Vector Stroke Opacity");\n';
+  script += '  } else if (mn === "ADBE Vector Transform Group") {\n';
+  script += '    out.type = "transform";\n';
+  script += '  } else {\n';
+  script += '    out.type = "other";\n';
+  script += '  }\n';
+  script += '  return out;\n';
+  script += '}\n';
+
+  // Recursively walk a Contents property group.
+  script += 'function aemcpWalk(contentsProp) {\n';
+  script += '  var items = [];\n';
+  script += '  for (var i = 1; i <= contentsProp.numProperties; i++) {\n';
+  script += '    var p = contentsProp.property(i);\n';
+  script += '    if (p.matchName === "ADBE Vector Group") {\n';
+  script += '      var grp = { type: "group", name: p.name, matchName: p.matchName };\n';
+  script += '      try {\n';
+  script += '        var inner = p.property("Contents");\n';
+  script += '        if (inner) { grp.contents = aemcpWalk(inner); }\n';
+  script += '      } catch (e) {}\n';
+  script += '      items.push(grp);\n';
+  script += '    } else {\n';
+  script += '      items.push(aemcpReadShape(p));\n';
+  script += '    }\n';
+  script += '  }\n';
+  script += '  return items;\n';
+  script += '}\n';
+
+  script += 'var rootContents = layer.property("Contents");\n';
+  script += 'var result = {\n';
+  script += '  layerIndex: layer.index,\n';
+  script += '  layerName: layer.name,\n';
+  script += '  contents: rootContents ? aemcpWalk(rootContents) : []\n';
+  script += '};\n';
+  script += 'result;\n';
 
   return script;
 }

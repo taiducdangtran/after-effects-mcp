@@ -83,13 +83,23 @@ export function generateSaveProject(params: { path?: string }): string {
 }
 
 /**
- * Generate script to close current project
+ * Generate script to close current project.
+ *
+ * Bug #10 guard: `save:true` on an Untitled project triggers AE's native
+ * Save-As file picker. `app.beginSuppressDialogs()` does NOT suppress
+ * native file pickers (Adobe quirk), so the CEP polling thread hangs
+ * until someone dismisses the dialog by hand. Same class as bug #1
+ * (save_project no-path on Untitled) and bug #11 (apply_lut standalone).
+ * Throw early with the same actionable message as save_project.
  */
 export function generateCloseProject(params: { save?: boolean }): string {
   let script = '';
   script += generateProjectCheck();
 
   if (params.save) {
+    script += 'if (!app.project.file) {\n';
+    script += '  throw new Error("Cannot save Untitled project on close — call save_project with explicit path first");\n';
+    script += '}\n';
     script += 'app.project.close(CloseOptions.SAVE_CHANGES);\n';
   } else {
     script += 'app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);\n';

@@ -19,6 +19,8 @@ import {
 import { FileCommunicator } from './ae-integration/file-communicator.js';
 import * as generators from './ae-integration/scriptGenerator.js';
 import { createErrorResponse } from './ae-integration/errorHandler.js';
+import { queryAssets, auditCoverage } from './library/catalogQuery.js';
+import { loadBrandKit, getBrandKitPathOrHome } from './library/brandKit.js';
 import { Logger } from './types/mcpTypes.js';
 
 // Create logger
@@ -449,6 +451,20 @@ const TOOLS = [
     },
     generator: generators.generateGetLayerInfo
   },
+  {
+    name: 'get_shape_info',
+    description: 'Read the shape contents of a shape layer: groups, primitives (polystar Type/Points/Inner Radius/Outer Radius, rectangle/ellipse Size, bezier path vertices), fills and strokes. Use to verify what add_shape_layer produced.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' }
+      }
+    },
+    generator: generators.generateGetShapeInfo
+  },
 
   // ============================================
   // KEYFRAME TOOLS
@@ -465,7 +481,14 @@ const TOOLS = [
         layerName: { type: 'string' },
         property: { type: 'string', description: 'Property name (e.g., "position", "scale", "opacity")' },
         time: { type: 'number', description: 'Time in seconds' },
-        value: { description: 'Property value (number, array, or string)' }
+        value: {
+          description: 'Property value: a number (scalar like opacity/rotation), an array of numbers (e.g. [x,y] or [x,y,z] for position/scale/anchor), or a string',
+          oneOf: [
+            { type: 'number' },
+            { type: 'string' },
+            { type: 'array', items: { type: 'number' } }
+          ]
+        }
       },
       required: ['property', 'time', 'value']
     },
@@ -483,7 +506,14 @@ const TOOLS = [
         layerName: { type: 'string' },
         property: { type: 'string' },
         time: { type: 'number' },
-        value: {},
+        value: {
+          description: 'Property value: a number, an array of numbers (e.g. [x,y]), or a string',
+          oneOf: [
+            { type: 'number' },
+            { type: 'string' },
+            { type: 'array', items: { type: 'number' } }
+          ]
+        },
         inType: { type: 'string', enum: ['LINEAR', 'BEZIER', 'HOLD'] },
         outType: { type: 'string', enum: ['LINEAR', 'BEZIER', 'HOLD'] },
         inEase: { type: 'object', properties: { speed: { type: 'number' }, influence: { type: 'number' } } },
@@ -886,6 +916,403 @@ const TOOLS = [
   },
 
   // ============================================
+  // MASK + TRACK MATTE TOOLS (Phase 5a)
+  // ============================================
+  {
+    name: 'add_mask',
+    description: 'Add a rectangle / ellipse / bezier path mask to a layer with optional feather, mode, inverted, opacity. Use for lower-third blur edges, reveal mask, vignette callout. Coords are in layer-source pixels (top-left = 0,0).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        shape: {
+          type: 'string',
+          enum: ['rect', 'ellipse', 'path'],
+          description: 'rect/ellipse use bounds; path uses points array'
+        },
+        bounds: {
+          type: 'object',
+          description: 'Required for rect/ellipse. {x,y,width,height} in layer pixels.',
+          properties: {
+            x: { type: 'number' },
+            y: { type: 'number' },
+            width: { type: 'number' },
+            height: { type: 'number' }
+          }
+        },
+        points: {
+          type: 'array',
+          description: 'Required for shape=path. Array of [x,y] vertices.',
+          items: { type: 'array', items: { type: 'number' } }
+        },
+        closed: { type: 'boolean', description: 'Default true' },
+        feather: { type: 'number', description: 'Feather radius in pixels (uniform x/y)' },
+        mode: {
+          type: 'string',
+          enum: ['NONE', 'ADD', 'SUBTRACT', 'INTERSECT', 'LIGHTEN', 'DARKEN', 'DIFFERENCE'],
+          description: 'Mask blending mode. Default ADD.'
+        },
+        inverted: { type: 'boolean' },
+        opacity: { type: 'number', description: '0-100, default 100' },
+        name: { type: 'string', description: 'Optional mask name' }
+      },
+      required: ['shape']
+    },
+    generator: generators.generateAddMask
+  },
+  {
+    name: 'set_track_matte',
+    description: 'Set track matte type on a layer; matte source is the layer immediately above in the stack (classic AE semantics). Use ALPHA for masking by transparency, LUMA for masking by brightness. Inverted variants reverse the matte.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        type: {
+          type: 'string',
+          enum: ['NONE', 'ALPHA', 'ALPHA_INVERTED', 'LUMA', 'LUMA_INVERTED'],
+          description: 'Track matte type. NONE removes the matte.'
+        }
+      },
+      required: ['type']
+    },
+    generator: generators.generateSetTrackMatte
+  },
+  {
+    name: 'apply_lumetri',
+    description: 'Apply Lumetri Color (ADBE SynthAperture) with structured Basic/Creative/Vignette params. Style B presenter skin grade, Style C brand-tone TVC, Style A cinematic look. Omit a param to keep AE default. Each setter is fault-tolerant if a sub-property name shifts between AE versions.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        basic: {
+          type: 'object',
+          description: 'Basic Correction section',
+          properties: {
+            exposure: { type: 'number', description: 'Stops, -5 to +5' },
+            contrast: { type: 'number', description: '-100 to +100' },
+            highlights: { type: 'number' },
+            shadows: { type: 'number' },
+            whites: { type: 'number' },
+            blacks: { type: 'number' },
+            saturation: { type: 'number', description: '0-200, 100 = unchanged' },
+            temperature: { type: 'number', description: '-100 to +100' },
+            tint: { type: 'number', description: '-100 to +100' }
+          }
+        },
+        creative: {
+          type: 'object',
+          description: 'Creative section',
+          properties: {
+            intensity: { type: 'number', description: 'Look intensity 0-200' },
+            sharpen: { type: 'number' },
+            vibrance: { type: 'number' },
+            fadedFilm: { type: 'number', description: '0-100' }
+          }
+        },
+        vignette: {
+          type: 'object',
+          description: 'Vignette section. NOTE: In AE Lumetri the Vignette Amount range is -5..+5 stops (NOT -100..+100 like Premiere).',
+          properties: {
+            amount: { type: 'number', description: 'STOPS, -5 to +5 (negative = darker)' },
+            midpoint: { type: 'number', description: '0-100' },
+            roundness: { type: 'number', description: '-100 to +100' },
+            feather: { type: 'number', description: '0-100' }
+          }
+        }
+      }
+    },
+    generator: generators.generateApplyLumetri
+  },
+
+  // ============================================
+  // PHASE 5b — EDITOR-GRADE P1
+  // ============================================
+  {
+    name: 'apply_keylight',
+    description: 'Apply Keylight (Foundry plugin, AE-bundled) chroma keyer for Style C green-screen product shots. Display name "Keylight (1.2)", matchName "Keylight 906". Common preset: keyColor={r:0,g:1,b:0}, screenGain=100, screenBalance=50, view=FINAL_RESULT, matte={clipBlack:10, clipWhite:90, screenShrinkGrow:-1, screenSoftness:1}. Note: AE does NOT have Ultra Key (that\'s Premiere-only) — Keylight is the AE keyer and gives a better matte for hair/translucents.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        keyColor: {
+          type: 'object',
+          description: 'Screen Colour — chroma key color in 0..1 RGB (e.g. green screen ≈ {r:0,g:1,b:0})',
+          properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } }
+        },
+        screenGain: { type: 'number', description: '0..200, default 100 — overall matte strength' },
+        screenBalance: { type: 'number', description: '0..100, default 50 — colour-channel balance' },
+        despillBias: { type: 'object', properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } } },
+        alphaBias: { type: 'object', properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } } },
+        view: { type: 'string', enum: ['FINAL_RESULT', 'SOURCE', 'SOURCE_ALPHA', 'CORRECTED_SOURCE', 'CORRECTED_SOURCE_ALPHA', 'COLOUR_CORRECTION_EDGES', 'SCREEN_MATTE', 'INSIDE_MASK', 'OUTSIDE_MASK', 'COMBINED_MATTE', 'STATUS'] },
+        screenPreBlur: { type: 'number', description: '0..10' },
+        matte: {
+          type: 'object',
+          description: 'Screen Matte sub-group cleanup controls',
+          properties: {
+            clipBlack: { type: 'number', description: '0..100' },
+            clipWhite: { type: 'number', description: '0..100' },
+            clipRollback: { type: 'number', description: '0..100' },
+            screenShrinkGrow: { type: 'number', description: '-10..+10' },
+            screenSoftness: { type: 'number', description: '0..10' },
+            screenDespotBlack: { type: 'number', description: '0..10' },
+            screenDespotWhite: { type: 'number', description: '0..10' }
+          }
+        },
+        extras: {
+          type: 'object',
+          description: 'Power-user escape hatch: {propertyName: value} for any top-level Keylight property',
+          additionalProperties: true
+        }
+      }
+    },
+    generator: generators.generateApplyKeylight
+  },
+  {
+    name: 'apply_warp_stabilizer',
+    description: 'Apply Warp Stabilizer VFX to a layer. IMPORTANT: AE analyzes ASYNC in background — script returns immediately; the layer will show Analyzing → Stabilizing banner for 30s to several minutes. Render/preview after analysis completes will see the stabilized result. Common config: result=SMOOTH_MOTION + smoothness 50 + method=SUBSPACE_WARP + borderFraming=STABILIZE_CROP_AUTO_SCALE.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        result: { type: 'string', enum: ['SMOOTH_MOTION', 'NO_MOTION'] },
+        smoothness: { type: 'number', description: '0..100, percent of motion to smooth' },
+        method: { type: 'string', enum: ['POSITION', 'POSITION_SCALE_ROTATION', 'PERSPECTIVE', 'SUBSPACE_WARP'] },
+        borderFraming: { type: 'string', enum: ['STABILIZE_ONLY', 'STABILIZE_CROP', 'STABILIZE_CROP_AUTO_SCALE', 'STABILIZE_SYNTHESIZE_EDGES'] },
+        autoScale: {
+          type: 'object',
+          properties: {
+            maximumScale: { type: 'number', description: '0..1000' },
+            actionSafeMargin: { type: 'number', description: 'percent' }
+          }
+        },
+        rollingShutterRipple: { type: 'string', enum: ['AUTOMATIC_REDUCTION', 'ENHANCED_REDUCTION'] }
+      }
+    },
+    generator: generators.generateApplyWarpStabilizer
+  },
+  {
+    name: 'set_text_animator_range',
+    description: 'Create or update a Text Animator + Range Selector on a text layer with fine control. Adds any combination of property animators (opacity/position/scale/rotation/fillColor/skew/blur/tracking). Range Selector config: start/end/offset (percent), shape/easeHigh/easeLow/basedOn/units, randomizeOrder. autoStagger=keyframes Start from 0→100 over `duration` seconds → classic wipe-in. Use for animated quotes, news chyrons, staggered titles.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        animatorName: { type: 'string', description: 'If matches an existing animator on the layer, reuse it; else create new with this name' },
+        properties: {
+          type: 'array',
+          description: 'Array of {type, value} per-character properties to animate',
+          items: {
+            type: 'object',
+            properties: {
+              type: { type: 'string', enum: ['opacity', 'position', 'scale', 'rotation', 'fillColor', 'fill_color', 'fill', 'skew', 'blur', 'tracking'] },
+              value: { description: 'Number for scalar properties; [x,y] or [x,y,z] for position/scale; [r,g,b] or [r,g,b,a] for fillColor' }
+            },
+            required: ['type', 'value']
+          }
+        },
+        range: {
+          type: 'object',
+          properties: {
+            start: { type: 'number' },
+            end: { type: 'number' },
+            offset: { type: 'number' },
+            shape: { type: 'string', enum: ['SQUARE', 'RAMP_UP', 'RAMP_DOWN', 'TRIANGLE', 'ROUND', 'SMOOTH'] },
+            basedOn: { type: 'string', enum: ['CHARACTERS', 'CHARACTERS_EXCL_SPACES', 'WORDS', 'LINES'] },
+            units: { type: 'string', enum: ['PERCENT', 'INDEX'] },
+            easeHigh: { type: 'number', description: '-100..+100' },
+            easeLow: { type: 'number', description: '-100..+100' },
+            randomizeOrder: { type: 'boolean' }
+          }
+        },
+        autoStagger: {
+          type: 'object',
+          properties: {
+            duration: { type: 'number', description: 'Seconds for Start to ramp 0→100' },
+            startTime: { type: 'number', description: 'When to begin stagger (default 0)' }
+          },
+          required: ['duration']
+        }
+      },
+      required: ['properties']
+    },
+    generator: generators.generateSetTextAnimatorRange
+  },
+  {
+    name: 'set_audio_levels_keyframes',
+    description: 'Set Audio Levels keyframes (dB) on an AV layer. Each keyframe: {time, db}. db can be a single number (mono → applied to both channels) or [leftDb, rightDb] for stereo split. Range -96..+24 dB (0 = unity). Set clearExisting=true to wipe existing keyframes first.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        keyframes: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              time: { type: 'number' },
+              db: { description: 'Number (mono) or [leftDb, rightDb] for stereo' }
+            },
+            required: ['time', 'db']
+          }
+        },
+        clearExisting: { type: 'boolean' }
+      },
+      required: ['keyframes']
+    },
+    generator: generators.generateSetAudioLevelsKeyframes
+  },
+  {
+    name: 'apply_audio_ducking',
+    description: 'Automatically duck a music layer under a voice layer by writing 4 Audio Levels keyframes per voice region (ramp down → hold → ramp up). Defaults: normalLevelDb=0, duckedLevelDb=-12, rampSeconds=0.3. Treats voice layer as one continuous in→out region; for multi-take voice, split into separate layers or call this tool per take. AE has no waveform-based VAD — true voice activity needs Premiere Auto Ducking.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        voiceLayerIndex: { type: 'number' },
+        voiceLayerName: { type: 'string' },
+        musicLayerIndex: { type: 'number' },
+        musicLayerName: { type: 'string' },
+        normalLevelDb: { type: 'number', description: 'Music level when voice silent, default 0' },
+        duckedLevelDb: { type: 'number', description: 'Music level under voice, default -12' },
+        rampSeconds: { type: 'number', description: 'Fade in/out time, default 0.3' },
+        clearExisting: { type: 'boolean' }
+      }
+    },
+    generator: generators.generateApplyAudioDucking
+  },
+
+  // ============================================
+  // PHASE 5c — EDITOR-GRADE P2
+  // ============================================
+  {
+    name: 'add_shape_trim_paths',
+    description: 'Add Trim Paths filter (ADBE Vector Filter - Trim) to a shape group for stroke draw-on animation (infographic lines, animated icons). Properties: start/end (0..100), offset deg, trimMultipleShapes (SIMULTANEOUSLY | INDIVIDUALLY). Pass `animate` to auto-keyframe End from fromEnd→toEnd over duration seconds — produces classic draw-on effect.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        groupIndex: { type: 'number', description: '1-based shape group index, default 1 (matches "Group 1" from add_shape_layer)' },
+        start: { type: 'number', description: '0..100' },
+        end: { type: 'number', description: '0..100' },
+        offset: { type: 'number', description: '-360..+360 degrees' },
+        trimMultipleShapes: { type: 'string', enum: ['SIMULTANEOUSLY', 'INDIVIDUALLY'] },
+        animate: {
+          type: 'object',
+          description: 'Auto-keyframe End property for stroke draw-on. fromEnd→toEnd over duration seconds starting at startTime.',
+          properties: {
+            startTime: { type: 'number' },
+            duration: { type: 'number' },
+            fromEnd: { type: 'number', description: 'Default 0' },
+            toEnd: { type: 'number', description: 'Default 100' }
+          },
+          required: ['startTime', 'duration']
+        }
+      }
+    },
+    generator: generators.generateAddShapeTrimPaths
+  },
+  {
+    name: 'add_shape_repeater',
+    description: 'Add Repeater filter (ADBE Vector Filter - Repeater) to a shape group for pattern instancing. Multiplies the group N times with a transform delta per copy (radial patterns, grids, etc.). transform sub-group: anchorPoint/position/scale [x,y], rotation deg, startOpacity/endOpacity 0..100. composite=ABOVE|BELOW controls stacking order.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        groupIndex: { type: 'number', description: '1-based shape group index, default 1' },
+        copies: { type: 'number', description: '1..50' },
+        offset: { type: 'number' },
+        composite: { type: 'string', enum: ['ABOVE', 'BELOW'] },
+        transform: {
+          type: 'object',
+          description: 'Per-copy transform delta',
+          properties: {
+            anchorPoint: { type: 'array', items: { type: 'number' }, description: '[x, y]' },
+            position: { type: 'array', items: { type: 'number' }, description: '[x, y]' },
+            scale: { type: 'array', items: { type: 'number' }, description: '[sx, sy]' },
+            rotation: { type: 'number', description: 'degrees' },
+            startOpacity: { type: 'number', description: '0..100' },
+            endOpacity: { type: 'number', description: '0..100' }
+          }
+        }
+      }
+    },
+    generator: generators.generateAddShapeRepeater
+  },
+  {
+    name: 'render_queue_batch',
+    description: 'Render a single comp with N output modules in one rq.render() call. Use for TGLT pattern: ProRes master + H264 16:9 + H264 9:16 in one go (3 files, single render). outputs[] = [{fileName, outputModule, renderSettings?}]. renderSettings from outputs[0] applies to entire rqi (AE limitation: no per-OM render settings). Blocks until all outputs done.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        outputFolder: { type: 'string', description: 'Default ~/Documents/ae-mcp-output/render' },
+        outputs: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              fileName: { type: 'string', description: 'Base name; AE appends extension from OM template' },
+              outputModule: { type: 'string', description: 'OM template name (Lossless, H.264 - ..., etc.)' },
+              renderSettings: { type: 'string', description: 'Only outputs[0] is honored (AE limitation)' }
+            },
+            required: ['fileName', 'outputModule']
+          }
+        },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'] },
+        overwrite: { type: 'boolean' }
+      },
+      required: ['outputs']
+    },
+    generator: generators.generateRenderQueueBatch
+  },
+  {
+    name: 'apply_lut',
+    description: 'BEST-EFFORT PREP for a 3D LUT (.cube/.3dl/.look) on a layer. ⚠️ AE LIMITATION: AE does NOT permit programmatic loading of a custom LUT file from ExtendScript (verified via 3 attempts, all hang on file picker dialogs that beginSuppressDialogs cannot catch, or fail with type errors). This tool applies Lumetri Color to give the editor a ready slot, then returns the LUT file path + step-by-step manualSteps instruction for the editor to load the LUT via AE UI manually. Style C TVC color grade pipeline. Returns `prepDone:true` + `status:"manual-load-required"`.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        lutPath: { type: 'string', description: 'Absolute path to LUT file (.cube/.3dl/.look)' },
+        standalone: { type: 'boolean', description: 'RETIRED (bug #11): throws if true. The standalone Apply Color LUT effect pops a native file picker that beginSuppressDialogs cannot suppress and that does NOT auto-dismiss after CEP timeout — bridge stays frozen until manual Cancel in AE. Use the default Lumetri path.' }
+      },
+      required: ['lutPath']
+    },
+    generator: generators.generateApplyLut
+  },
+
+  // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
   // ============================================
   {
@@ -1194,6 +1621,335 @@ const TOOLS = [
       required: ['property']
     },
     generator: generators.generateAddPropertyToEssentialGraphics
+  },
+
+  // ============================================
+  // PHASE 1 — EXPORT PIPELINE
+  // ============================================
+  {
+    name: 'export_as_mogrt',
+    description: 'Export a composition as a Motion Graphics Template (.mogrt) so Premiere (premiere-pro-mcp) can import it. Calls CompItem.exportAsMotionGraphicsTemplate with an explicit path (never the interactive dialog). Defaults output to ~/Documents/ae-mcp-output/mogrt/<compName>.mogrt. IMPORTANT: run validate_for_mogrt_export first to catch the 6 MOGRT-breaking conditions, and add_property_to_essential_graphics to expose editable properties — a comp with no exposed properties exports fine but is uneditable in Premiere (returned as egWarning).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputPath: { type: 'string', description: 'Full path including filename. Overrides outputFolder + fileName.' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/mogrt' },
+        fileName: { type: 'string', description: 'Output filename base (with or without .mogrt). Used only when templateName is omitted — AE binds output filename to motionGraphicsTemplateName so they cannot diverge. Defaults to the comp name.' },
+        templateName: { type: 'string', description: 'MOGRT template name shown in Premiere. AE writes the file as "<templateName>.mogrt", so this also overrides fileName for the on-disk name. Defaults to fileName (or the comp name).' },
+        overwrite: { type: 'boolean', description: 'Overwrite if the file already exists. Default true.' }
+      }
+    },
+    generator: generators.generateExportAsMogrt
+  },
+  {
+    name: 'render_composition',
+    description: 'Render a composition to a video/image file via the native AE render queue (no Adobe Media Encoder — queueInAME is broken on macOS AE 2025+). Output module template controls the codec (e.g. "Lossless", "H.264 - Match Render Settings - 15 Mbps", "PNG Sequence"). Defaults output to ~/Documents/ae-mcp-output/render/<compName>. This call is SYNCHRONOUS and blocks the CEP bridge until the render finishes — use small comps or raise the client timeout. Other queued items are unqueued for the duration and restored after, so only this comp renders.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputPath: { type: 'string', description: 'Full path including filename. Overrides outputFolder + fileName.' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/render' },
+        fileName: { type: 'string', description: 'Base filename. AE appends the extension from the output module. Defaults to the comp name.' },
+        outputModule: { type: 'string', description: 'Output module template name (run list_render_presets to enumerate). Defaults to the AE queue default (usually Lossless).' },
+        renderSettings: { type: 'string', description: 'Render-settings template name (e.g. "Best Settings", "Draft Settings"). Defaults to the AE queue default.' },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'], description: 'Render the comp work area or its full duration. Default "full".' },
+        overwrite: { type: 'boolean', description: 'Delete an existing file at the target path before queuing. Default true.' }
+      }
+    },
+    generator: generators.generateRenderComposition
+  },
+  {
+    name: 'list_render_presets',
+    description: 'List the render-settings and output-module template names available on this machine. Template names must match LOCAL presets exactly — render_composition will silently skip an apply if the name does not exist, so always call this first to discover what is installed.',
+    inputSchema: {
+      type: 'object',
+      properties: {}
+    },
+    generator: generators.generateListRenderPresets
+  },
+  {
+    name: 'get_output_folder',
+    description: 'Resolve the shared AE output folder (defaults to ~/Documents/ae-mcp-output) and list its contents. Premiere MCP reads from the same location so MOGRT/render handoffs do not need explicit paths. Optional subfolder narrows to a category (e.g. "mogrt", "render"). Creates the folder if missing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subfolder: { type: 'string', description: 'Subfolder under the output root (e.g. "mogrt", "render"). Empty returns the root.' },
+        create: { type: 'boolean', description: 'Create the folder if it does not exist. Default true.' }
+      }
+    },
+    generator: generators.generateGetOutputFolder
+  },
+
+  // ============================================
+  // PHASE 2 — ASSET LIBRARY INTEGRATION
+  // ============================================
+  {
+    name: 'query_tglt_asset_library',
+    description: 'Search the TGLT asset catalog (144k assets indexed at /Volumes/Hi/.../MOGRT and Library/catalog/). Filter by category (lower_third, callout_popup, transition, infographic, intro_outro, logo_reveal, title, overlay_vfx, sfx, mogrt_generic, ...), type (mogrt, ae_project, ae_graphic, video, audio, image, lut, font), keyword (matches name/path/tags), owner (ĐỨC, HUY DƯƠNG, PVH, TGLT, EDITOR), or extension. Most TGLT assets live on /Volumes/TGDG* drives that may be unmounted, so includeOffline defaults to true and each result carries an `online` flag. Local — does not touch After Effects.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        category: { type: 'string', description: 'Asset category (e.g. "lower_third", "transition", "callout_popup")' },
+        type: { type: 'string', description: 'Technical type (e.g. "mogrt", "ae_project", "video")' },
+        keyword: { type: 'string', description: 'Substring search across name, path, and tags (case-insensitive)' },
+        owner: { type: 'string', description: 'Owner/editor: ĐỨC, HUY DƯƠNG, PVH, TGLT, EDITOR' },
+        ext: { type: 'string', description: 'File extension without dot (e.g. "mogrt", "aep", "mp4")' },
+        limit: { type: 'number', description: 'Max results (1-50). Default 10.' },
+        includeOffline: { type: 'boolean', description: 'Include matches whose path is not currently reachable. Default true.' },
+        sortBy: { type: 'string', enum: ['mtime', 'name', 'size'], description: 'Sort order. Default "mtime" (newest first).' }
+      }
+    },
+    localHandler: queryAssets
+  },
+  {
+    name: 'audit_library_coverage',
+    description: 'Audit how well the TGLT catalog covers the 10 common video-edit elements (lower_third, callout, infographic, transition, end_card, logo_reveal, subscribe, quote, divider, animated_bg). Returns ok/thin/missing per element + recommendations for which generators to build. Pass mogrtOnly=true to restrict counts to type=mogrt across the catalog. Local — does not touch After Effects.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        okThreshold: { type: 'number', description: 'Count >= this is considered well-covered. Default 10.' },
+        thinThreshold: { type: 'number', description: 'Count >= this but < okThreshold = "thin". Default 1.' },
+        mogrtOnly: { type: 'boolean', description: 'Count only type=mogrt assets (drops .aep, .aegraphic, etc.). Default false.' },
+        elements: {
+          type: 'array',
+          description: 'Custom element list overriding the 10 defaults. Each item: {element, categories[], description?}.',
+          items: { type: 'object' }
+        }
+      }
+    },
+    localHandler: auditCoverage
+  },
+  {
+    name: 'mogrtify_existing_aep',
+    description: 'Open an existing .aep file, auto-expose default editable properties (text Source Text + shape fill colours) on the chosen comp, export as MOGRT, then close the source project without saving and restore the previously-open project. SAFETY: refuses to run if the current project has unsaved changes (pass force=true to override and discard them). Output defaults to ~/Documents/ae-mcp-output/mogrt with filename "<aepBase>__<compName>.mogrt". Inherits all export_as_mogrt gotchas (path is folder, comp invalidated after export, etc.).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        aepPath: { type: 'string', description: 'Full filesystem path to the .aep file' },
+        compIndex: { type: 'number', description: '1-based index of the CompItem in the opened project. Default 1 (first comp).' },
+        compName: { type: 'string', description: 'Comp name to mogrtify. Overrides compIndex.' },
+        outputFolder: { type: 'string', description: 'MOGRT output folder. Default ~/Documents/ae-mcp-output/mogrt' },
+        fileName: { type: 'string', description: 'Base filename. Defaults to "<aepBase>__<compName>". (Same constraint as export_as_mogrt: templateName overrides this for the on-disk name.)' },
+        templateName: { type: 'string', description: 'MOGRT template name shown in Premiere. Defaults to the file base name.' },
+        autoExposeProperties: { type: 'boolean', description: 'Auto-expose every text Source Text + first shape fill color on each layer. Default true.' },
+        force: { type: 'boolean', description: 'Proceed even if the current project has unsaved changes (discards them). Default false.' },
+        closeWithoutRestore: { type: 'boolean', description: 'After mogrtify, don’t reopen the prior project. Default false (= reopen).' }
+      },
+      required: ['aepPath']
+    },
+    generator: generators.generateMogrtifyExistingAep
+  },
+
+  // ============================================
+  // PHASE 3 — BRAND KIT + PREMIERE-AWARE
+  // ============================================
+  {
+    name: 'get_brand_kit',
+    description: 'Load and return the TGLT brand-kit JSON (colors, fonts, logo paths, sub-brands). Default path is ~/tglt-brand-kit.json (override with TGLT_BRAND_KIT_PATH env var). Cached in-process; file mtime invalidates the cache. Local — does not touch After Effects.',
+    inputSchema: { type: 'object', properties: {} },
+    localHandler: async () => {
+      const kit = loadBrandKit();
+      return { sourcePath: getBrandKitPathOrHome(), brandKit: kit };
+    }
+  },
+  {
+    name: 'set_default_font_tglt',
+    description: 'Probe whether the TGLT brand fonts (default: SVN-Gilroy heading, BeVietnamPro-Regular body) are actually installed on this machine. AE silently substitutes "MyriadPro-Regular" when a font is missing, so we set then read-back each name to detect availability. Pass a custom fonts list to probe arbitrary fonts. Reports which fonts can be used as-is and which need a fallback.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        fonts: { type: 'array', items: { type: 'string' }, description: 'Font PostScript names to probe. Defaults to brand-kit heading + body + mono.' }
+      }
+    },
+    localHandler: async (args: any, ctx: any) => {
+      let fonts: string[] = args.fonts;
+      if (!fonts || fonts.length === 0) {
+        const kit = loadBrandKit();
+        fonts = Object.values(kit.fonts).map((f: any) => f.postScriptName);
+      }
+      const script = generators.generateProbeFonts({ fonts });
+      const result = await ctx.communicator.executeScript(script);
+      return result;
+    }
+  },
+  {
+    name: 'apply_brand_kit_tglt',
+    description: 'Apply the TGLT brand kit to a composition: set every text-layer font (heading vs. body decided by fontSize >= headingMinSize, default 36) and snap every shape-layer first fill colour to the brand primary (#C81030 = [0.784,0.063,0.188]). scope="fonts" or "colors" narrows the action; "all" does both. Reads the brand-kit JSON locally then runs ES3 mutation in AE. NOTE: the default headingMinSize=36 is calibrated for HD (1920×1080). For 4K comps where body text is commonly ≥48pt, raise headingMinSize (e.g. 72) or the body text will be misclassified as heading.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        scope: { type: 'string', enum: ['fonts', 'colors', 'all'], description: 'Which slice of the brand kit to apply. Default "all".' },
+        headingMinSize: { type: 'number', description: 'fontSize threshold above which a text layer is treated as "heading" (uses heading font). Default 36.' }
+      }
+    },
+    localHandler: async (args: any, ctx: any) => {
+      const kit = loadBrandKit();
+      const heading = kit.fonts.heading?.postScriptName;
+      const body = kit.fonts.body?.postScriptName;
+      const primary = kit.colors.primary?.rgb01;
+      if (!heading || !body) throw new Error('Brand kit missing fonts.heading.postScriptName or fonts.body.postScriptName');
+      if (!primary || primary.length !== 3) throw new Error('Brand kit missing colors.primary.rgb01 [r,g,b] array');
+      const script = generators.generateApplyBrandKit({
+        compId: args.compId,
+        compName: args.compName,
+        headingFont: heading,
+        bodyFont: body,
+        primaryColor: primary as [number, number, number],
+        scope: args.scope || 'all',
+        headingMinSize: args.headingMinSize
+      });
+      return await ctx.communicator.executeScript(script);
+    }
+  },
+  {
+    name: 'match_premiere_sequence_settings',
+    description: 'Set an AE composition\'s width/height/frameRate/pixelAspect/duration to match a Premiere sequence so a rendered comp drops into the timeline without scaling or frame-rate conversion. The orchestrator (Claude) is expected to fetch the values from premiere-pro-mcp first (e.g. get_sequence_settings) and pass them here. Pure mutation: no cross-MCP IPC inside the tool.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        width: { type: 'number', description: 'Pixels' },
+        height: { type: 'number', description: 'Pixels' },
+        frameRate: { type: 'number', description: 'fps (e.g. 30, 29.97, 60)' },
+        pixelAspectRatio: { type: 'number', description: 'PAR (default 1.0)' },
+        duration: { type: 'number', description: 'Seconds. If omitted, keep current duration.' }
+      },
+      required: ['width', 'height', 'frameRate']
+    },
+    generator: generators.generateMatchSequenceSettings
+  },
+
+  // ============================================
+  // PHASE 2.5 — TEMPLATE CARDS (fill catalog gaps)
+  // ============================================
+  // Audit (mogrtOnly:true) showed end_card and logo_reveal categories had 0
+  // MOGRTs across 144k assets. These two generators close that gap.
+  {
+    name: 'create_end_card_mogrt',
+    description: 'Build a TGLT end-card / outro composition (background solid + title + subtitle + channel name + CTA button shape with rounded corners), auto-expose 4 editable Essential Graphics properties (Title, Subtitle, Channel, Button Color), and (if autoExport=true, the default) export as MOGRT in one call. Idempotent — removes a prior comp of the same name before building. Defaults are TGLT brand (black bg, primary red button, SVN-Gilroy heading + BeVietnamPro-Regular body).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compName: { type: 'string', description: 'Composition name. Default "TGLT_EndCard".' },
+        width: { type: 'number', description: 'Default 1920' },
+        height: { type: 'number', description: 'Default 1080' },
+        frameRate: { type: 'number', description: 'Default 30' },
+        duration: { type: 'number', description: 'Seconds. Default 5.' },
+        titleText: { type: 'string', description: 'Default "Cảm ơn đã xem"' },
+        subtitleText: { type: 'string', description: 'Default "Subscribe để xem thêm video hay"' },
+        channelText: { type: 'string', description: 'Default "Thế Giới Lọc Tổng"' },
+        backgroundColor: { type: 'array', items: { type: 'number' }, description: 'RGB 0..1 triple. Default TGLT black [0.059,0.067,0.082].' },
+        buttonColor: { type: 'array', items: { type: 'number' }, description: 'RGB 0..1 triple. Default TGLT primary red [0.784,0.063,0.188].' },
+        headingFont: { type: 'string', description: 'PostScript name. Default "SVN-Gilroy".' },
+        bodyFont: { type: 'string', description: 'PostScript name. Default "BeVietnamPro-Regular".' },
+        autoExport: { type: 'boolean', description: 'Run exportAsMotionGraphicsTemplate inline after build. Default true.' },
+        outputFolder: { type: 'string', description: 'Where the .mogrt is written. Default ~/Documents/ae-mcp-output/mogrt.' },
+        templateName: { type: 'string', description: 'MOGRT template name shown in Premiere. Defaults to compName.' }
+      }
+    },
+    generator: generators.generateCreateEndCardMogrt
+  },
+  {
+    name: 'create_logo_reveal_mogrt',
+    description: 'Build a TGLT logo-reveal composition with a scale-up + fade-in animation over the first 1 second and a brand tagline that fades in after 1.2s. If logoPath is provided and exists, imports the PNG/SVG as the logo layer; otherwise uses a "LOGO" text placeholder. Auto-exposes the Brand text Source Text as an Essential Graphics property and (if autoExport=true) exports as MOGRT in one call. Default duration 3s.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compName: { type: 'string', description: 'Composition name. Default "TGLT_LogoReveal".' },
+        width: { type: 'number', description: 'Default 1920' },
+        height: { type: 'number', description: 'Default 1080' },
+        frameRate: { type: 'number', description: 'Default 30' },
+        duration: { type: 'number', description: 'Seconds. Default 3.' },
+        logoPath: { type: 'string', description: 'Absolute path to PNG/SVG logo. If missing/invalid, falls back to a text "LOGO" placeholder.' },
+        brandText: { type: 'string', description: 'Default "THẾ GIỚI LỌC TỔNG".' },
+        brandFont: { type: 'string', description: 'PostScript name. Default "SVN-Gilroy".' },
+        backgroundColor: { type: 'array', items: { type: 'number' }, description: 'RGB 0..1 triple. Default TGLT black [0.059,0.067,0.082].' },
+        autoExport: { type: 'boolean', description: 'Default true.' },
+        outputFolder: { type: 'string', description: 'Default ~/Documents/ae-mcp-output/mogrt.' },
+        templateName: { type: 'string', description: 'Default compName.' }
+      }
+    },
+    generator: generators.generateCreateLogoRevealMogrt
+  },
+  {
+    name: 'create_lower_third_v2',
+    description: 'Build a TGLT-branded lower-third composition (background bar + name text + subtitle text) with slide-in animation from the left over the first 0.6s. Bar positioned in the lower-left third. Auto-exposes 3 Essential Graphics properties (Name, Subtitle, Bar Color) and (if autoExport=true) exports as MOGRT in one call. Defaults: TGLT primary red bar #C81030, SVN-Gilroy heading, BeVietnamPro-Regular body, 5s duration.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compName: { type: 'string', description: 'Default "TGLT_LowerThird".' },
+        width: { type: 'number', description: 'Default 1920' },
+        height: { type: 'number', description: 'Default 1080' },
+        frameRate: { type: 'number', description: 'Default 30' },
+        duration: { type: 'number', description: 'Seconds. Default 5.' },
+        nameText: { type: 'string', description: 'Default "Nguyễn Văn A"' },
+        subtitleText: { type: 'string', description: 'Default "Chuyên gia"' },
+        backgroundColor: { type: 'array', items: { type: 'number' }, description: 'Bar fill rgb 0..1. Default TGLT primary red [0.784,0.063,0.188].' },
+        textColor: { type: 'array', items: { type: 'number' }, description: 'Name + subtitle fill rgb 0..1. Default white [1,1,1].' },
+        headingFont: { type: 'string', description: 'Default "SVN-Gilroy".' },
+        bodyFont: { type: 'string', description: 'Default "BeVietnamPro-Regular".' },
+        autoExport: { type: 'boolean', description: 'Default true.' },
+        outputFolder: { type: 'string', description: 'Default ~/Documents/ae-mcp-output/mogrt.' },
+        templateName: { type: 'string', description: 'Default compName.' }
+      }
+    },
+    generator: generators.generateCreateLowerThirdV2
+  },
+  {
+    name: 'create_callout_v2',
+    description: 'Build a TGLT-branded annotation callout (semi-transparent rounded-rect box + text) that pops in via scale animation over 0.3s. Anchored at positionX/positionY (default centred at 35% from top of frame). Auto-exposes 2 Essential Graphics properties (Callout Text, Box Color). Defaults: near-black box #0F1115 at 80% opacity, white text, BeVietnamPro-Regular, 3s duration.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compName: { type: 'string', description: 'Default "TGLT_Callout".' },
+        width: { type: 'number', description: 'Default 1920' },
+        height: { type: 'number', description: 'Default 1080' },
+        frameRate: { type: 'number', description: 'Default 30' },
+        duration: { type: 'number', description: 'Seconds. Default 3.' },
+        text: { type: 'string', description: 'Default "Nhấn vào đây".' },
+        boxColor: { type: 'array', items: { type: 'number' }, description: 'rgb 0..1. Default near-black [0.059,0.067,0.082].' },
+        boxOpacity: { type: 'number', description: '0..100. Default 80.' },
+        textColor: { type: 'array', items: { type: 'number' }, description: 'rgb 0..1. Default white.' },
+        bodyFont: { type: 'string', description: 'Default "BeVietnamPro-Regular".' },
+        positionX: { type: 'number', description: 'Anchor X pixel. Default centred.' },
+        positionY: { type: 'number', description: 'Anchor Y pixel. Default 35% from top.' },
+        autoExport: { type: 'boolean' },
+        outputFolder: { type: 'string' },
+        templateName: { type: 'string' }
+      }
+    },
+    generator: generators.generateCreateCalloutV2
+  },
+  {
+    name: 'create_infographic_bar',
+    description: 'Build a TGLT-branded animated infographic bar (single bar growing left-to-right over 1.2s, label above, value text appearing at the right end after the bar reaches 100%). Auto-exposes 3 Essential Graphics properties (Label, Value, Bar Color). The bar anchors at its LEFT edge so Scale.X grows rightwards correctly. Defaults: brand primary red bar, dark TGLT bg #0F1115, SVN-Gilroy label + BeVietnamPro-Regular value, 4s duration.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compName: { type: 'string', description: 'Default "TGLT_InfographicBar".' },
+        width: { type: 'number', description: 'Default 1920' },
+        height: { type: 'number', description: 'Default 1080' },
+        frameRate: { type: 'number', description: 'Default 30' },
+        duration: { type: 'number', description: 'Seconds. Default 4.' },
+        labelText: { type: 'string', description: 'Default "Tiết kiệm điện".' },
+        valueText: { type: 'string', description: 'Default "85%".' },
+        barColor: { type: 'array', items: { type: 'number' }, description: 'rgb 0..1. Default TGLT primary red.' },
+        backgroundColor: { type: 'array', items: { type: 'number' }, description: 'rgb 0..1. Default near-black.' },
+        headingFont: { type: 'string', description: 'Default "SVN-Gilroy".' },
+        bodyFont: { type: 'string', description: 'Default "BeVietnamPro-Regular".' },
+        autoExport: { type: 'boolean' },
+        outputFolder: { type: 'string' },
+        templateName: { type: 'string' }
+      }
+    },
+    generator: generators.generateCreateInfographicBar
   }
 ];
 
@@ -1248,8 +2004,19 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 
   try {
+    // Local handlers (e.g. Phase 2 catalog queries, Phase 3 brand-kit wrappers).
+    // Pure-local tools (catalog) ignore ctx; hybrid tools (brand-kit) load config
+    // locally then use ctx.communicator to execute a JSX script via the bridge.
+    if ('localHandler' in tool && typeof (tool as any).localHandler === 'function') {
+      const data = await (tool as any).localHandler(args as any || {}, { communicator });
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ success: true, data }) }],
+        isError: false
+      };
+    }
+
     // Generate the script
-    const script = tool.generator(args as any || {});
+    const script = (tool as any).generator(args as any || {});
 
     // Execute in After Effects
     const result = await communicator.executeScript(script);

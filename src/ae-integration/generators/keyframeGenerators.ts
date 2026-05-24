@@ -99,13 +99,12 @@ export function generateSetKeyframeAdvanced(params: {
 
   // Set temporal ease
   if (params.inEase || params.outEase) {
-    // Determine number of dimensions
-    script += 'var numDims = 1;\n';
-    script += 'if (prop.propertyValueType === PropertyValueType.TwoD || prop.propertyValueType === PropertyValueType.TwoD_SPATIAL) {\n';
-    script += '  numDims = 2;\n';
-    script += '} else if (prop.propertyValueType === PropertyValueType.ThreeD || prop.propertyValueType === PropertyValueType.ThreeD_SPATIAL) {\n';
-    script += '  numDims = 3;\n';
-    script += '}\n';
+    // AE expects the temporal-ease array length to match what the property
+    // actually uses: spatial props (position, anchor point) want exactly 1
+    // KeyframeEase regardless of dimensions; non-spatial multi-dim props
+    // (scale, color) want one per dimension. Read it back from the key AE
+    // just created instead of guessing from propertyValueType.
+    script += 'var numDims = prop.keyInTemporalEase(keyIndex).length;\n';
 
     script += 'var inEaseArr = [];\n';
     script += 'var outEaseArr = [];\n';
@@ -169,13 +168,10 @@ export function generateApplyEasyEase(params: {
     script += 'var endKey = prop.numKeys;\n';
   }
 
-  // Get number of dimensions
-  script += 'var numDims = 1;\n';
-  script += 'if (prop.propertyValueType === PropertyValueType.TwoD || prop.propertyValueType === PropertyValueType.TwoD_SPATIAL) {\n';
-  script += '  numDims = 2;\n';
-  script += '} else if (prop.propertyValueType === PropertyValueType.ThreeD || prop.propertyValueType === PropertyValueType.ThreeD_SPATIAL) {\n';
-  script += '  numDims = 3;\n';
-  script += '}\n';
+  // Temporal-ease array length = what AE actually uses for this property
+  // (spatial props use 1 regardless of dimensions). Read it from an existing
+  // key instead of inferring from propertyValueType.
+  script += 'var numDims = prop.keyInTemporalEase(startKey).length;\n';
 
   script += 'var easeValue = 33.33;\n';
   script += 'for (var k = startKey; k <= endKey; k++) {\n';
@@ -233,16 +229,13 @@ export function generateSetTemporalEase(params: {
   script += '  throw new Error("Keyframe index out of range");\n';
   script += '}\n';
 
-  // Get number of dimensions
-  script += 'var numDims = 1;\n';
-  script += 'if (prop.propertyValueType === PropertyValueType.TwoD || prop.propertyValueType === PropertyValueType.TwoD_SPATIAL) {\n';
-  script += '  numDims = 2;\n';
-  script += '} else if (prop.propertyValueType === PropertyValueType.ThreeD || prop.propertyValueType === PropertyValueType.ThreeD_SPATIAL) {\n';
-  script += '  numDims = 3;\n';
-  script += '}\n';
-
   script += 'var currentInEase = prop.keyInTemporalEase(keyIndex);\n';
   script += 'var currentOutEase = prop.keyOutTemporalEase(keyIndex);\n';
+
+  // Ease array length must match what AE uses for this property: spatial
+  // props (position, anchor point) use 1 regardless of dimensions. The
+  // existing ease array already has the correct length.
+  script += 'var numDims = currentInEase.length;\n';
 
   script += 'var inEaseArr = [];\n';
   script += 'var outEaseArr = [];\n';

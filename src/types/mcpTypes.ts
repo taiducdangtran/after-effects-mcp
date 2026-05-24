@@ -66,6 +66,10 @@ export interface PendingCommand {
   resolve: (value: MCPResponse) => void;
   reject: (reason: Error) => void;
   timeout: NodeJS.Timeout;
+  // Early-warning timer fired before the hard timeout (bug #10/#11 safety net).
+  // Optional so other callers / tests that construct PendingCommand directly
+  // don't have to provide it.
+  slowWarning?: NodeJS.Timeout;
   createdAt: number;
 }
 

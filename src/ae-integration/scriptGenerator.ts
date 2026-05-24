@@ -41,7 +41,8 @@ export {
   generateModifyLayer,
   generateDeleteLayer,
   generateListLayers,
-  generateGetLayerInfo
+  generateGetLayerInfo,
+  generateGetShapeInfo
 } from './generators/layerGenerators.js';
 
 // Keyframe generators
@@ -79,8 +80,35 @@ export {
   generateReorderEffects,
   generateCopyEffects,
   generateListEffects,
+  generateApplyLumetri,
+  generateApplyKeylight,
+  generateApplyWarpStabilizer,
+  generateApplyLut,
   getEffectTemplates
 } from './generators/effectsGenerators.js';
+
+// Shape filter generators (Phase 5c — Trim Paths + Repeater)
+export {
+  generateAddShapeTrimPaths,
+  generateAddShapeRepeater
+} from './generators/shapeFilterGenerators.js';
+
+// Mask + track matte generators (Phase 5a — editor-grade core)
+export {
+  generateAddMask,
+  generateSetTrackMatte
+} from './generators/maskGenerators.js';
+
+// Text Animator + Range Selector generator (Phase 5b)
+export {
+  generateSetTextAnimatorRange
+} from './generators/textAnimatorGenerators.js';
+
+// Audio generators (Phase 5b — BGM/voice ducking + levels keyframes)
+export {
+  generateSetAudioLevelsKeyframes,
+  generateApplyAudioDucking
+} from './generators/audioGenerators.js';
 
 // Template generators
 export {
@@ -123,6 +151,36 @@ export {
   generateInspectEssentialGraphicsPanel,
   generateAddPropertyToEssentialGraphics
 } from './generators/validationGenerators.js';
+
+// Export pipeline generators (Phase 1 + Phase 5c batch render)
+export {
+  generateExportAsMogrt,
+  generateRenderComposition,
+  generateListRenderPresets,
+  generateGetOutputFolder,
+  generateRenderQueueBatch
+} from './generators/exportGenerators.js';
+
+// Library/mogrtify generators (Phase 2 of TGLT pipeline)
+export {
+  generateMogrtifyExistingAep
+} from './generators/libraryGenerators.js';
+
+// Brand-kit + Premiere-aware generators (Phase 3 of TGLT pipeline)
+export {
+  generateProbeFonts,
+  generateApplyBrandKit,
+  generateMatchSequenceSettings
+} from './generators/brandGenerators.js';
+
+// Template-card generators (Phase 2.4–2.6 — TGLT-branded template MOGRTs)
+export {
+  generateCreateEndCardMogrt,
+  generateCreateLogoRevealMogrt,
+  generateCreateLowerThirdV2,
+  generateCreateCalloutV2,
+  generateCreateInfographicBar
+} from './generators/templateCardsGenerators.js';
 
 // Helpers (for direct use if needed)
 export {

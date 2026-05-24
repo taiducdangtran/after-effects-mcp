@@ -9,7 +9,8 @@ import {
   generateProjectCheck,
   generateCompAccess,
   wrapInUndoGroup,
-  generateResultObject
+  generateResultObject,
+  normalizeMacPath
 } from './helpers.js';
 
 /**
@@ -22,9 +23,9 @@ export function generateImportFolder(params: {
   let script = '';
   script += generateProjectCheck();
 
-  script += 'var folder = new Folder("' + escapeString(params.path) + '");\n';
+  script += 'var folder = new Folder("' + escapeString(normalizeMacPath(params.path)) + '");\n';
   script += 'if (!folder.exists) {\n';
-  script += '  throw new Error("Folder not found: ' + escapeString(params.path) + '");\n';
+  script += '  throw new Error("Folder not found: ' + escapeString(normalizeMacPath(params.path)) + '");\n';
   script += '}\n';
 
   script += 'var importedItems = [];\n';
@@ -57,12 +58,12 @@ export function generateImportFolder(params: {
   script += 'var rootFolder = app.project.items.addFolder(folder.name);\n';
   script += 'importFilesFromFolder(folder, rootFolder);\n';
 
-  script += '{\n';
-  script += '  folderId: rootFolder.id,\n';
-  script += '  folderName: rootFolder.name,\n';
-  script += '  importedCount: importedItems.length,\n';
-  script += '  items: importedItems\n';
-  script += '};\n';
+  script += generateResultObject({
+    folderId: 'rootFolder.id',
+    folderName: 'rootFolder.name',
+    importedCount: 'importedItems.length',
+    items: 'importedItems'
+  });
 
   return wrapInUndoGroup(script, 'Import Folder');
 }
@@ -242,16 +243,31 @@ export function generateCollectFiles(params: {
   // Note: AE's collectFiles is limited in scripting
   // This creates a manual collection
 
-  script += 'var outputFolder = new Folder("' + escapeString(params.outputPath) + '");\n';
-  script += 'if (!outputFolder.exists) {\n';
-  script += '  outputFolder.create();\n';
+  // Folder.create() does not create missing parent directories, so a multi-level
+  // outputPath (or one whose parent is absent) silently fails and the later
+  // project.save() throws "File couldn't be opened for writing". Create parents
+  // recursively and verify each step instead.
+  script += 'function aemcpEnsureFolder(f) {\n';
+  script += '  if (f.exists) { return true; }\n';
+  script += '  var parent = f.parent;\n';
+  script += '  if (parent && !parent.exists) {\n';
+  script += '    if (!aemcpEnsureFolder(parent)) { return false; }\n';
+  script += '  }\n';
+  script += '  return f.create();\n';
+  script += '}\n';
+
+  script += 'var outputFolder = new Folder("' + escapeString(normalizeMacPath(params.outputPath)) + '");\n';
+  script += 'if (!aemcpEnsureFolder(outputFolder)) {\n';
+  script += '  throw new Error("Could not create output folder: " + outputFolder.fsName);\n';
   script += '}\n';
 
   script += 'var collectedFiles = [];\n';
 
   if (params.includeFootage !== false) {
     script += 'var footageFolder = new Folder(outputFolder.fsName + "/footage");\n';
-    script += 'footageFolder.create();\n';
+    script += 'if (!aemcpEnsureFolder(footageFolder)) {\n';
+    script += '  throw new Error("Could not create footage folder: " + footageFolder.fsName);\n';
+    script += '}\n';
 
     script += 'for (var i = 1; i <= app.project.numItems; i++) {\n';
     script += '  var item = app.project.item(i);\n';
@@ -271,11 +287,11 @@ export function generateCollectFiles(params: {
   script += 'var projectFile = new File(outputFolder.fsName + "/" + (app.project.file ? app.project.file.name : "collected_project.aep"));\n';
   script += 'app.project.save(projectFile);\n';
 
-  script += '{\n';
-  script += '  outputPath: outputFolder.fsName,\n';
-  script += '  collectedCount: collectedFiles.length,\n';
-  script += '  files: collectedFiles\n';
-  script += '};\n';
+  script += generateResultObject({
+    outputPath: 'outputFolder.fsName',
+    collectedCount: 'collectedFiles.length',
+    files: 'collectedFiles'
+  });
 
   return wrapInUndoGroup(script, 'Collect Files');
 }
