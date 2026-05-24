@@ -25,16 +25,23 @@ export class FileCommunicator {
   private pollInterval: NodeJS.Timeout | null = null;
   private logger: Logger;
   private commandTimeout: number;
+  private slowWarningMs: number;
   private pollRate: number;
   private isConnected: boolean = false;
 
   constructor(options: {
     logger?: Logger;
     commandTimeout?: number;
+    slowWarningMs?: number;
     pollRate?: number;
   } = {}) {
     this.logger = options.logger || defaultLogger;
     this.commandTimeout = options.commandTimeout || 60000; // 60 seconds
+    // Bug #10/#11 safety net (2026-05-24): if a command takes longer than this
+    // without responding, log a warning that a native dialog may be blocking
+    // the CEP bridge. Default = half of commandTimeout so the user gets a
+    // chance to dismiss the dialog before final timeout reject.
+    this.slowWarningMs = options.slowWarningMs || Math.floor(this.commandTimeout / 2);
     this.pollRate = options.pollRate || 100; // 100ms
 
     // Generate unique client prefix
@@ -89,6 +96,7 @@ export class FileCommunicator {
     // Reject all pending commands
     for (const [commandId, pending] of this.pendingCommands) {
       clearTimeout(pending.timeout);
+      if (pending.slowWarning) clearTimeout(pending.slowWarning);
       pending.reject(new Error('Communicator disconnected'));
     }
     this.pendingCommands.clear();
@@ -118,24 +126,55 @@ export class FileCommunicator {
     );
 
     return new Promise<MCPResponse>((resolve, reject) => {
-      // Set up timeout
+      // Early-warning timer (bug #10/#11 safety net): if AE doesn't respond
+      // within slowWarningMs (default = half of commandTimeout), log a warning
+      // to stderr so the user gets a chance to dismiss any blocking dialog
+      // BEFORE the hard 60s timeout reject.
+      const slowWarning = setTimeout(() => {
+        this.logger.warn(
+          `Command slow: no response from After Effects after ${this.slowWarningMs}ms. ` +
+          'Likely causes: (1) a native modal dialog is blocking AE — Save As, Open File, ' +
+          'font/footage missing, Choose LUT, etc. (app.beginSuppressDialogs() cannot suppress ' +
+          'these); (2) a heavy task is running (render, analyze). ' +
+          'CHECK AE NOW: look for any pop-up window and click Cancel/Close to free the bridge. ' +
+          'If no dialog is visible, the task may still be running — wait or raise the timeout.',
+          { commandId, slowWarningMs: this.slowWarningMs, hardTimeoutMs: this.commandTimeout }
+        );
+      }, this.slowWarningMs);
+
+      // Set up hard timeout
       const timeout = setTimeout(() => {
         this.pendingCommands.delete(commandId);
         this.cleanupCommandFile(commandPath);
 
         this.logger.error('Command timeout', { commandId });
         reject(new Error(
-          `Command timeout after ${this.commandTimeout}ms. ` +
+          `Command timed out waiting for After Effects response ` +
+          `(Command timeout after ${this.commandTimeout}ms. ` +
           'Make sure After Effects is running and the CEP extension is loaded. ' +
-          'The extension panel should be visible in Window > Extensions > AE-MCP.'
+          'The extension panel should be visible in Window > Extensions > AE-MCP.)\n\n' +
+          '⚠️ COMMON CAUSE: AE may be blocked by a native modal dialog ' +
+          '(Save As, Open File, missing font/footage warning, Choose LUT, etc.). ' +
+          'These dialogs are NOT suppressed by app.beginSuppressDialogs() and ' +
+          'will freeze the CEP bridge until dismissed manually.\n\n' +
+          'CHECKLIST:\n' +
+          '  1. Switch to After Effects and look for any pop-up window.\n' +
+          '  2. Click Cancel / Close / OK on the dialog to free the bridge.\n' +
+          '  3. Known dialog-prone tools (already guarded but worth checking): ' +
+          'save_project (no path on Untitled), close_project (save:true on Untitled), ' +
+          'apply_lut (standalone:true), open_project / import_footage (missing file), ' +
+          'mogrtify_existing_aep (corrupt .aep).\n' +
+          '  4. If no dialog is visible: AE may be running a heavy task (render, analyze) — ' +
+          'retry with a longer timeout, or split the task.'
         ));
       }, this.commandTimeout);
 
-      // Store pending command
+      // Store pending command (track both timers so we can cancel both on response)
       this.pendingCommands.set(commandId, {
         resolve,
         reject,
         timeout,
+        slowWarning,
         createdAt: Date.now()
       });
 
@@ -146,6 +185,7 @@ export class FileCommunicator {
       } catch (error) {
         this.pendingCommands.delete(commandId);
         clearTimeout(timeout);
+        clearTimeout(slowWarning);
         this.logger.error('Failed to write command', { commandId, error });
         reject(new Error(`Failed to write command file: ${error}`));
       }
@@ -242,6 +282,7 @@ export class FileCommunicator {
           pending.reject(new Error(`Failed to read response: ${error}`));
           this.pendingCommands.delete(commandId);
           clearTimeout(pending.timeout);
+          if (pending.slowWarning) clearTimeout(pending.slowWarning);
           this.cleanupResponseFile(responsePath);
           return;
         }
@@ -258,12 +299,14 @@ export class FileCommunicator {
       pending.reject(new Error('Invalid response structure from After Effects'));
       this.pendingCommands.delete(commandId);
       clearTimeout(pending.timeout);
+      if (pending.slowWarning) clearTimeout(pending.slowWarning);
       this.cleanupResponseFile(responsePath);
       return;
     }
 
     // Resolve or reject based on success
     clearTimeout(pending.timeout);
+    if (pending.slowWarning) clearTimeout(pending.slowWarning);
     this.pendingCommands.delete(commandId);
 
     const executionTime = Date.now() - pending.createdAt;

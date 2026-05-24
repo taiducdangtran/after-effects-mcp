@@ -336,6 +336,39 @@ Code review observations từ static pass (vẫn áp dụng):
 
 ---
 
+## Modal-dialog audit round 2 (2026-05-24, sau yêu cầu "đảm bảo chung mọi tool tự đóng hoặc cảnh báo")
+
+User yêu cầu: nếu tool bất kỳ vô tình bật dialog AE, dialog phải tự đóng được, hoặc nếu không phải cảnh báo cho người dùng. Đã làm 2 việc:
+
+### A — Audit live `mogrtify_existing_aep` (tool còn lại có thể trigger dialog khi open project ngoài)
+
+Test live 2026-05-24 với `/Volumes/Hi/#EDITOR/After Effects/AE-PROJ/Animation.aep` (file template ngoài, comp Background, có khả năng có missing font/footage).
+
+Kết quả: **4.8s, KHÔNG có dialog nào pop**. Project nguồn close clean, project gốc `ae-mcp-test.aep` restore đầy đủ. Tool trả error logic "egCount=0" (comp không có text/shape để expose) — không phải dialog hang.
+
+Conclusion: `mogrtify_existing_aep` an toàn với file template thường. Vẫn còn rủi ro lý thuyết nếu file .aep có 3rd-party plugin missing — chưa repro được, nhưng đã có `app.beginSuppressDialogs()` ở line 46 của generator + guard `aepFile.exists` + guard `app.project.dirty` + `CloseOptions.DO_NOT_SAVE_CHANGES`.
+
+### B — Lưới an toàn timeout warning client-side (Node MCP server)
+
+Vì native macOS file picker KHÔNG suppress được, dialog mới phát sinh từ Adobe update tương lai có thể lại treo bridge. Đã thêm cơ chế **"cảnh báo sớm + thông báo enrich khi timeout"** ở [file-communicator.ts:120-180](src/ae-integration/file-communicator.ts#L120):
+
+**Cảnh báo sớm (slow warning)**: nếu tool không response sau `slowWarningMs` (default = `commandTimeout/2` = 30s), log warning ra stderr với thông điệp:
+> Command slow: no response from After Effects after 30000ms. Likely causes: (1) a native modal dialog is blocking AE — Save As, Open File, font/footage missing, Choose LUT, etc. (app.beginSuppressDialogs() cannot suppress these); (2) a heavy task is running (render, analyze). CHECK AE NOW: look for any pop-up window and click Cancel/Close to free the bridge.
+
+**Enrich final timeout error**: khi hard timeout 60s hit, error message trả về cho MCP client (Claude/user) thay vì generic "Make sure AE is running" giờ là **checklist 4 bước** cụ thể:
+1. Switch sang AE, tìm pop-up window
+2. Click Cancel/Close để giải phóng bridge
+3. Danh sách tool nguy cơ đã biết để nghi ngờ (save_project, close_project, apply_lut, open_project, import_footage, mogrtify_existing_aep)
+4. Nếu không có dialog: AE có thể đang render/analyze nặng — retry với timeout dài hơn
+
+**Pending command tracking**: thêm field `slowWarning: NodeJS.Timeout?` vào type `PendingCommand` để track timer thứ 2; cleanup ở mọi exit path (resolve / reject / disconnect / invalid response / file write fail).
+
+**Live test**: chưa repro được trong session này (cần kill node + reconnect để load code mới). Verified static: build TS 0 errors, dist có 18 matches của message mới, 4 path logic (resolve <30s / 30-60s / hard timeout / disconnect) đều cleanup đầy đủ.
+
+**Lợi ích**: bug modal-dialog nào chưa biết (tool tương lai vô tình trigger dialog) cũng sẽ có cảnh báo cho user thay vì silent hang 60s rồi error mơ hồ.
+
+---
+
 ## Notes
 - Project gốc `ae-mcp-test.aep`: phiên re-test tạo project throwaway (`reTest`/`untitledTest`) nên KHÔNG đụng. Hiện AE đang ở project Untitled rỗng (sau test #1).
 - Temp files đã dọn sạch (`/tmp/ae-import-test`, `/tmp/ae-collect-test`, `*.aep` tạm).
