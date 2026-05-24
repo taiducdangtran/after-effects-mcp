@@ -93,7 +93,14 @@ export {
   generateApplyWarpStabilizer,
   generateApplyLut,
   generateTimeRemapLayer,
-  getEffectTemplates
+  getEffectTemplates,
+  // Phase 7
+  generateApplySetMatte,
+  generateApplyColorFinesse,
+  generateApplyCCParticleWorld,
+  generateApplyParticleSystemsII,
+  generateApplyLightWrap,
+  generateAutoColorMatch
 } from './generators/effectsGenerators.js';
 
 // Shape filter generators (Phase 5c — Trim Paths + Repeater)
@@ -105,18 +112,24 @@ export {
 // Mask + track matte generators (Phase 5a — editor-grade core)
 export {
   generateAddMask,
-  generateSetTrackMatte
+  generateSetTrackMatte,
+  // Phase 7
+  generateApplyEdgeFeatherAdvanced
 } from './generators/maskGenerators.js';
 
 // Text Animator + Range Selector generator (Phase 5b)
 export {
-  generateSetTextAnimatorRange
+  generateSetTextAnimatorRange,
+  // Phase 7
+  generateTextAnimatorPerCharacter
 } from './generators/textAnimatorGenerators.js';
 
 // Audio generators (Phase 5b — BGM/voice ducking + levels keyframes)
 export {
   generateSetAudioLevelsKeyframes,
-  generateApplyAudioDucking
+  generateApplyAudioDucking,
+  // Phase 7
+  generateApplyVoiceCleanupChain
 } from './generators/audioGenerators.js';
 
 // Template generators
@@ -163,8 +176,18 @@ export {
   generateAddMogrtSliderRange,
   generateAddMogrtColorPicker,
   generateAddMogrtCheckbox,
-  generateGroupMogrtProperties
+  generateGroupMogrtProperties,
+  // Phase 7
+  generateApplyColorScopesCheck
 } from './generators/validationGenerators.js';
+
+// Tracking generators (Phase 7 — motion tracking + 3D camera)
+export {
+  generateAddMotionTracker,
+  generateAnalyzeMotionTrack,
+  generateApplyTrackerToLayer,
+  generateAdd3DCameraTracker
+} from './generators/trackingGenerators.js';
 
 // Export pipeline generators (Phase 1 + Phase 5c batch render)
 export {

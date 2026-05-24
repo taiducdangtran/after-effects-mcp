@@ -1283,3 +1283,467 @@ export function generateTimeRemapLayer(params: {
 
   return wrapInUndoGroup(script, 'Time Remap Layer');
 }
+
+// ─── Phase 7 effects ────────────────────────────────────────────────────────
+
+/**
+ * Apply Set Matte effect — composite one layer using another layer's channel
+ * as the alpha matte. Equivalent to AE Effects > Channel > Set Matte.
+ */
+export function generateApplySetMatte(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  matteLayerIndex?: number;
+  matteLayerName?: string;
+  useForMatte?: 'alpha' | 'luma' | 'red' | 'green' | 'blue' | 'max' | 'min';
+  invertMatte?: boolean;
+  composeWithOriginal?: boolean;
+  stretchToFit?: boolean;
+  premultiply?: boolean;
+}): string {
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  // Resolve matte layer index (1-based within comp)
+  script += 'var matteLayerIdx = 0;\n';
+  if (params.matteLayerIndex !== undefined) {
+    script += 'matteLayerIdx = ' + params.matteLayerIndex + ';\n';
+  } else if (params.matteLayerName !== undefined) {
+    script += 'for (var mi = 1; mi <= comp.numLayers; mi++) {\n';
+    script += '  if (comp.layer(mi).name === "' + escapeString(params.matteLayerName) + '") {\n';
+    script += '    matteLayerIdx = mi;\n';
+    script += '    break;\n';
+    script += '  }\n';
+    script += '}\n';
+    script += 'if (matteLayerIdx === 0) throw new Error("Matte layer not found: ' + escapeString(params.matteLayerName || '') + '");\n';
+  }
+
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var sfx = effects.addProperty("ADBE Set Matte3");\n';
+  script += 'if (!sfx) throw new Error("Failed to add Set Matte effect (ADBE Set Matte3)");\n';
+
+  // "Take Matte From Layer" popup — 1-based layer index within comp
+  if (params.matteLayerIndex !== undefined || params.matteLayerName !== undefined) {
+    script += 'try {\n';
+    script += '  var matteProp = sfx.property("Take Matte From Layer");\n';
+    script += '  if (matteProp && matteLayerIdx > 0) matteProp.setValue(matteLayerIdx);\n';
+    script += '} catch (e) {}\n';
+  }
+
+  // "Use For Matte" — popup enum values (1-based in AE):
+  //   1=Alpha Channel, 2=Color Channel (all), 3=Red, 4=Green, 5=Blue,
+  //   6=Luminance, 7=Hue, 8=Lightness, 9=Saturation, 10=Max Channel, 11=Min Channel
+  const matteChannelMap: Record<string, number> = {
+    alpha: 1, luma: 6, red: 3, green: 4, blue: 5, max: 10, min: 11
+  };
+  const matteChannel = matteChannelMap[params.useForMatte || 'alpha'] || 1;
+  script += 'try {\n';
+  script += '  var useProp = sfx.property("Use For Matte");\n';
+  script += '  if (useProp) useProp.setValue(' + matteChannel + ');\n';
+  script += '} catch (e) {}\n';
+
+  if (params.invertMatte !== undefined) {
+    script += 'try {\n';
+    script += '  var invProp = sfx.property("Invert Matte");\n';
+    script += '  if (invProp) invProp.setValue(' + (params.invertMatte ? 'true' : 'false') + ');\n';
+    script += '} catch (e) {}\n';
+  }
+  if (params.stretchToFit !== undefined) {
+    script += 'try {\n';
+    script += '  var stfProp = sfx.property("If Layer Sizes Differ");\n';
+    // 1=Center, 2=Stretch To Fit
+    script += '  if (stfProp) stfProp.setValue(' + (params.stretchToFit ? '2' : '1') + ');\n';
+    script += '} catch (e) {}\n';
+  }
+  if (params.composeWithOriginal !== undefined) {
+    script += 'try {\n';
+    script += '  var cmpProp = sfx.property("Compose Matte with Original");\n';
+    script += '  if (cmpProp) cmpProp.setValue(' + (params.composeWithOriginal ? 'true' : 'false') + ');\n';
+    script += '} catch (e) {}\n';
+  }
+  if (params.premultiply !== undefined) {
+    script += 'try {\n';
+    script += '  var pmProp = sfx.property("Premultiply Matte Layer");\n';
+    script += '  if (pmProp) pmProp.setValue(' + (params.premultiply ? 'true' : 'false') + ');\n';
+    script += '} catch (e) {}\n';
+  }
+
+  script += generateResultObject({
+    effectName: 'sfx.name',
+    matchName: 'sfx.matchName',
+    effectIndex: 'sfx.propertyIndex',
+    matteLayerIndex: 'matteLayerIdx',
+    useForMatte: '"' + (params.useForMatte || 'alpha') + '"',
+    invertMatte: String(params.invertMatte || false)
+  });
+
+  return wrapInUndoGroup(script, 'Apply Set Matte');
+}
+
+/**
+ * Apply a named color-grade preset via Lumetri Color.
+ * Presets: warm | cool | cinematic | vintage | desaturated
+ * Manual values (basic Lumetri params) override the preset when provided.
+ */
+export function generateApplyColorFinesse(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  preset?: 'warm' | 'cool' | 'cinematic' | 'vintage' | 'desaturated';
+  // Manual overrides (Lumetri Basic)
+  exposure?: number;
+  contrast?: number;
+  highlights?: number;
+  shadows?: number;
+  whites?: number;
+  blacks?: number;
+  saturation?: number;
+  temperature?: number;
+  tint?: number;
+}): string {
+  // Preset → Lumetri Basic values
+  type BasicPreset = { exposure?: number; contrast?: number; highlights?: number; shadows?: number; whites?: number; blacks?: number; saturation?: number; temperature?: number; tint?: number };
+  const PRESETS: Record<string, BasicPreset> = {
+    warm:        { temperature: 25, tint: 8, saturation: 110, highlights: -10 },
+    cool:        { temperature: -25, tint: -8, saturation: 95, highlights: -5 },
+    cinematic:   { contrast: 20, saturation: 80, shadows: -10, highlights: -15, blacks: -10 },
+    vintage:     { saturation: 70, contrast: 10, highlights: -20, shadows: 15, temperature: 15 },
+    desaturated: { saturation: 50, contrast: 8, shadows: -5 }
+  };
+
+  const base: BasicPreset = params.preset ? (PRESETS[params.preset] || {}) : {};
+
+  // Manual params override preset
+  const final: BasicPreset = {
+    exposure:    params.exposure    !== undefined ? params.exposure    : base.exposure,
+    contrast:    params.contrast    !== undefined ? params.contrast    : base.contrast,
+    highlights:  params.highlights  !== undefined ? params.highlights  : base.highlights,
+    shadows:     params.shadows     !== undefined ? params.shadows     : base.shadows,
+    whites:      params.whites      !== undefined ? params.whites      : base.whites,
+    blacks:      params.blacks      !== undefined ? params.blacks      : base.blacks,
+    saturation:  params.saturation  !== undefined ? params.saturation  : base.saturation,
+    temperature: params.temperature !== undefined ? params.temperature : base.temperature,
+    tint:        params.tint        !== undefined ? params.tint        : base.tint
+  };
+
+  // Delegate to generateApplyLumetri with resolved values
+  return generateApplyLumetri({
+    compId: params.compId,
+    compName: params.compName,
+    layerIndex: params.layerIndex,
+    layerName: params.layerName,
+    basic: final as Parameters<typeof generateApplyLumetri>[0]['basic']
+  });
+}
+
+/**
+ * Apply CC Particle World with a named preset.
+ * Presets: fireworks | rain | snow | sparkle
+ * matchName may differ across AE versions — override via customMatchName if needed.
+ */
+export function generateApplyCCParticleWorld(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  preset?: 'fireworks' | 'rain' | 'snow' | 'sparkle';
+  birthRate?: number;
+  longevity?: number;
+  velocity?: number;
+  gravity?: number;
+  particleType?: number;    // 0-10 enum
+  birthColor?: number[];    // [r,g,b,a] 0-1
+  deathColor?: number[];
+  birthSize?: number;
+  deathSize?: number;
+  customMatchName?: string; // override if CC matchName differs on this AE version
+}): string {
+  type ParticlePreset = { birthRate: number; longevity: number; velocity: number; gravity: number; particleType: number; birthSize: number; deathSize: number };
+  const PRESETS: Record<string, ParticlePreset> = {
+    fireworks: { birthRate: 2.0, longevity: 2.0, velocity: 1.5, gravity: -0.3, particleType: 5, birthSize: 0.08, deathSize: 0.0 },
+    rain:      { birthRate: 3.0, longevity: 0.8, velocity: 2.0, gravity: 0.5,  particleType: 0, birthSize: 0.02, deathSize: 0.02 },
+    snow:      { birthRate: 1.5, longevity: 3.0, velocity: 0.3, gravity: 0.1,  particleType: 1, birthSize: 0.04, deathSize: 0.04 },
+    sparkle:   { birthRate: 1.0, longevity: 1.5, velocity: 0.8, gravity: 0.0,  particleType: 9, birthSize: 0.06, deathSize: 0.0 }
+  };
+  const base = PRESETS[params.preset || 'sparkle'];
+  const bRate  = params.birthRate    !== undefined ? params.birthRate    : base.birthRate;
+  const lon    = params.longevity    !== undefined ? params.longevity    : base.longevity;
+  const vel    = params.velocity     !== undefined ? params.velocity     : base.velocity;
+  const grav   = params.gravity      !== undefined ? params.gravity      : base.gravity;
+  const pType  = params.particleType !== undefined ? params.particleType : base.particleType;
+  const bSize  = params.birthSize    !== undefined ? params.birthSize    : base.birthSize;
+  const dSize  = params.deathSize    !== undefined ? params.deathSize    : base.deathSize;
+
+  const matchName = params.customMatchName || 'CC Particle World';
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var sfx = effects.addProperty("' + escapeString(matchName) + '");\n';
+  script += 'if (!sfx) throw new Error("Effect not found: ' + escapeString(matchName) + '. Check AE version — CC effects may not be installed.");\n';
+
+  const setP = (name: string, value: number | number[]) => {
+    let s = 'try {\n';
+    s += '  var _p = sfx.property("' + escapeString(name) + '");\n';
+    s += '  if (_p) _p.setValue(' + (Array.isArray(value) ? arrayToES3(value) : value) + ');\n';
+    s += '} catch (e) {}\n';
+    return s;
+  };
+
+  script += setP('Birth Rate', bRate);
+  script += setP('Longevity (sec)', lon);
+  script += setP('Velocity', vel);
+  script += setP('Gravity', grav);
+  script += setP('Particle Type', pType);
+  script += setP('Birth Size', bSize);
+  script += setP('Death Size', dSize);
+
+  if (params.birthColor) script += setP('Birth Color', params.birthColor);
+  if (params.deathColor) script += setP('Death Color', params.deathColor);
+
+  script += generateResultObject({
+    effectName: 'sfx.name',
+    matchName: 'sfx.matchName',
+    effectIndex: 'sfx.propertyIndex',
+    preset: '"' + (params.preset || 'sparkle') + '"'
+  });
+
+  return wrapInUndoGroup(script, 'Apply CC Particle World');
+}
+
+/**
+ * Apply Particle Systems II (built-in AE, matchName ADBE Particle Systems II)
+ * with named presets. Fallback to CC Particle Systems II if primary not found.
+ */
+export function generateApplyParticleSystemsII(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  preset?: 'explosion' | 'fountain' | 'smoke' | 'bubbles';
+  birthRate?: number;
+  longevity?: number;
+  velocity?: number;
+  gravity?: number;
+  extraAngle?: number;
+  birthSize?: number;
+  deathSize?: number;
+}): string {
+  type PsPreset = { birthRate: number; longevity: number; velocity: number; gravity: number; extraAngle: number; birthSize: number; deathSize: number };
+  const PRESETS: Record<string, PsPreset> = {
+    explosion: { birthRate: 6.0, longevity: 1.2, velocity: 2.5, gravity: 0.4,  extraAngle: 360, birthSize: 6.0,  deathSize: 0.5 },
+    fountain:  { birthRate: 4.0, longevity: 2.0, velocity: 1.5, gravity: 0.6,  extraAngle: 20,  birthSize: 4.0,  deathSize: 1.0 },
+    smoke:     { birthRate: 1.5, longevity: 3.0, velocity: 0.4, gravity: -0.1, extraAngle: 30,  birthSize: 8.0,  deathSize: 25.0 },
+    bubbles:   { birthRate: 2.0, longevity: 4.0, velocity: 0.3, gravity: -0.2, extraAngle: 60,  birthSize: 3.0,  deathSize: 5.0 }
+  };
+  const base = PRESETS[params.preset || 'fountain'];
+  const bRate  = params.birthRate  !== undefined ? params.birthRate  : base.birthRate;
+  const lon    = params.longevity  !== undefined ? params.longevity  : base.longevity;
+  const vel    = params.velocity   !== undefined ? params.velocity   : base.velocity;
+  const grav   = params.gravity    !== undefined ? params.gravity    : base.gravity;
+  const angle  = params.extraAngle !== undefined ? params.extraAngle : base.extraAngle;
+  const bSize  = params.birthSize  !== undefined ? params.birthSize  : base.birthSize;
+  const dSize  = params.deathSize  !== undefined ? params.deathSize  : base.deathSize;
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var effects = layer.property("Effects");\n';
+  // Try built-in Particle Systems II first, then CC variant
+  script += 'var sfx = null;\n';
+  script += 'try { sfx = effects.addProperty("ADBE Particle Systems II"); } catch (e1) {}\n';
+  script += 'if (!sfx) {\n';
+  script += '  try { sfx = effects.addProperty("CC Particle Systems II"); } catch (e2) {}\n';
+  script += '}\n';
+  script += 'if (!sfx) throw new Error("Particle Systems II not found (tried ADBE Particle Systems II + CC Particle Systems II). Verify effect is installed.");\n';
+
+  const setP = (name: string, value: number) => {
+    let s = 'try {\n';
+    s += '  var _p = sfx.property("' + escapeString(name) + '");\n';
+    s += '  if (_p) _p.setValue(' + value + ');\n';
+    s += '} catch (e) {}\n';
+    return s;
+  };
+
+  script += setP('Birth Rate', bRate);
+  script += setP('Longevity (sec)', lon);
+  script += setP('Velocity', vel);
+  script += setP('Gravity', grav);
+  script += setP('Extra Angle', angle);
+  script += setP('Birth Size', bSize);
+  script += setP('Death Size', dSize);
+
+  script += generateResultObject({
+    effectName: 'sfx.name',
+    matchName: 'sfx.matchName',
+    effectIndex: 'sfx.propertyIndex',
+    preset: '"' + (params.preset || 'fountain') + '"'
+  });
+
+  return wrapInUndoGroup(script, 'Apply Particle Systems II');
+}
+
+/**
+ * Apply a light-wrap composite rig: add Glow + blend mode change to simulate
+ * an element "catching" the light of an underlying layer.
+ * Equivalent to the manual Glow + Screen/Add blend mode workflow.
+ */
+export function generateApplyLightWrap(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  glowThreshold?: number;  // 0-100 (default 50)
+  glowRadius?: number;     // pixels (default 40)
+  glowIntensity?: number;  // (default 1.5)
+  blendMode?: 'add' | 'screen' | 'lighten'; // default 'screen'
+  glowColors?: 'original' | 'effect';       // default 'original'
+}): string {
+  const threshold = params.glowThreshold !== undefined ? params.glowThreshold : 50;
+  const radius    = params.glowRadius    !== undefined ? params.glowRadius    : 40;
+  const intensity = params.glowIntensity !== undefined ? params.glowIntensity : 1.5;
+  // AE blend mode constants: 5=Screen, 3=Add, 6=Lighten
+  const blendModeMap: Record<string, number> = { screen: 5, add: 3, lighten: 6 };
+  const blendModeVal = blendModeMap[params.blendMode || 'screen'] || 5;
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  // Apply Glow effect
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var glow = effects.addProperty("ADBE Glo2");\n';
+  script += 'if (!glow) throw new Error("Failed to add Glow effect (ADBE Glo2)");\n';
+  script += 'try { glow.property("Glow Threshold").setValue(' + threshold + '); } catch (e) {}\n';
+  script += 'try { glow.property("Glow Radius").setValue(' + radius + '); } catch (e) {}\n';
+  script += 'try { glow.property("Glow Intensity").setValue(' + intensity + '); } catch (e) {}\n';
+
+  // Set blend mode on the layer
+  script += 'try {\n';
+  script += '  layer.blendingMode = BlendingMode.' + (params.blendMode === 'add' ? 'ADD' : params.blendMode === 'lighten' ? 'LIGHTEN' : 'SCREEN') + ';\n';
+  script += '} catch (e) { /* blend mode may not be settable on all layer types */ }\n';
+
+  script += generateResultObject({
+    effectName: 'glow.name',
+    matchName: 'glow.matchName',
+    effectIndex: 'glow.propertyIndex',
+    glowThreshold: String(threshold),
+    glowRadius: String(radius),
+    glowIntensity: String(intensity),
+    blendMode: '"' + (params.blendMode || 'screen') + '"'
+  });
+
+  return wrapInUndoGroup(script, 'Apply Light Wrap');
+}
+
+/**
+ * Auto color-match: apply Lumetri Color with histogram-based gain/contrast
+ * adjustments. Since AE "Match" is UI-only, this tool reads the current frame
+ * via sampleImage and applies corrective Exposure + Contrast values.
+ *
+ * Strategy: sample 9-point grid on target layer, compute average luminance,
+ * adjust Exposure to hit a mid-grey (0.45) target, adjust Contrast to a
+ * reference range. Pass targetLuminance (0-1) to override the 0.45 default.
+ */
+export function generateAutoColorMatch(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  targetLuminance?: number;  // 0-1, default 0.45
+  targetContrast?: number;   // Lumetri Contrast value to apply, default 10
+  saturation?: number;       // Lumetri Saturation value (100 = unchanged)
+  sampleTime?: number;       // comp time to sample (default = current time)
+}): string {
+  const targetLum  = params.targetLuminance !== undefined ? params.targetLuminance : 0.45;
+  const targetCont = params.targetContrast  !== undefined ? params.targetContrast  : 10;
+  const saturation = params.saturation      !== undefined ? params.saturation      : 100;
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  // Sample a 9-point grid on the layer at sampleTime to estimate luminance
+  script += 'var _sampleT = ' + (params.sampleTime !== undefined ? params.sampleTime : 'comp.time') + ';\n';
+  script += 'var _w = comp.width;\n';
+  script += 'var _h = comp.height;\n';
+  script += 'var _totalLum = 0;\n';
+  script += 'var _sampleCount = 0;\n';
+  // 3×3 grid: 25%, 50%, 75% of width and height
+  script += 'var _xs = [Math.floor(_w*0.25), Math.floor(_w*0.5), Math.floor(_w*0.75)];\n';
+  script += 'var _ys = [Math.floor(_h*0.25), Math.floor(_h*0.5), Math.floor(_h*0.75)];\n';
+  script += 'for (var _xi = 0; _xi < 3; _xi++) {\n';
+  script += '  for (var _yi = 0; _yi < 3; _yi++) {\n';
+  script += '    try {\n';
+  script += '      var _px = layer.sampleImage([_xs[_xi], _ys[_yi]], [0.5,0.5], true, _sampleT);\n';
+  // sampleImage returns [r,g,b,a] 0-1 — compute relative luminance
+  script += '      var _lum = 0.2126*_px[0] + 0.7152*_px[1] + 0.0722*_px[2];\n';
+  script += '      _totalLum += _lum;\n';
+  script += '      _sampleCount++;\n';
+  script += '    } catch (e) {}\n';
+  script += '  }\n';
+  script += '}\n';
+  script += 'var _avgLum = (_sampleCount > 0) ? (_totalLum / _sampleCount) : ' + targetLum + ';\n';
+  // Compute correction: stops difference from target
+  script += 'var _targetLum = ' + targetLum + ';\n';
+  script += 'var _lumDiff = _targetLum - _avgLum;\n';
+  // 1 stop ≈ 2× luminance — use simplified stops formula: stops = log2(target/current)
+  // Use a safe JS-compatible approximation: divide by log(2)
+  script += 'var _stops = 0;\n';
+  script += 'if (_avgLum > 0.001 && _targetLum > 0.001) {\n';
+  script += '  _stops = Math.log(_targetLum / _avgLum) / Math.log(2);\n';
+  script += '}\n';
+  // Clamp to -3..+3 stops for safety
+  script += '_stops = Math.max(-3, Math.min(3, _stops));\n';
+
+  // Apply Lumetri Color with computed exposure
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var lumetri = effects.addProperty("ADBE Lumetri");\n';
+  script += 'if (!lumetri) throw new Error("Failed to add Lumetri Color");\n';
+
+  // Walk Lumetri props to find Basic Correction section (same approach as generateApplyLumetri)
+  script += 'var _secHeaders = { "Basic Correction":1, "Creative":1, "Curves":1, "Color Wheels":1, "HSL Secondary":1, "Vignette":1 };\n';
+  script += 'var _secMap = {};\n';
+  script += 'var _curSec = "";\n';
+  script += 'for (var _gi = 1; _gi <= lumetri.numProperties; _gi++) {\n';
+  script += '  try {\n';
+  script += '    var _pn = lumetri(_gi).name;\n';
+  script += '    if (_secHeaders[_pn]) { _curSec = _pn; }\n';
+  script += '    else if (_curSec && _pn && _pn !== " ") {\n';
+  script += '      var _k = _curSec + "|" + _pn;\n';
+  script += '      if (_secMap[_k] === undefined) _secMap[_k] = _gi;\n';
+  script += '    }\n';
+  script += '  } catch (e) {}\n';
+  script += '}\n';
+
+  const setLum = (sec: string, prop: string, varName: string) =>
+    `try { var _idx = _secMap["${sec}|${prop}"]; if (_idx !== undefined) lumetri(_idx).setValue(${varName}); } catch(e) {}\n`;
+
+  script += setLum('Basic Correction', 'Exposure', '_stops');
+  script += setLum('Basic Correction', 'Contrast', String(targetCont));
+  script += setLum('Basic Correction', 'Saturation', String(saturation));
+
+  script += generateResultObject({
+    effectName: 'lumetri.name',
+    effectIndex: 'lumetri.propertyIndex',
+    sampledLuminance: '_avgLum',
+    targetLuminance: String(targetLum),
+    appliedExposureStops: '_stops',
+    appliedContrast: String(targetCont),
+    sampleCount: '_sampleCount'
+  });
+
+  return wrapInUndoGroup(script, 'Auto Color Match');
+}

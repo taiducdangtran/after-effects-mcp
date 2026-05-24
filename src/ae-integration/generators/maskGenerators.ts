@@ -286,3 +286,89 @@ export function generateSetTrackMatte(params: {
 
   return wrapInUndoGroup(script, 'Set Track Matte');
 }
+
+// ─── Phase 7 ─────────────────────────────────────────────────────────────────
+
+/**
+ * Apply advanced edge feathering to an existing mask on a layer.
+ * Supports non-uniform feather [x,y], expansion/choke, and an optional
+ * directional Channel Blur for extra edge softening.
+ *
+ * If maskIndex is omitted, targets the first mask on the layer.
+ */
+export function generateApplyEdgeFeatherAdvanced(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  maskIndex?: number;    // 1-based, default 1
+  featherX?: number;     // horizontal feather px, default 10
+  featherY?: number;     // vertical feather px (equals featherX if omitted)
+  expansion?: number;    // mask expansion px — positive=expand, negative=choke
+  maskOpacity?: number;  // 0-100, leaves current if omitted
+  channelBlur?: {        // optional Channel Blur effect for directional edge soft
+    blurRed?: number;
+    blurGreen?: number;
+    blurBlue?: number;
+    blurAlpha?: number;
+    edgesOnly?: boolean;
+  };
+}): string {
+  const featherX = params.featherX !== undefined ? params.featherX : 10;
+  const featherY = params.featherY !== undefined ? params.featherY : featherX;
+  const maskIdx  = params.maskIndex !== undefined ? params.maskIndex : 1;
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var masks = layer.property("ADBE Mask Parade");\n';
+  script += 'if (!masks || masks.numProperties < 1) throw new Error("No masks on layer \\"" + layer.name + "\\"");\n';
+  script += 'if (' + maskIdx + ' > masks.numProperties) throw new Error("maskIndex ' + maskIdx + ' out of range (layer has " + masks.numProperties + " masks)");\n';
+  script += 'var mask = masks.property(' + maskIdx + ');\n';
+
+  // Non-uniform feather: AE stores feather as 2D [x, y] array
+  script += 'try {\n';
+  script += '  mask.property("ADBE Mask Feather").setValue([' + featherX + ', ' + featherY + ']);\n';
+  script += '} catch (e) { throw new Error("Cannot set feather: " + (e.message || e)); }\n';
+
+  if (params.expansion !== undefined) {
+    script += 'try {\n';
+    script += '  mask.property("ADBE Mask Expansion").setValue(' + params.expansion + ');\n';
+    script += '} catch (e) {}\n';
+  }
+
+  if (params.maskOpacity !== undefined) {
+    script += 'try {\n';
+    script += '  mask.property("ADBE Mask Opacity").setValue(' + params.maskOpacity + ');\n';
+    script += '} catch (e) {}\n';
+  }
+
+  // Optional Channel Blur effect for directional edge softening
+  let blurEffectIdx = 'null';
+  if (params.channelBlur) {
+    const cb = params.channelBlur;
+    script += 'var _cbSfx = null;\n';
+    script += 'try {\n';
+    script += '  var _cbFx = layer.property("Effects");\n';
+    script += '  _cbSfx = _cbFx.addProperty("ADBE Channel Blur");\n';
+    if (cb.blurRed   !== undefined) script += '  try { _cbSfx.property("Red Blurriness").setValue(' + cb.blurRed + '); } catch(e) {}\n';
+    if (cb.blurGreen !== undefined) script += '  try { _cbSfx.property("Green Blurriness").setValue(' + cb.blurGreen + '); } catch(e) {}\n';
+    if (cb.blurBlue  !== undefined) script += '  try { _cbSfx.property("Blue Blurriness").setValue(' + cb.blurBlue + '); } catch(e) {}\n';
+    if (cb.blurAlpha !== undefined) script += '  try { _cbSfx.property("Alpha Blurriness").setValue(' + cb.blurAlpha + '); } catch(e) {}\n';
+    if (cb.edgesOnly) script += '  try { _cbSfx.property("Edge Pixels").setValue(1); } catch(e) {}\n';
+    script += '} catch (e) {}\n';
+    blurEffectIdx = '_cbSfx ? _cbSfx.propertyIndex : null';
+  }
+
+  script += generateResultObject({
+    maskIndex: String(maskIdx),
+    maskName: 'mask.name',
+    feather: '[' + featherX + ', ' + featherY + ']',
+    expansion: String(params.expansion !== undefined ? params.expansion : 'null'),
+    channelBlurIndex: blurEffectIdx
+  });
+
+  return wrapInUndoGroup(script, 'Apply Edge Feather Advanced');
+}

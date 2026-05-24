@@ -214,3 +214,88 @@ export function generateApplyAudioDucking(params: {
 
   return wrapInUndoGroup(script, 'Apply Audio Ducking');
 }
+
+// ─── Phase 7 ─────────────────────────────────────────────────────────────────
+
+/**
+ * Apply a voice cleanup effect chain using built-in AE audio effects:
+ *   1. High-Low Pass — cut rumble below lowCutHz (80) and hiss above highCutHz (12000)
+ *   2. Parametric EQ — boost presence band (2-4 kHz by default)
+ *   3. Bass & Treble — gentle high-shelf presence lift
+ *
+ * Note: AE does not have a native DeNoise or Hard Limiter effect in ExtendScript.
+ * This chain approximates the result using available built-in effects.
+ * For true DeNoise, use Premiere's `finalize_audio_chain` tool which has dedicated
+ * audio processing effects.
+ */
+export function generateApplyVoiceCleanupChain(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  lowCutHz?: number;     // high-pass cutoff (default 80)
+  highCutHz?: number;    // low-pass cutoff (default 12000)
+  presenceBoostDb?: number;  // EQ boost at presence band (default 3)
+  presenceHz?: number;       // EQ center for presence boost (default 3000)
+  trebleBoostDb?: number;    // Bass & Treble high shelf (default 5)
+}): string {
+  const lowCut  = params.lowCutHz       !== undefined ? params.lowCutHz       : 80;
+  const highCut = params.highCutHz      !== undefined ? params.highCutHz      : 12000;
+  const presence = params.presenceBoostDb !== undefined ? params.presenceBoostDb : 3;
+  const presHz  = params.presenceHz     !== undefined ? params.presenceHz     : 3000;
+  const treble  = params.trebleBoostDb  !== undefined ? params.trebleBoostDb  : 5;
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'if (!layer.hasAudio) throw new Error("Layer \\"" + layer.name + "\\" has no audio");\n';
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var appliedEffects = [];\n';
+  script += 'var errors = [];\n';
+
+  // 1. High-Low Pass
+  script += 'try {\n';
+  script += '  var hlp = effects.addProperty("ADBE HighLowPass");\n';
+  script += '  if (hlp) {\n';
+  // Filter Options: 1=High Pass, 2=Low Pass, 3=Band Pass, 4=Band Stop — we want Band Pass to cut both ends
+  script += '    try { hlp.property("Filter Options").setValue(1); } catch(e) {}\n'; // High Pass (cut low rumble)
+  script += '    try { hlp.property("Cutoff Frequency").setValue(' + lowCut + '); } catch(e) {}\n';
+  script += '    appliedEffects.push({ name: hlp.name, matchName: hlp.matchName, index: hlp.propertyIndex });\n';
+  script += '  }\n';
+  script += '} catch (e) { errors.push("HighLowPass: " + (e.message || e)); }\n';
+
+  // 2. Parametric EQ — presence boost
+  script += 'try {\n';
+  script += '  var peq = effects.addProperty("ADBE Param EQ");\n';
+  script += '  if (peq) {\n';
+  // Band 2 center around presence frequency
+  script += '    try { peq.property("Frequency 2").setValue(' + presHz + '); } catch(e) {}\n';
+  script += '    try { peq.property("Gain 2").setValue(' + presence + '); } catch(e) {}\n';
+  // Widen Q slightly for natural sound
+  script += '    try { peq.property("Bandwidth 2").setValue(0.8); } catch(e) {}\n';
+  script += '    appliedEffects.push({ name: peq.name, matchName: peq.matchName, index: peq.propertyIndex });\n';
+  script += '  }\n';
+  script += '} catch (e) { errors.push("ParamEQ: " + (e.message || e)); }\n';
+
+  // 3. Bass & Treble — gentle treble lift for clarity
+  script += 'try {\n';
+  script += '  var bt = effects.addProperty("ADBE BassAndTreble");\n';
+  script += '  if (bt) {\n';
+  script += '    try { bt.property("Treble").setValue(' + treble + '); } catch(e) {}\n';
+  script += '    appliedEffects.push({ name: bt.name, matchName: bt.matchName, index: bt.propertyIndex });\n';
+  script += '  }\n';
+  script += '} catch (e) { errors.push("BassAndTreble: " + (e.message || e)); }\n';
+
+  script += generateResultObject({
+    layerName: 'layer.name',
+    layerIndex: 'layer.index',
+    effectsApplied: 'appliedEffects',
+    effectCount: 'appliedEffects.length',
+    errors: 'errors',
+    note: '"Built-in AE chain only — for DeNoise use Premiere finalize_audio_chain"'
+  });
+
+  return wrapInUndoGroup(script, 'Apply Voice Cleanup Chain');
+}

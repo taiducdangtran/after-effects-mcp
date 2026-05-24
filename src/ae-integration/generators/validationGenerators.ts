@@ -847,3 +847,109 @@ export function generateGroupMogrtProperties(params: {
 
   return script;
 }
+
+// ─── Phase 7 ─────────────────────────────────────────────────────────────────
+
+/**
+ * Sample a dense pixel grid on a layer to compute luminance histogram and
+ * flag highlight clipping / shadow crushing. Uses sampleImage() — no PNG export
+ * needed. Targets a specific layer (not the full composite).
+ *
+ * Returns a scope report: avgLuminance, clippedHighlights%, crushedShadows%,
+ * histogram (10 buckets), and pass/fail based on thresholds.
+ *
+ * Sampling: gridSize×gridSize grid (default 32×32 = 1024 points).
+ */
+export function generateApplyColorScopesCheck(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  sampleTime?: number;         // comp time to sample (default = current time)
+  gridSize?: number;           // samples per axis, default 32 (total = gridSize²)
+  highlightThreshold?: number; // luma >= this = clipped, default 0.9
+  shadowThreshold?: number;    // luma <= this = crushed, default 0.05
+  clipWarnPercent?: number;    // fail if clipped% > this, default 2
+  crushWarnPercent?: number;   // fail if crushed% > this, default 5
+}): string {
+  const gridSize     = params.gridSize          !== undefined ? params.gridSize          : 32;
+  const highlightT   = params.highlightThreshold !== undefined ? params.highlightThreshold : 0.9;
+  const shadowT      = params.shadowThreshold    !== undefined ? params.shadowThreshold    : 0.05;
+  const clipWarnPct  = params.clipWarnPercent    !== undefined ? params.clipWarnPercent    : 2;
+  const crushWarnPct = params.crushWarnPercent   !== undefined ? params.crushWarnPercent   : 5;
+
+  const lines: string[] = [
+    'app.beginSuppressDialogs();',
+    'var _result = null;',
+    'try {',
+    generateProjectCheck(),
+    generateCompAccess(params.compId, params.compName),
+    generateLayerAccess('comp', params.layerIndex, params.layerName),
+
+    'var _sampleT = ' + (params.sampleTime !== undefined ? params.sampleTime : 'comp.time') + ';',
+    'var _cw = comp.width;',
+    'var _ch = comp.height;',
+    'var _gridN = ' + gridSize + ';',
+    'var _stepX = _cw / (_gridN + 1);',
+    'var _stepY = _ch / (_gridN + 1);',
+    'var _hiThresh = ' + highlightT + ';',
+    'var _shThresh = ' + shadowT + ';',
+
+    'var _totalLum = 0;',
+    'var _clippedN = 0;',
+    'var _crushedN = 0;',
+    'var _sampleCount = 0;',
+    'var _hist = [0,0,0,0,0,0,0,0,0,0];',
+
+    'for (var _xi = 1; _xi <= _gridN; _xi++) {',
+    '  for (var _yi = 1; _yi <= _gridN; _yi++) {',
+    '    try {',
+    '      var _px = layer.sampleImage([Math.floor(_xi*_stepX), Math.floor(_yi*_stepY)], [0.5,0.5], true, _sampleT);',
+    '      var _lum = 0.2126*_px[0] + 0.7152*_px[1] + 0.0722*_px[2];',
+    '      _totalLum += _lum;',
+    '      _sampleCount++;',
+    '      if (_lum >= _hiThresh) _clippedN++;',
+    '      if (_lum <= _shThresh) _crushedN++;',
+    '      var _bucket = Math.min(9, Math.floor(_lum * 10));',
+    '      _hist[_bucket]++;',
+    '    } catch (e) {}',
+    '  }',
+    '}',
+
+    'var _avgLum   = _sampleCount > 0 ? _totalLum / _sampleCount : 0;',
+    'var _clipPct  = _sampleCount > 0 ? (_clippedN / _sampleCount) * 100 : 0;',
+    'var _crushPct = _sampleCount > 0 ? (_crushedN / _sampleCount) * 100 : 0;',
+    'var _clipFail  = _clipPct  > ' + clipWarnPct + ';',
+    'var _crushFail = _crushPct > ' + crushWarnPct + ';',
+    'var _pass = !_clipFail && !_crushFail;',
+
+    'var _histPct = [];',
+    'for (var _bi = 0; _bi < 10; _bi++) {',
+    '  _histPct.push(_sampleCount > 0 ? Math.round(_hist[_bi] / _sampleCount * 1000) / 10 : 0);',
+    '}',
+
+    // Store result in _result so it survives the try..catch structure and is
+    // the last expression after app.endSuppressDialogs(false).
+    'var _result = ({',
+    '  pass: _pass,',
+    '  layerName: layer.name,',
+    '  layerIndex: layer.index,',
+    '  sampleTime: _sampleT,',
+    '  sampleCount: _sampleCount,',
+    '  avgLuminance: Math.round(_avgLum * 1000) / 1000,',
+    '  clippedHighlights: { percent: Math.round(_clipPct * 10) / 10, threshold: _hiThresh, fail: _clipFail },',
+    '  crushedShadows: { percent: Math.round(_crushPct * 10) / 10, threshold: _shThresh, fail: _crushFail },',
+    '  histogramPct: _histPct,',
+    '  histogramLabels: ["0-10%","10-20%","20-30%","30-40%","40-50%","50-60%","60-70%","70-80%","80-90%","90-100%"]',
+    '});',
+
+    '} catch (e) {',
+    '  app.endSuppressDialogs(false);',
+    '  throw e;',
+    '}',
+    'app.endSuppressDialogs(false);',
+    '_result;'
+  ];
+
+  return lines.join('\n');
+}

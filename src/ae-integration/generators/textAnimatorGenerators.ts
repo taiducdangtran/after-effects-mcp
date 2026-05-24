@@ -224,3 +224,118 @@ export function generateSetTextAnimatorRange(params: {
 
   return wrapInUndoGroup(script, 'Set Text Animator Range');
 }
+
+// ─── Phase 7 ─────────────────────────────────────────────────────────────────
+
+/**
+ * Add a per-character jitter animator using a Wiggly Selector.
+ * Produces the classic "shakily typed" or "organic wiggle" text effect.
+ *
+ * The Wiggly Selector randomizes the range offset over time so each character
+ * independently oscillates in its property (position, rotation, opacity, scale).
+ */
+export function generateTextAnimatorPerCharacter(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  animatorName?: string;        // default "Wiggly Jitter"
+  // Properties to animate (at least one required)
+  position?: [number, number];  // jitter offset [x,y] px, e.g. [5,5]
+  rotation?: number;            // jitter rotation degrees, e.g. 5
+  opacity?: number;             // jitter opacity range 0-100, e.g. 20
+  scale?: number;               // jitter scale percent, e.g. 10
+  // Wiggly Selector settings
+  wigglesPerSecond?: number;    // default 5
+  correlation?: number;         // 0-100, 0=independent, 100=all-same (default 50)
+  temporalPhase?: number;       // degrees (default 0)
+  spatialPhase?: number;        // degrees (default 0)
+  maxAmount?: number;           // selector range 0-100 (default 100)
+  minAmount?: number;           // selector range 0-100 (default -100)
+}): string {
+  const animName = params.animatorName || 'Wiggly Jitter';
+  const wiggles  = params.wigglesPerSecond !== undefined ? params.wigglesPerSecond : 5;
+  const corr     = params.correlation      !== undefined ? params.correlation      : 50;
+  const maxAmt   = params.maxAmount        !== undefined ? params.maxAmount        : 100;
+  const minAmt   = params.minAmount        !== undefined ? params.minAmount        : -100;
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var textProp = layer.property("ADBE Text Properties");\n';
+  script += 'if (!textProp) throw new Error("Layer \\"" + layer.name + "\\" has no text properties (not a text layer)");\n';
+  script += 'var animators = textProp.property("ADBE Text Animators");\n';
+
+  // Create new animator
+  script += 'var animator = animators.addProperty("ADBE Text Animator");\n';
+  script += 'animator.name = "' + escapeString(animName) + '";\n';
+
+  // Add property animators
+  let addedProps = 0;
+  if (params.position) {
+    script += 'try {\n';
+    script += '  var _posProp = animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Position 3D");\n';
+    script += '  if (_posProp) _posProp.setValue([' + params.position[0] + ', ' + params.position[1] + ', 0]);\n';
+    script += '} catch (e) {}\n';
+    addedProps++;
+  }
+  if (params.rotation !== undefined) {
+    script += 'try {\n';
+    script += '  var _rotProp = animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Rotation");\n';
+    script += '  if (_rotProp) _rotProp.setValue(' + params.rotation + ');\n';
+    script += '} catch (e) {}\n';
+    addedProps++;
+  }
+  if (params.opacity !== undefined) {
+    script += 'try {\n';
+    script += '  var _opaProp = animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Opacity");\n';
+    script += '  if (_opaProp) _opaProp.setValue(' + params.opacity + ');\n';
+    script += '} catch (e) {}\n';
+    addedProps++;
+  }
+  if (params.scale !== undefined) {
+    script += 'try {\n';
+    script += '  var _scaProp = animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Scale 3D");\n';
+    script += '  if (_scaProp) _scaProp.setValue([' + (100 + params.scale) + ', ' + (100 + params.scale) + ', 100]);\n';
+    script += '} catch (e) {}\n';
+    addedProps++;
+  }
+
+  if (addedProps === 0) {
+    // Default: small position jitter
+    script += 'try {\n';
+    script += '  var _defPosProp = animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Position 3D");\n';
+    script += '  if (_defPosProp) _defPosProp.setValue([5, 5, 0]);\n';
+    script += '} catch (e) {}\n';
+  }
+
+  // Add Wiggly Selector (ADBE Text Wiggly Selector)
+  script += 'var selectors = animator.property("ADBE Text Selectors");\n';
+  script += 'var wiggly = selectors.addProperty("ADBE Text Wiggly Selector");\n';
+  script += 'if (!wiggly) throw new Error("Failed to add Wiggly Selector (ADBE Text Wiggly Selector)");\n';
+
+  script += 'try { wiggly.property("ADBE Text Wiggle Max Amount").setValue(' + maxAmt + '); } catch(e) {}\n';
+  script += 'try { wiggly.property("ADBE Text Wiggle Min Amount").setValue(' + minAmt + '); } catch(e) {}\n';
+  script += 'try { wiggly.property("ADBE Text Wiggles/sec").setValue(' + wiggles + '); } catch(e) {}\n';
+  script += 'try { wiggly.property("ADBE Text Correlation").setValue(' + corr + '); } catch(e) {}\n';
+  if (params.temporalPhase !== undefined) {
+    script += 'try { wiggly.property("ADBE Text Temporal Phase").setValue(' + params.temporalPhase + '); } catch(e) {}\n';
+  }
+  if (params.spatialPhase !== undefined) {
+    script += 'try { wiggly.property("ADBE Text Spatial Phase").setValue(' + params.spatialPhase + '); } catch(e) {}\n';
+  }
+
+  script += generateResultObject({
+    animatorName: 'animator.name',
+    layerName: 'layer.name',
+    layerIndex: 'layer.index',
+    wigglesPerSecond: String(wiggles),
+    correlation: String(corr),
+    maxAmount: String(maxAmt),
+    minAmount: String(minAmt)
+  });
+
+  return wrapInUndoGroup(script, 'Text Animator Per Character');
+}
