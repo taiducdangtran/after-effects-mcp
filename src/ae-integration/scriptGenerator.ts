@@ -60,7 +60,8 @@ export {
   generateReverseKeyframes,
   generateCopyKeyframes,
   generateGetKeyframes,
-  generateAddSpeedRamp
+  generateAddSpeedRamp,
+  generateAnimateAlongPath
 } from './generators/keyframeGenerators.js';
 
 // Expression generators

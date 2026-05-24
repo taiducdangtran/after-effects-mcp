@@ -1453,6 +1453,28 @@ const TOOLS = [
     },
     generator: generators.generateAddTextOnPath
   },
+  {
+    name: 'animate_along_path',
+    description: 'Animate a layer\'s Position along the bezier path of a mask. Samples the path at `sampleCount` evenly-distributed t-steps and writes one position keyframe per sample over `duration` seconds starting at `startTime`. Source layer (mask holder) defaults to the target layer; pass sourceLayerIndex/Name to use a mask on a different layer. v1 LIMITS: 2D layers only (3D refused), source layer must have scale [100,100] and rotation 0 (otherwise pixel→comp mapping breaks). Sampling uses uniform parameter t — fast and visually fine for most paths; gives slight speed variation across segments with unequal tangent magnitudes. clearExisting=true wipes the target\'s existing Position kfs first.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number', description: 'Target layer (the one whose Position will be keyframed).' },
+        layerName: { type: 'string' },
+        sourceLayerIndex: { type: 'number', description: 'Layer that holds the mask. Defaults to target layer.' },
+        sourceLayerName: { type: 'string' },
+        maskIndex: { type: 'number', description: '1-based index of the mask on the source layer providing the path.' },
+        startTime: { type: 'number', description: 'Comp time in seconds where the first keyframe lands.' },
+        duration: { type: 'number', description: 'Total seconds across all samples. Must be > 0.' },
+        sampleCount: { type: 'number', description: 'Total number of position keyframes to generate. Default 30. Higher = smoother but more keyframes.' },
+        clearExisting: { type: 'boolean', description: 'Wipe existing Position keyframes before writing new ones. Default false (additive).' }
+      },
+      required: ['maskIndex', 'startTime', 'duration']
+    },
+    generator: generators.generateAnimateAlongPath
+  },
 
   // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
