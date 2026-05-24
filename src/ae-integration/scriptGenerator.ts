@@ -84,6 +84,7 @@ export {
   generateApplyKeylight,
   generateApplyWarpStabilizer,
   generateApplyLut,
+  generateTimeRemapLayer,
   getEffectTemplates
 } from './generators/effectsGenerators.js';
 

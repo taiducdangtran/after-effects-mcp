@@ -1117,3 +1117,169 @@ export function generateApplyLut(params: {
 
   return wrapInUndoGroup(script, 'Apply LUT (prep)');
 }
+
+// ============================================
+// PHASE 6 — Motion Graphics Pro
+// ============================================
+
+/**
+ * Generate script to enable Time Remap on an AV layer with one of 3 preset modes.
+ *
+ * - `freeze`: hold a single source frame (default first frame) for the layer's
+ *   timeline duration (or a shorter `holdDuration`). Both keyframes use HOLD
+ *   interpolation so playback stays locked to that frame.
+ * - `reverse`: layer plays backwards over its existing timeline duration
+ *   (start kf = source.duration, end kf = 0).
+ * - `speed_ramp`: uniform speed multiplier within the layer's timeline window.
+ *   `speed` > 1 = faster than source (consumes more source per timeline second),
+ *   `speed` < 1 = slow-mo. Source-time at end kf is clamped to source.duration.
+ *
+ * Time Remap requires an AVLayer with a footage/comp source — text/null/light/
+ * camera layers throw.
+ */
+export function generateTimeRemapLayer(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  mode: 'freeze' | 'reverse' | 'speed_ramp';
+  freezeTime?: number;       // freeze mode: source time (sec) to hold (default 0)
+  holdDuration?: number;     // freeze mode: how long the hold lasts on timeline (default = layer duration)
+  speed?: number;            // speed_ramp mode: multiplier (default 1.0)
+}): string {
+  if (!params.mode) {
+    return 'throw new Error("mode required: freeze | reverse | speed_ramp");\n';
+  }
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  // AV-layer guard — Time Remap doesn't apply to text/null/shape/light/camera
+  script += 'if (!(layer instanceof AVLayer)) {\n';
+  script += '  throw new Error("Time Remap requires an AV layer (footage or composition). Got: " + (layer ? layer.constructor.name : "null"));\n';
+  script += '}\n';
+  script += 'if (!layer.source) {\n';
+  script += '  throw new Error("Layer has no source — Time Remap needs a footage/comp source");\n';
+  script += '}\n';
+
+  // Capture layer + source timing
+  script += 'var layerStart = layer.inPoint;\n';
+  script += 'var layerEnd = layer.outPoint;\n';
+  script += 'var layerDur = layerEnd - layerStart;\n';
+  script += 'var srcDur = layer.source.duration;\n';
+  script += 'if (!srcDur || srcDur <= 0) {\n';
+  script += '  throw new Error("Source duration is zero — cannot Time Remap a still-only source meaningfully");\n';
+  script += '}\n';
+
+  // Reset to a known state: AE auto-creates 2 keys at inPoint/outPoint with
+  // values 0 and srcDur on a FRESH timeRemap enable. If the layer was already
+  // enabled (e.g. from a prior failed run), we toggle off→on to force AE to
+  // recreate those defaults — otherwise re-enabling is a no-op and the key
+  // state is unpredictable.
+  // CRITICAL: we MUST keep at least one keyframe alive — wiping all keys via
+  // removeKey() puts the property into a "hidden" state and subsequent
+  // setValueAtTime() throws "property or parent property is hidden"
+  // (verified live on AE 2026 with precomp source, 2026-05-24).
+  script += 'if (layer.timeRemapEnabled) {\n';
+  script += '  layer.timeRemapEnabled = false;\n';
+  script += '}\n';
+  script += 'layer.timeRemapEnabled = true;\n';
+  script += 'var trp = layer.property("ADBE Time Remapping");\n';
+  script += 'if (!trp) {\n';
+  script += '  throw new Error("Failed to access Time Remap property after enabling");\n';
+  script += '}\n';
+
+  // AE creates kf 1 at layer.inPoint and kf 2 at layer.outPoint by default.
+  script += 'if (trp.numKeys < 2) {\n';
+  script += '  throw new Error("Expected 2 default Time Remap keyframes after enable, got " + trp.numKeys);\n';
+  script += '}\n';
+
+  script += 'var modeResult = "";\n';
+  script += 'var kfPlan = [];\n';
+
+  if (params.mode === 'freeze') {
+    const freezeTime = params.freezeTime !== undefined ? params.freezeTime : 0;
+    script += 'var freezeT = ' + freezeTime + ';\n';
+    script += 'if (freezeT < 0) freezeT = 0;\n';
+    script += 'if (freezeT > srcDur) freezeT = srcDur;\n';
+
+    if (params.holdDuration !== undefined) {
+      script += 'var holdEnd = layerStart + ' + params.holdDuration + ';\n';
+      script += 'if (holdEnd > layerEnd) holdEnd = layerEnd;\n';
+      script += 'if (holdEnd <= layerStart) holdEnd = layerStart + (1 / comp.frameRate);\n'; // at least 1 frame
+    } else {
+      script += 'var holdEnd = layerEnd;\n';
+    }
+
+    // Modify kf 1 (at layer.inPoint) in place — value → freezeT.
+    script += 'trp.setValueAtKey(1, freezeT);\n';
+    // For kf 2: if holdEnd === layerEnd, modify in place. Else add a NEW key
+    // at holdEnd and remove the original kf at layerEnd. ExtendScript's
+    // Property has no setTimeAtKey — addKey+removeKey is the only way to
+    // relocate a keyframe.
+    script += 'if (holdEnd === layerEnd) {\n';
+    script += '  trp.setValueAtKey(2, freezeT);\n';
+    script += '} else {\n';
+    script += '  var newIdx = trp.addKey(holdEnd);\n';
+    script += '  trp.setValueAtKey(newIdx, freezeT);\n';
+    // Remove the now-stale key at layerEnd. addKey may renumber, so re-scan.
+    script += '  for (var k = trp.numKeys; k >= 1; k--) {\n';
+    script += '    if (k !== newIdx && Math.abs(trp.keyTime(k) - layerEnd) < 0.0001) {\n';
+    script += '      trp.removeKey(k);\n';
+    script += '      break;\n';
+    script += '    }\n';
+    script += '  }\n';
+    script += '}\n';
+    // HOLD interpolation locks the frame on every remaining key.
+    script += 'for (var k = 1; k <= trp.numKeys; k++) {\n';
+    script += '  trp.setInterpolationTypeAtKey(k, KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD);\n';
+    script += '}\n';
+    script += 'modeResult = "freeze";\n';
+    script += 'kfPlan.push({ time: layerStart, sourceTime: freezeT, interp: "HOLD" });\n';
+    script += 'kfPlan.push({ time: holdEnd, sourceTime: freezeT, interp: "HOLD" });\n';
+  } else if (params.mode === 'reverse') {
+    // kf 1 (at inPoint): value → srcDur (end of source)
+    // kf 2 (at outPoint): value → 0 (start of source)
+    script += 'trp.setValueAtKey(1, srcDur);\n';
+    script += 'trp.setValueAtKey(2, 0);\n';
+    script += 'modeResult = "reverse";\n';
+    script += 'kfPlan.push({ time: layerStart, sourceTime: srcDur, interp: "LINEAR" });\n';
+    script += 'kfPlan.push({ time: layerEnd, sourceTime: 0, interp: "LINEAR" });\n';
+  } else if (params.mode === 'speed_ramp') {
+    const speed = params.speed !== undefined ? params.speed : 1.0;
+    if (speed <= 0) {
+      return 'throw new Error("speed must be > 0");\n';
+    }
+    script += 'var spd = ' + speed + ';\n';
+    // value at layer end = layerDur * spd, clamped to source duration
+    script += 'var endSrc = layerDur * spd;\n';
+    script += 'var clamped = false;\n';
+    script += 'if (endSrc > srcDur) { endSrc = srcDur; clamped = true; }\n';
+    // kf 1 (at inPoint): value → 0
+    // kf 2 (at outPoint): value → endSrc
+    script += 'trp.setValueAtKey(1, 0);\n';
+    script += 'trp.setValueAtKey(2, endSrc);\n';
+    script += 'modeResult = "speed_ramp";\n';
+    script += 'kfPlan.push({ time: layerStart, sourceTime: 0, interp: "LINEAR" });\n';
+    script += 'kfPlan.push({ time: layerEnd, sourceTime: endSrc, interp: "LINEAR", clamped: clamped });\n';
+  } else {
+    return 'throw new Error("Unknown mode: ' + escapeString(params.mode) + ' (expected freeze | reverse | speed_ramp)");\n';
+  }
+
+  script += generateResultObject({
+    success: 'true',
+    layerName: 'layer.name',
+    layerIndex: 'layer.index',
+    mode: 'modeResult',
+    timeRemapEnabled: 'layer.timeRemapEnabled',
+    layerInPoint: 'layerStart',
+    layerOutPoint: 'layerEnd',
+    sourceDuration: 'srcDur',
+    keyframes: 'kfPlan',
+    keyCount: 'trp.numKeys'
+  });
+
+  return wrapInUndoGroup(script, 'Time Remap Layer');
+}

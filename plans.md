@@ -24,7 +24,11 @@
 | **Phase 5a** — Editor-grade P0 (mask / track matte / Lumetri) | ✅ **DONE** 2026-05-23 | 3/3 | `1102c72` | Smoke verified live AE 26.2.1: add_mask rect+ellipse+feather, set_track_matte ALPHA matte-source detect đúng, apply_lumetri 13/13 props OK. 3 bug fix giữa chừng (xem decision log) |
 | **Phase 5b** — Editor-grade P1 (keylight + warp stabilizer + text animator range + audio ducking) | ✅ **DONE** 2026-05-24 | 5/5 | `ab01397` + `caee42d` + `5b01604` | Smoke verified live AE 2026 5/5. **3 bug fix giữa chừng:** (a) Ultra Key đổi → Keylight vì AE 2026 KHÔNG có Ultra Key (Premiere-only); (b) Warp Stabilizer matchName là `ADBE SubspaceStabilizer` không phải `ADBE Warp Stabilizer VFX`; (c) Keylight "Screen Matte" là flat header KHÔNG phải PropertyGroup — matte children top-level như Lumetri. Final result: 11/11 props apply OK (5 top-level + 6 matte). |
 | **Phase 5c** — Editor-grade P2 (trim paths + repeater + render batch + LUT prep) | ✅ **DONE** 2026-05-24 | 4/4 | `58ba092` + bug-fix `f05959d` | Smoke verified live AE 2026 4/4. trim_paths 4/4 props + animate, repeater 7/7 props, render_queue_batch 2/2 outputs (Lossless 1.2MB + H264 13KB, 1.2s), apply_lut best-effort prep (AE hard-limit documented: ExtendScript không load được .cube LUT — manual UI step required). Post-ship audit phát hiện 2 modal-dialog leak (#10 close_project, #11 apply_lut standalone) — fix `f05959d` đóng cả 2. |
-| **Tổng tool MCP** | | **102** (98 + 4 P5c: `add_shape_trim_paths` / `add_shape_repeater` / `render_queue_batch` / `apply_lut`) | 🎯 Phase 5 COMPLETE — cover ~95% việc editor TGLT hằng ngày | Verified |
+| **Phase 6** — Motion Graphics Pro + Premiere bridge (time remap, MOGRT controls nâng cao, 3D camera, dual-aspect, prproj import) | 🚧 **WIP** 2026-05-24 | 1/16 | (uncommitted) | Kick-off 2026-05-24. Tool 6.1 `time_remap_layer` shipped + smoke 5/5 pass (freeze default + freeze custom freezeTime/holdDuration + reverse + speed_ramp 0.5× + speed_ramp 3× clamp). Skill song song: `tglt-ae-onboarding` + `tglt-ae-to-premiere-bridge`. Docs: decision-tree.md, glossary-vi.md (50 mục), onboarding-flow.md. |
+| **Phase 7** — VFX Practical + Docs Recipe (tracking, particle built-in, voice cleanup, color match, scope check) | 📋 **PLANNED** | 0/14 | — | Bắt đầu sau Phase 6. Skill: `tglt-ae-motion-recipes` (20+ recipe) + `tglt-ae-troubleshoot`. Docs: motion-recipes.md, troubleshooting-vi.md, conversation-patterns.md. Rủi ro: tracker analyze + 3D camera tracker UI-bound. |
+| **Phase 8** — Finishing + Audit + VFX nặng (roto/CA fill/Mocha wrapper, audit project health, render preset đầy đủ) | 📋 **PLANNED** | 0/12 | — | Phase rủi ro cao nhất. Skill: `tglt-ae-glossary`. Docs: ae-to-mogrt-bridge.md, non-editor-vi.md. Roto Brush stroke + Send to AME macOS = wrapper best-effort, không hứa full auto. |
+| **Tổng tool MCP (hiện tại)** | | **102** (98 + 4 P5c: `add_shape_trim_paths` / `add_shape_repeater` / `render_queue_batch` / `apply_lut`) | 🎯 Phase 5 COMPLETE — cover ~95% việc editor TGLT hằng ngày | Verified |
+| **Tổng tool MCP (dự kiến sau Phase 8)** | | **~144** (102 + 16 P6 + 14 P7 + 12 P8) | 🎯 Mục tiêu: editor professional + non-editor accessible | Target 2026-Q3 |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -363,6 +367,198 @@ Sau khi sửa `generators/*.ts` hoặc `host.jsx`, bắt buộc:
 
 ---
 
+## PHASE 6 — Motion Graphics Pro + Premiere bridge (~2.5 tuần, ETA 2026-05-25 → 2026-06-12)
+
+**Mục tiêu:** Đóng các gap motion graphics nâng cao (time remap, 3D, path animation) + MOGRT controls đầy đủ (dropdown/slider/color picker/checkbox) + cầu nối ngược Premiere → AE. Sau Phase 6, Style C (PVH workflow) TVC + branding có thể dựng full-auto qua đối thoại đời thường.
+
+### Tool — 16 món (ES3 chủ yếu thấp/trung, rủi ro thấp)
+
+| # | Tool | File generator | Mô tả ngắn | ES3 | Trạng thái |
+|---|---|---|---|---|---|
+| 6.1 | `time_remap_layer` | `effectsGenerators.ts` | Bật `timeRemapEnabled`, mode `freeze`/`reverse`/`speed_ramp` | mid | `[x] DONE 2026-05-24` |
+| 6.2 | `add_speed_ramp` | `keyframeGenerators.ts` | Multi-point speed ramp với temporal ease | mid | `[ ] WIP` |
+| 6.3 | `freeze_frame` | `layerGenerators.ts` | Split + freeze 1 frame trong N giây | low | `[ ] WIP` |
+| 6.4 | `set_3d_layer` | `layerGenerators.ts` | Bật 3D + orientation/rotation X/Y/Z chuẩn | low | `[ ] WIP` |
+| 6.5 | `set_camera_depth_of_field` | `layerGenerators.ts` | DOF camera (focusDistance + aperture + blurLevel) | low | `[ ] WIP` |
+| 6.6 | `add_text_on_path` | `layerGenerators.ts` | Set "Path Options" cho text layer | mid | `[ ] WIP` |
+| 6.7 | `animate_along_path` | `keyframeGenerators.ts` | Position keyframes auto-walk bezier samples | high | `[ ] WIP` |
+| 6.8 | `add_mogrt_dropdown_control` | `validationGenerators.ts` | `ADBE Dropdown Control` cho EG panel | mid | `[ ] WIP` |
+| 6.9 | `add_mogrt_slider_range` | `validationGenerators.ts` | Slider Control + min/max | mid | `[ ] WIP` |
+| 6.10 | `add_mogrt_color_picker` | `validationGenerators.ts` | Color Control cho EG | low | `[ ] WIP` |
+| 6.11 | `add_mogrt_checkbox` | `validationGenerators.ts` | Checkbox Control cho EG | low | `[ ] WIP` |
+| 6.12 | `group_mogrt_properties` | `validationGenerators.ts` | Gom controls thành group qua `comp.motionGraphicsTemplate*` API | mid | `[ ] WIP` |
+| 6.13 | `create_dual_aspect_mogrt` | `templateCardsGenerators.ts` | Duplicate + reframe 16:9 → 9:16 + export cả 2 | high | `[ ] WIP` |
+| 6.14 | `import_premiere_sequence` | `projectGenerators.ts` | Import `.prproj` (chiều ngược Premiere → AE) | mid | `[ ] WIP` |
+| 6.15 | `replace_layer_with_comp` | `layerGenerators.ts` | Tương đương Edit→Replace AV qua `replaceSource()` | low | `[ ] WIP` |
+| 6.16 | `set_vietnamese_font_safe` | `brandGenerators.ts` | Quét text thiếu glyph VN, fallback BeVietnamPro | mid | `[ ] WIP` |
+
+### Skill + Docs Phase 6 (song song với tool)
+
+| # | Artifact | Path | Trigger / nội dung |
+|---|---|---|---|
+| 6.S1 | Skill `tglt-ae-onboarding` | `~/.claude/skills/tglt-ae-onboarding/SKILL.md` (+ copy sang `premiere-pro-mcp/.claude/skills/`) | "lần đầu xài AE", "tôi không biết AE", "AE là gì". 7 bước onboarding flow: ping → 1 câu hỏi → wizard `tglt-ae-from-idea` → áp brand kit → build comp → validate → export |
+| 6.S2 | Skill `tglt-ae-to-premiere-bridge` | tương tự | "đem comp AE qua Premiere", "import MOGRT", "match sequence" — validate → export `.mogrt` → `mcp__premiere-pro__import_mogrt` |
+| 6.D1 | Docs `decision-tree.md` | `SKILL/references/decision-tree.md` | Bảng "Khi nào AE / Premiere / cả hai" — mặc định Premiere, chỉ vào AE khi cần motion phức tạp |
+| 6.D2 | Docs `glossary-vi.md` | `SKILL/references/glossary-vi.md` | 50 thuật ngữ AE ↔ tiếng Việt đời thường (precomp, easing, null, parent, track matte, expression, time remap, particle…) |
+| 6.D3 | Docs `onboarding-flow.md` | `SKILL/references/onboarding-flow.md` | 7 bước "video AE đầu tiên" |
+| 6.D4 | Mở rộng hub `tglt-video-editing` | `~/.claude/skills/tglt-video-editing/SKILL.md` | Thêm bảng "AE hay Premiere?" + bước 5b trong pipeline 8 bước (AE side production) |
+
+### Tiêu chí xong Phase 6
+
+- [ ] 16 tool ship, từng món có smoke test E2E pass
+- [ ] Comp 10s + `time_remap_layer` + 3 speed ramp → render H.264 → đếm frame đúng
+- [ ] MOGRT có đủ 4 control mới (dropdown/slider/color/checkbox) → Premiere `set_mogrt_property` đọc đủ
+- [ ] Dual-aspect: 1920×1080 + 1080×1920 cùng marker → render cả 2 ra MP4
+- [ ] Import 1 `.prproj` có 1 sequence → AE thấy comp tương ứng
+- [ ] 2 skill mới + 3 docs reference + hub mở rộng — verified bằng câu nói thật của user non-editor
+
+### Risk Phase 6
+
+- **6.7 animate_along_path**: walk bezier samples cần math handle chuẩn — fallback nếu fail = simple position keyframes
+- **6.13 dual-aspect**: phụ thuộc Premiere MCP `auto_reframe_sequence` (cross-MCP orchestrate ở Claude layer)
+- **6.16 Vietnamese font fallback**: cần test với 5+ font ngoài BeVietnamPro để bảo đảm không miss case
+
+---
+
+## PHASE 7 — VFX Practical + Docs Recipe (~2.5 tuần, ETA 2026-06-13 → 2026-07-03)
+
+**Mục tiêu:** Mang VFX practical (tracking 2D, particle built-in, voice cleanup, color match shot-to-shot, scope check) vào AE-MCP. Tránh món AE block scripting (Roto Brush stroke, 3D camera tracker analyze — defer Phase 8 best-effort).
+
+### Tool — 14 món (ES3 mid-high, rủi ro mid)
+
+| # | Tool | File generator | Mô tả ngắn | ES3 |
+|---|---|---|---|---|
+| 7.1 | `add_motion_tracker` | `trackingGenerators.ts` (**MỚI**) | Setup tracker 2D (point/parallel/perspective) | high |
+| 7.2 | `analyze_motion_track` | `trackingGenerators.ts` | Kích AE tracker analyze (executeCommand 2257) — async, log hướng dẫn user bấm UI | high |
+| 7.3 | `apply_tracker_to_layer` | `trackingGenerators.ts` | Áp data tracker sang position/corner-pin layer khác | mid |
+| 7.4 | `add_3d_camera_tracker_effect` | `trackingGenerators.ts` | Add `ADBE 3DTracker`, để editor analyze thủ công | low (limited) |
+| 7.5 | `apply_cc_particle_world` | `effectsGenerators.ts` | Preset fireworks/snow/rain/sparkle (built-in CC) | mid |
+| 7.6 | `apply_particle_systems_ii` | `effectsGenerators.ts` | Particle preset thứ 2 (fallback Particular) | mid |
+| 7.7 | `apply_light_wrap` | `effectsGenerators.ts` | Auto rig matte + glow + blend mode | mid |
+| 7.8 | `apply_edge_feather_advanced` | `maskGenerators.ts` | Feather mask theo từng đoạn + choke + blur | mid |
+| 7.9 | `apply_voice_cleanup_chain` | `audioGenerators.ts` | DeNoise + Parametric EQ + Hard Limiter (tương đương Premiere `finalize_audio_chain`) | mid |
+| 7.10 | `auto_color_match` | `effectsGenerators.ts` | Match histogram shot-to-shot via Lumetri (Match UI-only fallback histogram sampling) | high |
+| 7.11 | `apply_color_scopes_check` | `validationGenerators.ts` | Save frame PNG → phân tích histogram clipping, return scope report | high |
+| 7.12 | `apply_set_matte` | `effectsGenerators.ts` | ADBE Set Matte III wrap (compositing) | low |
+| 7.13 | `apply_color_finesse_workflow` | `effectsGenerators.ts` | Preset Lumetri lift/gamma/gain/sat | low |
+| 7.14 | `text_animator_per_character` | `textAnimatorGenerators.ts` | Wiggly selector cho per-char shake/jitter | mid |
+
+### Skill + Docs Phase 7
+
+| # | Artifact | Path | Trigger / nội dung |
+|---|---|---|---|
+| 7.S1 | Skill `tglt-ae-motion-recipes` | `~/.claude/skills/tglt-ae-motion-recipes/SKILL.md` | "logo bay vào", "chữ gõ máy đánh chữ", "callout nẩy", "icon xoay", "đếm số", "particle bụi vàng", "light sweep". Catalog 20+ recipe → tool MCP chain |
+| 7.S2 | Skill `tglt-ae-troubleshoot` | `~/.claude/skills/tglt-ae-troubleshoot/SKILL.md` | "AE đứng máy", "không thấy comp", "render fail", "missing footage", "expression đỏ" |
+| 7.D1 | Docs `motion-recipes.md` | `SKILL/references/motion-recipes.md` | 20+ công thức motion: user nói gì → tool nào |
+| 7.D2 | Docs `troubleshooting-vi.md` | `SKILL/references/troubleshooting-vi.md` | 10 lỗi thường gặp + user mô tả + cách fix |
+| 7.D3 | Docs `conversation-patterns.md` | `SKILL/references/conversation-patterns.md` | 10 mẫu hội thoại thực: user nói X → Claude trigger skill Y → tool Z |
+
+### Tiêu chí xong Phase 7
+
+- [ ] 14 tool ship, từng món smoke test pass
+- [ ] Footage có vật chuyển động → tracker setup → manual Analyze → tool 7.3 áp position → corner pin theo dõi đúng
+- [ ] CC Particle World "fireworks" preset → render 3s → pixel sáng > 0
+- [ ] Voice cleanup chain trên audio noisy → RMS giảm ≥6 dB (verify bằng ffprobe)
+- [ ] Histogram check trên footage over-exposed → flag highlights clipping >2%
+- [ ] 2 skill mới + 3 docs reference
+
+### Risk Phase 7
+
+- **7.1–7.3 Tracker**: scripting chỉ "setup + log hướng dẫn", Analyze phải bấm trong AE UI. Skill docs phải minh bạch giới hạn này.
+- **7.4 3D Camera Tracker**: gần như UI-only. Không hứa auto-solve.
+- **7.10 auto_color_match**: AE Lumetri "Match" UI-only — fallback histogram-based gain match qua TS sampleFrame.
+- **7.11 scope check**: PNG export rồi parse TS chậm (1-3s/frame) — chấp nhận trade-off để có scope.
+
+---
+
+## PHASE 8 — Finishing + Audit + VFX nặng (~2 tuần, ETA 2026-07-04 → 2026-07-20)
+
+**Mục tiêu:** Hoàn thiện toàn bộ pipeline: render preset đầy đủ (H.264 bitrate, ProRes, PNG/DPX/EXR), audit project health pre-delivery, và wrapper cho VFX nặng (Roto Brush, Content-Aware Fill, Mocha AE). Phase rủi ro cao nhất — nhiều tool là wrapper best-effort vì Adobe không expose API.
+
+### Tool — 12 món (nhiều món UI-bound)
+
+| # | Tool | File generator | Mô tả ngắn | ES3 |
+|---|---|---|---|---|
+| 8.1 | `init_rotobrush` | `trackingGenerators.ts` | Add `ADBE Rotobrush 2` effect — **không tự vẽ stroke** (Adobe không expose) | low (limited) |
+| 8.2 | `set_rotobrush_propagation` | `trackingGenerators.ts` | Set propagation frames + feather | low |
+| 8.3 | `apply_content_aware_fill_workflow` | `effectsGenerators.ts` | Rig mask + mở panel (Generate Fill không có API) | mid (UI-bound) |
+| 8.4 | `apply_mocha_workflow` | `trackingGenerators.ts` | Wrap legacy Mocha AE (free, ship sẵn) | low |
+| 8.5 | `audit_missing_fonts` | `validationGenerators.ts` | Quét `app.fonts.missingOrSubstitutedFonts` toàn project | low |
+| 8.6 | `audit_missing_effects` | `validationGenerators.ts` | Walk layer.effects, flag missing===true | low |
+| 8.7 | `audit_project_health` | `validationGenerators.ts` | Tổng hợp missing footage + fonts + effects + expr lỗi + zero-fps comp | mid |
+| 8.8 | `render_h264_advanced` | `exportGenerators.ts` | H.264 với bitrate target (OM template-based, document custom template creation) | high |
+| 8.9 | `render_prores_4444` | `exportGenerators.ts` | Apple ProRes 422 HQ/4444/4444 XQ (macOS only) | mid |
+| 8.10 | `render_png_sequence_alpha` | `exportGenerators.ts` | PNG sequence + alpha channel | low |
+| 8.11 | `render_dpx_exr` | `exportGenerators.ts` | DPX/EXR cho VFX delivery | mid |
+| 8.12 | `send_to_ame_replace` | `exportGenerators.ts` | Send to AME — **macOS broken** (bugs.md), Windows OK, fallback native renderQueue + log warning | high |
+
+### Skill + Docs Phase 8
+
+| # | Artifact | Path | Trigger / nội dung |
+|---|---|---|---|
+| 8.S1 | Skill `tglt-ae-glossary` | `~/.claude/skills/tglt-ae-glossary/SKILL.md` | "precomp là gì", "easing là gì", "track matte hiểu sao". 1-2 câu tiếng Việt đời thường, không gọi tool |
+| 8.D1 | Docs `ae-to-mogrt-bridge.md` | `SKILL/references/ae-to-mogrt-bridge.md` | Quy trình AE comp → validate → `.mogrt` → Premiere `import_mogrt` chi tiết |
+| 8.D2 | Docs `non-editor-vi.md` | `SKILL/references/non-editor-vi.md` | Bản tiếng Việt đời thường của `SKILL.md` chính (thay jargon bằng từ thông dụng) |
+
+### Tiêu chí xong Phase 8
+
+- [ ] 12 tool ship, smoke test pass (kể cả các món UI-bound — verify rằng tool kích hoạt đúng, docs nói rõ giới hạn)
+- [ ] Audit project có 1 missing font + 1 missing footage → report đúng cả 2
+- [ ] Render H.264 với bitrate target → file size trong ±10% target
+- [ ] PNG sequence 24fps × 2s → đếm 48 file PNG có alpha
+- [ ] ProRes 4444 trên macOS → mở được QuickTime, có alpha
+- [ ] 1 skill + 2 docs reference
+
+### Risk Phase 8 (cao nhất)
+
+- **8.1 Roto Brush**: scripting chỉ apply được effect, KHÔNG vẽ được stroke (Adobe không expose stroke API). Tool = wrapper kích hoạt, docs ghi rõ "đến bước này bạn vẽ stroke trong AE UI".
+- **8.3 Content-Aware Fill**: chỉ mở panel; "Generate Fill Layer" không có scripting API.
+- **8.8 H.264 advanced bitrate**: AE OM templates không expose bitrate qua script — phải tạo template trong AE UI trước, lưu tên, rồi `applyTemplate(name)`. Tool sẽ liệt kê preset có sẵn + docs hướng dẫn user tạo custom template.
+- **8.12 Send to AME macOS**: broken trên AE 2025+ (đã ghi bugs.md). Tool chỉ chạy Win; macOS fallback native renderQueue + log warning rõ ràng.
+
+---
+
+## VERIFICATION CUỐI — 5 kịch bản E2E sau Phase 6-8
+
+### Kịch bản 1 — Style C TVC (PVH workflow)
+User nói: "Làm intro 5 giây cho TVC lò nướng Fuji, logo bay vào với particle ánh kim, kết thúc bằng tagline 'Đẳng cấp nhà bếp Nhật Bản'"
+→ Claude: `tglt-ae-onboarding` → ping → `tglt-ae-motion-recipes` (recipe "logo reveal + particle") → tạo comp 5s → `create_logo_reveal_mogrt` + `apply_cc_particle_world` + `add_text_layer_advanced` + `apply_expression_template` (bounce) → `validate_for_mogrt_export` → `export_as_mogrt` → `mcp__premiere-pro__import_mogrt` track V3 t=0.
+
+### Kịch bản 2 — Animation độc lập (xuất MP4)
+User: "Tạo video 10s đếm số tiền 0 → 1 triệu, font đỏ TGLT, hiệu ứng bụi vàng"
+→ Claude: comp 10s 1920×1080 30fps → `add_text_layer_advanced` + `apply_expression_template` (countdown) → `apply_brand_kit_tglt` → `apply_cc_particle_world` (sparkle) → `render_h264_advanced` ra MP4.
+
+### Kịch bản 3 — VFX (best-effort, có UI step)
+User: "Footage có vật bay qua, muốn dán logo lên vật đó"
+→ Claude: `add_motion_tracker` → in hướng dẫn "bấm Analyze trong AE" → đợi user confirm → `apply_tracker_to_layer` → render.
+
+### Kịch bản 4 — Color finishing
+User: "Cảnh nắng quá, cảnh khác tối, làm đều màu"
+→ Claude: `apply_color_scopes_check` → `auto_color_match` shot-to-shot → `apply_lumetri` finishing → render preview.
+
+### Kịch bản 5 — Audit pre-delivery
+User: "Kiểm tra project trước khi giao khách"
+→ Claude: `audit_project_health` → in bảng missing fonts/effects/footage/expr lỗi → đề xuất fix.
+
+### Định nghĩa "xong" toàn bộ kế hoạch 6-8
+- 5 kịch bản trên chạy được không cần user biết AE
+- AE-MCP đạt ~144 tool, 5 skill TGLT mới cho AE, 8 docs reference tiếng Việt đời thường
+- README + memory `ae-mcp-pipeline-status.md` cập nhật
+
+---
+
+## PLUGIN POLICY (áp dụng Phase 6-8)
+
+**KHÔNG depend** Trapcode Particular / Optical Flares / Saber / Mocha Pro. Mọi tool VFX phải fallback **built-in**:
+- Particle → CC Particle World, CC Particle Systems II
+- Tracking → AE Tracker 2D, Mocha AE (free, ship sẵn)
+- Color match → Lumetri + histogram sampling TS
+- Light wrap → Set Matte III + Glow rig tự build
+
+Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dùng ngay sau khi cài AE.
+
+---
+
 ## RISKS & MITIGATIONS
 
 | Risk | Mitigation |
@@ -387,8 +583,12 @@ Sau khi sửa `generators/*.ts` hoặc `host.jsx`, bắt buộc:
 | Phase 5a — Editor-grade P0 (mask + matte + lumetri + LUT) | 1 ngày | 6.5 ngày |
 | Phase 5b — Editor-grade P1 (ultra key + text animator + stab + audio) | 1.5 ngày | 8 ngày |
 | Phase 5c — Editor-grade P2 (trim/repeater + batch render) | 0.5 ngày | **8.5 ngày** |
+| Phase 6 — Motion Graphics Pro + Premiere bridge (16 tool + 2 skill + 3 docs) | ~2.5 tuần | +2.5 tuần |
+| Phase 7 — VFX Practical + Docs Recipe (14 tool + 2 skill + 3 docs) | ~2.5 tuần | +5 tuần |
+| Phase 8 — Finishing + Audit + VFX nặng (12 tool + 1 skill + 2 docs) | ~2 tuần | **+7 tuần** |
 
-**Tổng: 5-6 ngày** (Phase 0–4) + **3 ngày** Phase 5 = **~8.5 ngày** đạt full editor-grade.
+**Tổng đã ship: 8.5 ngày** (Phase 0–5) đạt editor-grade core 102 tool.
+**Tổng dự kiến: +7 tuần** (Phase 6-8) đạt ~144 tool + non-editor accessible với hệ skill TGLT dedicated cho AE.
 
 ---
 
@@ -403,6 +603,9 @@ Sau khi sửa `generators/*.ts` hoặc `host.jsx`, bắt buộc:
 | 2026-05-22 | Thêm Phase 0 validator | F5: MOGRT có 6 limitation cứng, cần catch trước export |
 | 2026-05-22 | Bắt buộc `app.beginSuppressDialogs()` cho mọi generator | Bridge freeze khi modal pop, learned via "mogrt controller index invalid" warning |
 | 2026-05-22 | Cấm wrap `app.beginUndoGroup` trong generator | host.jsx đã tự wrap; nested endUndoGroup() ăn return value |
+| 2026-05-24 | `time_remap_layer` KHÔNG wipe all keyframes — luôn giữ ≥1 kf alive | Smoke 1 AE 2026: `while(trp.numKeys>0) removeKey()` → property rơi vào "hidden" state, setValueAtTime ném "property or parent property is hidden". Fix: enable + modify 2 default kfs AE auto-tạo (kf1 at inPoint, kf2 at outPoint) thay vì wipe-then-rebuild. Toggle off→on để reset state nếu đã enabled từ run trước. |
+| 2026-05-24 | ExtendScript Property KHÔNG có `setTimeAtKey` — relocate qua addKey+removeKey | Smoke 2 (`time_remap_layer freeze + holdDuration=2`): `trp.setTimeAtKey(2, holdEnd)` ném "Function setTimeAtKey is undefined". AE docs trên adobe.io không list method này; chỉ có addKey(time)/removeKey(idx)/setValueAtKey(idx,val). Fix: addKey(newTime) → setValueAtKey(newIdx, val) → loop scan và removeKey kf cũ ở time gốc (Math.abs(keyTime(k) - oldTime) < 0.0001). |
+| 2026-05-24 | Phase 6 kick-off | Phase 5 (PR #1) merged main, sẵn sàng start Phase 6 từ main. Tool đầu tiên `time_remap_layer` ship 2026-05-24, smoke 5/5 pass (freeze default + freeze custom + reverse + speed_ramp 0.5× + speed_ramp 3× clamp). |
 
 ---
 
@@ -446,3 +649,4 @@ Sau khi sửa `generators/*.ts` hoặc `host.jsx`, bắt buộc:
 | 2026-05-23 | Phase 5 added — editor-grade core (4 gap blocker: mask / lumetri / keying / text animator) sau audit "đủ chưa cho editor pro" | Claude (Opus 4.7 1M) |
 | 2026-05-24 | Phase 5b + 5c verified live (98 → 102 tool) + post-ship modal-dialog audit phát hiện bug #10 (close_project save:true Untitled) + bug #11 (apply_lut standalone:true) — cả 2 fix `f05959d` | Claude (Opus 4.7) |
 | 2026-05-24 | Tiêu chí xong Phase 5 đóng nốt: E2E demo lower_third+mask+lumetri+MOGRT round-trip Premiere PASS; README + 2 skill (`tglt-graphics-mogrt`, `tglt-audio-post`) cập nhật Phase 5a-c pattern + tool count 102 | Claude (Opus 4.7) |
+| 2026-05-24 | **Phase 6-8 PLANNED** — roadmap 7 tuần thêm ~42 tool (102 → ~144) + 5 skill TGLT mới cho AE + 8 docs reference tiếng Việt đời thường. Mục tiêu: user non-editor dựng được video chuyên nghiệp qua đối thoại. Branch `fix/ae-mcp-smoke-bugs` đã merge qua PR #1 (commit `86c6cf3`) — sẵn sàng kick-off Phase 6 từ main. | Claude (Opus 4.7) |

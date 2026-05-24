@@ -1313,6 +1313,29 @@ const TOOLS = [
   },
 
   // ============================================
+  // PHASE 6 — MOTION GRAPHICS PRO
+  // ============================================
+  {
+    name: 'time_remap_layer',
+    description: 'Enable Time Remap on an AV layer (footage/comp) with one of 3 preset modes. `freeze` holds a single source frame (default frame 0) for the layer\'s timeline duration or a shorter `holdDuration`, both keyframes HOLD-interpolated. `reverse` plays the layer backwards over its existing timeline window. `speed_ramp` applies a uniform speed multiplier (>1 fast, <1 slow-mo); end source-time is clamped to source.duration. Returns kfPlan + key count for verification. Use case: Style A showcase freeze on product close-up, Style B reverse for "undo" gag, Style C slow-mo product reveal.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        mode: { type: 'string', enum: ['freeze', 'reverse', 'speed_ramp'], description: 'freeze=hold single frame · reverse=play backwards · speed_ramp=uniform speed multiplier' },
+        freezeTime: { type: 'number', description: 'freeze mode only: source time in seconds to hold (default 0 = first frame); clamped to source.duration' },
+        holdDuration: { type: 'number', description: 'freeze mode only: how long the hold lasts on timeline in seconds (default = full layer duration); clamped to layer outPoint' },
+        speed: { type: 'number', description: 'speed_ramp mode only: multiplier (1.0=normal, 2.0=2× faster, 0.5=half-speed slow-mo). Must be > 0. End kf source-time clamped to source.duration if exceeded.' }
+      },
+      required: ['mode']
+    },
+    generator: generators.generateTimeRemapLayer
+  },
+
+  // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
   // ============================================
   {
