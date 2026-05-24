@@ -1377,6 +1377,24 @@ const TOOLS = [
     },
     generator: generators.generateAddSpeedRamp
   },
+  {
+    name: 'freeze_frame',
+    description: 'Split an AV layer at `freezeAtTime` and insert a freeze-frame segment that holds the frame at that moment for `freezeDuration` seconds. By default (resumeAfter:true) playback resumes from the cut point after the freeze, shifted right by freezeDuration. The result is 3 layer pieces stacked top→bottom: pre-freeze (trimmed original) → freeze (duplicate with Time Remap HOLD) → post-freeze (duplicate, startTime offset by freezeDuration). Refuses layers with Time Remap already enabled or stretch ≠ 100 (would break sourceTime math). Use for "hit moment" emphasis, dramatic pause, freeze-on-product close-up.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        freezeAtTime: { type: 'number', description: 'Comp time in seconds where the freeze begins. Must be strictly inside layer\'s [inPoint, outPoint] range.' },
+        freezeDuration: { type: 'number', description: 'How long the freeze lasts in seconds. Must be > 0.' },
+        resumeAfter: { type: 'boolean', description: 'If true (default), insert a third "post" layer that resumes normal playback from the cut point, shifted right by freezeDuration. If false, only pre + freeze segments are kept (layer ends after freeze).' }
+      },
+      required: ['freezeAtTime', 'freezeDuration']
+    },
+    generator: generators.generateFreezeFrame
+  },
 
   // ============================================
   // TEMPLATE TOOLS (Motion Graphics)

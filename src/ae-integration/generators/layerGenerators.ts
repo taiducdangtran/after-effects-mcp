@@ -920,3 +920,138 @@ export function generateGetShapeInfo(params: {
 
   return script;
 }
+
+// ============================================
+// PHASE 6 — Motion Graphics Pro
+// ============================================
+
+/**
+ * Generate script to insert a freeze-frame segment into an AV layer.
+ *
+ * The layer is split into up to 3 pieces:
+ *   1. Pre-freeze (original, trimmed to outPoint = freezeAtTime)
+ *   2. Freeze segment (duplicate, Time Remap HOLD on source-time-at-freeze
+ *      for freezeDuration seconds)
+ *   3. Post-freeze (duplicate, shifted right by freezeDuration so playback
+ *      resumes from where the original was cut). Skipped if resumeAfter=false.
+ *
+ * Refuses to operate on layers that already have Time Remap enabled — the
+ * sourceTime math for the freeze point assumes a linear 1:1 layer→source
+ * mapping. For pre-remapped layers, use `time_remap_layer` or `add_speed_ramp`
+ * directly.
+ *
+ * Refuses layers with stretch ≠ 100 for the same reason — `layer.stretch`
+ * speeds up/slows down playback, breaking the simple `compTime - startTime`
+ * sourceTime calculation.
+ */
+export function generateFreezeFrame(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  freezeAtTime: number;
+  freezeDuration: number;
+  resumeAfter?: boolean;       // default true
+}): string {
+  if (params.freezeAtTime === undefined) {
+    return 'throw new Error("freezeAtTime required (in comp seconds)");\n';
+  }
+  if (params.freezeDuration === undefined || params.freezeDuration <= 0) {
+    return 'throw new Error("freezeDuration required and must be > 0");\n';
+  }
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  // Guards
+  script += 'if (!(layer instanceof AVLayer)) {\n';
+  script += '  throw new Error("freeze_frame requires an AV layer (footage or composition)");\n';
+  script += '}\n';
+  script += 'if (!layer.source) {\n';
+  script += '  throw new Error("Layer has no source");\n';
+  script += '}\n';
+  script += 'if (layer.timeRemapEnabled) {\n';
+  script += '  throw new Error("freeze_frame refuses layers with Time Remap already enabled. Disable it first or use time_remap_layer/add_speed_ramp to compose freeze + ramp manually.");\n';
+  script += '}\n';
+  script += 'if (Math.abs(layer.stretch - 100) > 0.01) {\n';
+  script += '  throw new Error("freeze_frame refuses layers with stretch ≠ 100 (got " + layer.stretch + "). Reset stretch or use time_remap_layer manually.");\n';
+  script += '}\n';
+
+  script += 'var freezeAt = ' + params.freezeAtTime + ';\n';
+  script += 'var freezeDur = ' + params.freezeDuration + ';\n';
+  script += 'var origStart = layer.startTime;\n';
+  script += 'var origIn = layer.inPoint;\n';
+  script += 'var origOut = layer.outPoint;\n';
+  script += 'var srcDur = layer.source.duration;\n';
+
+  // Range checks: freeze must land strictly inside the layer's playback window
+  script += 'if (freezeAt <= origIn || freezeAt >= origOut) {\n';
+  script += '  throw new Error("freezeAtTime (" + freezeAt + ") must be strictly inside layer range [" + origIn + ", " + origOut + "]");\n';
+  script += '}\n';
+
+  // Source time at freezeAtTime: compTime - startTime (assumes stretch=100, no remap)
+  script += 'var srcAtFreeze = freezeAt - origStart;\n';
+  script += 'if (srcAtFreeze < 0) srcAtFreeze = 0;\n';
+  script += 'if (srcAtFreeze > srcDur) srcAtFreeze = srcDur;\n';
+
+  // STEP 1 — trim original to end at freezeAt
+  script += 'layer.outPoint = freezeAt;\n';
+
+  // STEP 2 — duplicate for freeze segment
+  // Layer.duplicate() inserts the duplicate ABOVE the original. We push it
+  // back down to original.index + 1 so the timeline stack stays intuitive
+  // (pre → freeze → post from top to bottom).
+  script += 'var freezeLayer = layer.duplicate();\n';
+  // freezeLayer initially has same in/out/startTime as the trimmed original.
+  // We want it to start AT freezeAt and last freezeDur.
+  // Important: extending outPoint above the source's natural reach requires
+  // Time Remap to be enabled FIRST (otherwise AE clamps outPoint to
+  // startTime + srcDur). Enable remap, then set in/outPoint.
+  script += 'freezeLayer.startTime = origStart;\n';
+  script += 'freezeLayer.inPoint = freezeAt;\n';
+  // Enable Time Remap on freezeLayer so we can hold a single frame for any
+  // arbitrary length, including past the source's natural duration.
+  script += 'if (freezeLayer.timeRemapEnabled) { freezeLayer.timeRemapEnabled = false; }\n';
+  script += 'freezeLayer.timeRemapEnabled = true;\n';
+  // Now we can extend outPoint freely.
+  script += 'freezeLayer.outPoint = freezeAt + freezeDur;\n';
+  script += 'var freezeTrp = freezeLayer.property("ADBE Time Remapping");\n';
+  // AE auto-creates 2 kfs at the new in/outPoint. Set both to srcAtFreeze with
+  // HOLD interpolation. (Same gotcha as time_remap_layer: never wipe all keys.)
+  script += 'if (freezeTrp.numKeys >= 2) {\n';
+  script += '  freezeTrp.setValueAtKey(1, srcAtFreeze);\n';
+  script += '  freezeTrp.setValueAtKey(2, srcAtFreeze);\n';
+  script += '  freezeTrp.setInterpolationTypeAtKey(1, KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD);\n';
+  script += '  freezeTrp.setInterpolationTypeAtKey(2, KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD);\n';
+  script += '}\n';
+  // Move the freeze layer just below the trimmed original (so stack reads top→bottom: pre, freeze, post).
+  script += 'freezeLayer.moveAfter(layer);\n';
+
+  // STEP 3 — optional resume-after segment
+  script += 'var postLayer = null;\n';
+  const resumeAfter = params.resumeAfter !== false;
+  if (resumeAfter) {
+    script += 'postLayer = layer.duplicate();\n';
+    // postLayer should resume playback so that source-time srcAtFreeze appears
+    // at comp-time (freezeAt + freezeDur). Standard layer formula:
+    //   sourceTime = compTime - startTime
+    // ⇒ startTime = compTime - sourceTime = (freezeAt + freezeDur) - srcAtFreeze
+    //              = origStart + freezeDur
+    script += 'postLayer.startTime = origStart + freezeDur;\n';
+    script += 'postLayer.inPoint = freezeAt + freezeDur;\n';
+    script += 'postLayer.outPoint = origOut + freezeDur;\n';
+    script += 'postLayer.moveAfter(freezeLayer);\n';
+  }
+
+  script += generateResultObject({
+    success: 'true',
+    preLayer: '{ index: layer.index, name: layer.name, inPoint: layer.inPoint, outPoint: layer.outPoint }',
+    freezeLayer: '{ index: freezeLayer.index, name: freezeLayer.name, inPoint: freezeLayer.inPoint, outPoint: freezeLayer.outPoint, sourceTimeFrozen: srcAtFreeze }',
+    postLayer: 'postLayer ? { index: postLayer.index, name: postLayer.name, inPoint: postLayer.inPoint, outPoint: postLayer.outPoint, startTime: postLayer.startTime } : null',
+    resumeAfter: String(resumeAfter)
+  });
+
+  return wrapInUndoGroup(script, 'Freeze Frame');
+}

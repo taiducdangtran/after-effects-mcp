@@ -42,7 +42,8 @@ export {
   generateDeleteLayer,
   generateListLayers,
   generateGetLayerInfo,
-  generateGetShapeInfo
+  generateGetShapeInfo,
+  generateFreezeFrame
 } from './generators/layerGenerators.js';
 
 // Keyframe generators
