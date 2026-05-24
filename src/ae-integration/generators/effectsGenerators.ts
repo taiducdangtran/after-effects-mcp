@@ -820,11 +820,11 @@ export function generateApplyKeylight(params: {
   script += 'var appliedProps = [];\n';
   script += 'var errors = [];\n';
 
-  // Helper: try a flat top-level property first, then walk children of a
-  // named group (e.g. "Screen Matte"). Keylight has BOTH top-level controls
-  // AND sub-grouped controls so the indexed walk like Lumetri/Ultra Key
-  // isn't sufficient — use direct .property(name) for top-level and
-  // .property(groupName).property(childName) for grouped.
+  // Keylight property tree is FLAT — section headers like "Screen Matte"
+  // exist as labels but are NOT PropertyGroups (verified live 2026-05-24).
+  // Children (Clip Black, Clip White, Screen Shrink/Grow, ...) are reachable
+  // directly at top level via keylight.property(name). This matches the
+  // Lumetri pattern from Phase 5a (same Adobe convention).
   const setTop = (propName: string, valueLiteral: string): string => {
     let s = '';
     s += 'try {\n';
@@ -832,21 +832,6 @@ export function generateApplyKeylight(params: {
     s += '  if (!p_) { errors.push("' + escapeString(propName) + ':not-found"); }\n';
     s += '  else { p_.setValue(' + valueLiteral + '); appliedProps.push("' + escapeString(propName) + '"); }\n';
     s += '} catch (e) { errors.push("' + escapeString(propName) + ':" + (e.message || String(e))); }\n';
-    return s;
-  };
-
-  const setGrouped = (groupName: string, propName: string, valueLiteral: string): string => {
-    const key = groupName + '/' + propName;
-    let s = '';
-    s += 'try {\n';
-    s += '  var g_ = keylight.property("' + escapeString(groupName) + '");\n';
-    s += '  if (!g_) { errors.push("' + escapeString(key) + ':no-group"); }\n';
-    s += '  else {\n';
-    s += '    var p_ = g_.property("' + escapeString(propName) + '");\n';
-    s += '    if (!p_) { errors.push("' + escapeString(key) + ':not-found"); }\n';
-    s += '    else { p_.setValue(' + valueLiteral + '); appliedProps.push("' + escapeString(key) + '"); }\n';
-    s += '  }\n';
-    s += '} catch (e) { errors.push("' + escapeString(key) + ':" + (e.message || String(e))); }\n';
     return s;
   };
 
@@ -877,13 +862,15 @@ export function generateApplyKeylight(params: {
 
   if (params.matte) {
     const m = params.matte;
-    if (typeof m.clipBlack === 'number')        script += setGrouped('Screen Matte', 'Clip Black', String(m.clipBlack));
-    if (typeof m.clipWhite === 'number')        script += setGrouped('Screen Matte', 'Clip White', String(m.clipWhite));
-    if (typeof m.clipRollback === 'number')     script += setGrouped('Screen Matte', 'Clip Rollback', String(m.clipRollback));
-    if (typeof m.screenShrinkGrow === 'number') script += setGrouped('Screen Matte', 'Screen Shrink/Grow', String(m.screenShrinkGrow));
-    if (typeof m.screenSoftness === 'number')   script += setGrouped('Screen Matte', 'Screen Softness', String(m.screenSoftness));
-    if (typeof m.screenDespotBlack === 'number') script += setGrouped('Screen Matte', 'Screen Despot Black', String(m.screenDespotBlack));
-    if (typeof m.screenDespotWhite === 'number') script += setGrouped('Screen Matte', 'Screen Despot White', String(m.screenDespotWhite));
+    // FLAT tree: all Screen Matte children are top-level on the Keylight
+    // effect (verified live AE 2026), reachable via keylight.property(name).
+    if (typeof m.clipBlack === 'number')         script += setTop('Clip Black', String(m.clipBlack));
+    if (typeof m.clipWhite === 'number')         script += setTop('Clip White', String(m.clipWhite));
+    if (typeof m.clipRollback === 'number')      script += setTop('Clip Rollback', String(m.clipRollback));
+    if (typeof m.screenShrinkGrow === 'number')  script += setTop('Screen Shrink/Grow', String(m.screenShrinkGrow));
+    if (typeof m.screenSoftness === 'number')    script += setTop('Screen Softness', String(m.screenSoftness));
+    if (typeof m.screenDespotBlack === 'number') script += setTop('Screen Despot Black', String(m.screenDespotBlack));
+    if (typeof m.screenDespotWhite === 'number') script += setTop('Screen Despot White', String(m.screenDespotWhite));
   }
 
   if (params.extras) {
