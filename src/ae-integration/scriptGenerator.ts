@@ -43,7 +43,8 @@ export {
   generateListLayers,
   generateGetLayerInfo,
   generateGetShapeInfo,
-  generateFreezeFrame
+  generateFreezeFrame,
+  generateSet3DLayer
 } from './generators/layerGenerators.js';
 
 // Keyframe generators

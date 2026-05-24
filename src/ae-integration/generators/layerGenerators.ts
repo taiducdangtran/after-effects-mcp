@@ -1055,3 +1055,108 @@ export function generateFreezeFrame(params: {
 
   return wrapInUndoGroup(script, 'Freeze Frame');
 }
+
+/**
+ * Generate script to enable 3D on a layer and optionally set its orientation
+ * + X/Y/Z rotation. Orientation = the "rest" rotation in Euler angles (a
+ * single 3D vector); xRotation/yRotation/zRotation are separate axis-aligned
+ * rotations that stack on top of orientation and can be independently
+ * keyframed. Both are exposed because real workflows use them differently:
+ * orientation for static pose, per-axis rotation for animated spins.
+ *
+ * Camera and Light layers are inherently 3D — calling enable3D=false on them
+ * is rejected. Solid/text/shape/AV layers freely toggle 3D.
+ */
+export function generateSet3DLayer(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  enable3D?: boolean;                            // default true
+  orientation?: [number, number, number];        // degrees [x, y, z]
+  xRotation?: number;                            // degrees
+  yRotation?: number;                            // degrees
+  zRotation?: number;                            // degrees
+}): string {
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  // Camera/Light are intrinsically 3D — refuse enable3D:false on them
+  script += 'var isCamOrLight = (layer instanceof CameraLayer) || (layer instanceof LightLayer);\n';
+
+  const enable3D = params.enable3D !== false;
+  if (!enable3D) {
+    script += 'if (isCamOrLight) {\n';
+    script += '  throw new Error("Cannot disable 3D on a Camera or Light layer — they are inherently 3D");\n';
+    script += '}\n';
+    script += 'layer.threeDLayer = false;\n';
+  } else {
+    // Camera/Light already 3D; AVLayer/TextLayer/ShapeLayer need the toggle.
+    script += 'if (!isCamOrLight) {\n';
+    script += '  layer.threeDLayer = true;\n';
+    script += '}\n';
+  }
+
+  script += 'var changes = [];\n';
+  // 3D rotation properties live INSIDE the Transform group. Top-level
+  // layer.property("ADBE Orientation") returns null because AE only auto-
+  // resolves a small set of common names there (Position, Scale, Opacity).
+  // Walk into the Transform group explicitly.
+  script += 'var tx = layer.property("ADBE Transform Group");\n';
+  script += 'if (!tx) { throw new Error("Transform group not found on layer"); }\n';
+
+  // Orientation (3D Euler vector)
+  if (params.orientation) {
+    script += 'try {\n';
+    script += '  var oriProp = tx.property("ADBE Orientation");\n';
+    script += '  if (oriProp) {\n';
+    script += '    oriProp.setValue(' + arrayToES3(params.orientation) + ');\n';
+    script += '    changes.push("Orientation");\n';
+    script += '  } else { changes.push("Orientation:notFound"); }\n';
+    script += '} catch (e) { changes.push("Orientation:failed " + (e.message||e)); }\n';
+  }
+
+  // Per-axis rotation. matchNames: ADBE Rotate X / Y / Z, inside Transform group.
+  if (params.xRotation !== undefined) {
+    script += 'try {\n';
+    script += '  var xrProp = tx.property("ADBE Rotate X");\n';
+    script += '  if (xrProp) { xrProp.setValue(' + params.xRotation + '); changes.push("X Rotation"); } else { changes.push("X Rotation:notFound"); }\n';
+    script += '} catch (e) { changes.push("X Rotation:failed " + (e.message||e)); }\n';
+  }
+  if (params.yRotation !== undefined) {
+    script += 'try {\n';
+    script += '  var yrProp = tx.property("ADBE Rotate Y");\n';
+    script += '  if (yrProp) { yrProp.setValue(' + params.yRotation + '); changes.push("Y Rotation"); } else { changes.push("Y Rotation:notFound"); }\n';
+    script += '} catch (e) { changes.push("Y Rotation:failed " + (e.message||e)); }\n';
+  }
+  if (params.zRotation !== undefined) {
+    script += 'try {\n';
+    script += '  var zrProp = tx.property("ADBE Rotate Z");\n';
+    script += '  if (zrProp) { zrProp.setValue(' + params.zRotation + '); changes.push("Z Rotation"); } else { changes.push("Z Rotation:notFound"); }\n';
+    script += '} catch (e) { changes.push("Z Rotation:failed " + (e.message||e)); }\n';
+  }
+
+  // Read back final state for verification.
+  script += 'var finalOri = null, finalXR = null, finalYR = null, finalZR = null;\n';
+  script += 'try { finalOri = tx.property("ADBE Orientation").value; } catch (e) {}\n';
+  script += 'try { finalXR = tx.property("ADBE Rotate X").value; } catch (e) {}\n';
+  script += 'try { finalYR = tx.property("ADBE Rotate Y").value; } catch (e) {}\n';
+  script += 'try { finalZR = tx.property("ADBE Rotate Z").value; } catch (e) {}\n';
+
+  script += generateResultObject({
+    success: 'true',
+    layerName: 'layer.name',
+    layerIndex: 'layer.index',
+    is3D: 'layer.threeDLayer',
+    isCameraOrLight: 'isCamOrLight',
+    changes: 'changes',
+    orientation: 'finalOri',
+    xRotation: 'finalXR',
+    yRotation: 'finalYR',
+    zRotation: 'finalZR'
+  });
+
+  return wrapInUndoGroup(script, 'Set 3D Layer');
+}

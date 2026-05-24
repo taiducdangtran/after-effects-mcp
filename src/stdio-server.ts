@@ -1395,6 +1395,25 @@ const TOOLS = [
     },
     generator: generators.generateFreezeFrame
   },
+  {
+    name: 'set_3d_layer',
+    description: 'Enable/disable 3D on a layer and set orientation + per-axis (X/Y/Z) rotation. Orientation is a 3D Euler vector [x,y,z] in degrees representing the layer\'s rest pose; xRotation/yRotation/zRotation are separate axis-aligned rotations stacked on top of orientation (independently keyframable). Most static 3D poses use orientation; animated spins use per-axis rotation. Camera/Light layers are intrinsically 3D — enable3D:false is rejected on them. enable3D defaults to true; pass false to disable 3D on solid/text/shape/AV layers.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        enable3D: { type: 'boolean', description: 'Toggle 3D layer flag. Default true. Rejected if false on Camera/Light layers.' },
+        orientation: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: '3D Euler rotation [x, y, z] in degrees (rest pose).' },
+        xRotation: { type: 'number', description: 'X-axis rotation in degrees (stacks on orientation).' },
+        yRotation: { type: 'number', description: 'Y-axis rotation in degrees.' },
+        zRotation: { type: 'number', description: 'Z-axis rotation in degrees.' }
+      }
+    },
+    generator: generators.generateSet3DLayer
+  },
 
   // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
