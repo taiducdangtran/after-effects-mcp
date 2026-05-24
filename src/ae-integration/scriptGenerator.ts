@@ -44,7 +44,8 @@ export {
   generateGetLayerInfo,
   generateGetShapeInfo,
   generateFreezeFrame,
-  generateSet3DLayer
+  generateSet3DLayer,
+  generateSetCameraDepthOfField
 } from './generators/layerGenerators.js';
 
 // Keyframe generators

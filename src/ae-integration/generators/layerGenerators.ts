@@ -1160,3 +1160,97 @@ export function generateSet3DLayer(params: {
 
   return wrapInUndoGroup(script, 'Set 3D Layer');
 }
+
+/**
+ * Generate script to set Depth of Field properties on a Camera layer.
+ *
+ * DOF needs 4 things to actually affect render:
+ *   1. Camera Options > Depth of Field = ON (the toggle)
+ *   2. Focus Distance set to the plane in focus (default AE = 1000)
+ *   3. Aperture > 0 (larger = more blur, like a real lens)
+ *   4. Blur Level (% of theoretical blur to render, default 100)
+ *
+ * Plus a 3D layer in the comp at a different Z-depth than the focus plane,
+ * otherwise nothing visibly blurs. This tool sets the camera-side config
+ * only — the caller is responsible for having 3D content at appropriate
+ * depth.
+ *
+ * Refuses non-camera layers; everything lives inside "ADBE Camera Options
+ * Group". The Depth of Field toggle is a 1-D number (0=off, 1=on), not a
+ * boolean property.
+ */
+export function generateSetCameraDepthOfField(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  dofEnabled?: boolean;     // default true
+  focusDistance?: number;   // pixels (AE-camera-space units)
+  aperture?: number;        // pixels (lens aperture diameter)
+  blurLevel?: number;       // 0..100, % of theoretical blur to render
+}): string {
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'if (!(layer instanceof CameraLayer)) {\n';
+  script += '  throw new Error("set_camera_depth_of_field requires a Camera layer. Got: " + (layer ? layer.constructor.name : "null"));\n';
+  script += '}\n';
+
+  script += 'var camOpts = layer.property("ADBE Camera Options Group");\n';
+  script += 'if (!camOpts) {\n';
+  script += '  throw new Error("Camera Options group not found on camera layer");\n';
+  script += '}\n';
+
+  script += 'var changes = [];\n';
+
+  // Toggle DOF (Camera Options > Depth of Field is a number prop: 1=on, 0=off)
+  const dofEnabled = params.dofEnabled !== false;
+  script += 'try {\n';
+  script += '  var dofProp = camOpts.property("ADBE Camera Depth of Field");\n';
+  script += '  if (dofProp) {\n';
+  script += '    dofProp.setValue(' + (dofEnabled ? 1 : 0) + ');\n';
+  script += '    changes.push("Depth of Field:' + (dofEnabled ? 'on' : 'off') + '");\n';
+  script += '  } else { changes.push("Depth of Field:notFound"); }\n';
+  script += '} catch (e) { changes.push("Depth of Field:failed " + (e.message||e)); }\n';
+
+  if (params.focusDistance !== undefined) {
+    script += 'try {\n';
+    script += '  var fdProp = camOpts.property("ADBE Camera Focus Distance");\n';
+    script += '  if (fdProp) { fdProp.setValue(' + params.focusDistance + '); changes.push("Focus Distance"); } else { changes.push("Focus Distance:notFound"); }\n';
+    script += '} catch (e) { changes.push("Focus Distance:failed " + (e.message||e)); }\n';
+  }
+  if (params.aperture !== undefined) {
+    script += 'try {\n';
+    script += '  var apProp = camOpts.property("ADBE Camera Aperture");\n';
+    script += '  if (apProp) { apProp.setValue(' + params.aperture + '); changes.push("Aperture"); } else { changes.push("Aperture:notFound"); }\n';
+    script += '} catch (e) { changes.push("Aperture:failed " + (e.message||e)); }\n';
+  }
+  if (params.blurLevel !== undefined) {
+    script += 'try {\n';
+    script += '  var blProp = camOpts.property("ADBE Camera Blur Level");\n';
+    script += '  if (blProp) { blProp.setValue(' + params.blurLevel + '); changes.push("Blur Level"); } else { changes.push("Blur Level:notFound"); }\n';
+    script += '} catch (e) { changes.push("Blur Level:failed " + (e.message||e)); }\n';
+  }
+
+  // Read back final state
+  script += 'var finalDof = null, finalFD = null, finalAp = null, finalBL = null;\n';
+  script += 'try { finalDof = camOpts.property("ADBE Camera Depth of Field").value; } catch (e) {}\n';
+  script += 'try { finalFD = camOpts.property("ADBE Camera Focus Distance").value; } catch (e) {}\n';
+  script += 'try { finalAp = camOpts.property("ADBE Camera Aperture").value; } catch (e) {}\n';
+  script += 'try { finalBL = camOpts.property("ADBE Camera Blur Level").value; } catch (e) {}\n';
+
+  script += generateResultObject({
+    success: 'true',
+    layerName: 'layer.name',
+    layerIndex: 'layer.index',
+    changes: 'changes',
+    dofEnabled: 'finalDof === 1',
+    focusDistance: 'finalFD',
+    aperture: 'finalAp',
+    blurLevel: 'finalBL'
+  });
+
+  return wrapInUndoGroup(script, 'Set Camera Depth of Field');
+}

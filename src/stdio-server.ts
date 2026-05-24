@@ -1414,6 +1414,24 @@ const TOOLS = [
     },
     generator: generators.generateSet3DLayer
   },
+  {
+    name: 'set_camera_depth_of_field',
+    description: 'Set Depth of Field properties on a Camera layer (Camera Options group): enable DOF toggle, Focus Distance, Aperture, Blur Level. DOF only renders blur if (a) the toggle is on, (b) aperture > 0, (c) at least one 3D layer in the comp sits at a Z-depth different from focusDistance. Refuses non-camera layers. Defaults: dofEnabled=true; other params unchanged unless passed. Use for cinematic shallow-DOF look on Style C TVC.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        dofEnabled: { type: 'boolean', description: 'Toggle Depth of Field on/off (default true). Camera Options > Depth of Field is a 1=on/0=off number prop.' },
+        focusDistance: { type: 'number', description: 'AE-camera-space distance to the focus plane (default AE = 1000). Layers at this Z stay sharp; further-away layers blur proportionally to aperture.' },
+        aperture: { type: 'number', description: 'Lens aperture diameter (default AE ≈ 20). Larger = more blur. Real-world: F-stop smaller means aperture larger; AE uses absolute size.' },
+        blurLevel: { type: 'number', description: '0..100, % of theoretical blur actually rendered (default AE = 100). Lower for subtle DOF without huge render cost.' }
+      }
+    },
+    generator: generators.generateSetCameraDepthOfField
+  },
 
   // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
