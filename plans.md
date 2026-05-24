@@ -15,16 +15,16 @@
 | Phase | Trạng thái | Tool đã build | Commit | Ghi chú |
 |---|---|---:|---|---|
 | **Phase 0** — Validator + EG foundation | ✅ **DONE** 2026-05-22 | 3/3 | `6362d2b` | All 3 tool verified E2E trên AE 26.2.1x2 |
-| **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` + _(pending)_ | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
-| **Phase 2** — Asset library integration | ✅ **DONE** 2026-05-23 | 6/6 | _(pending)_ | 3 core + 3 conditional generator. Conditional ban đầu defer (audit ≥80% mogrtOnly), nay đã build all để đạt full coverage TGLT-brand default |
-| **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | _(pending)_ | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
+| **Phase 1** — Core export pipeline | ✅ **DONE** 2026-05-23 | 4/4 | `c28d5b0` | All 4 verified live (AE 26.2.1x2). Lossless render 1.04MB MOV, 18 OM + 6 RS templates enumerated, MOGRT round-trip → Premiere import OK |
+| **Phase 2** — Asset library integration | ✅ **DONE** 2026-05-23 | 6/6 | (folded into branch) | 3 core + 3 conditional generator. Conditional ban đầu defer (audit ≥80% mogrtOnly), nay đã build all để đạt full coverage TGLT-brand default |
+| **Phase 3** — Brand kit + Premiere-aware | ✅ **DONE** 2026-05-23 | 4/4 (+1 utility) | `b88e4ed` + `90c7bc3` | brand-kit JSON at ~/tglt-brand-kit.json, 4 tool verified live; font-probe rewritten to use `app.fonts.missingOrSubstitutedFonts` after roundtrip false-positive |
 | **Phase 4** — Skill TGLT integration | ✅ **DONE** 2026-05-23 | 3/3 | `a001b16` + premiere `0620a86` | Extended tglt-graphics-mogrt + tạo tglt-ae-from-idea + ae-mcp-pipeline-status memory + arithmetic typo fix from meta-test |
-| **Phase 2.5** — Template card generators (fill audit gaps) | ✅ **DONE** 2026-05-23 | 2/2 | _(pending)_ | `create_end_card_mogrt` + `create_logo_reveal_mogrt` — close `end_card` & `logo_reveal` gaps audit found |
+| **Phase 2.5** — Template card generators (fill audit gaps) | ✅ **DONE** 2026-05-23 | 2/2 | `586f823` + `8b2edc0` | `create_end_card_mogrt` + `create_logo_reveal_mogrt` — close `end_card` & `logo_reveal` gaps audit found |
 | **Phase 2.6** — Generator v2 (lower_third / callout / infographic_bar) | ✅ **DONE** 2026-05-23 | 3/3 | `cb7b1ea` | `create_lower_third_v2` + `create_callout_v2` + `create_infographic_bar` — bản nâng cấp brand-aware |
 | **Phase 5a** — Editor-grade P0 (mask / track matte / Lumetri) | ✅ **DONE** 2026-05-23 | 3/3 | `1102c72` | Smoke verified live AE 26.2.1: add_mask rect+ellipse+feather, set_track_matte ALPHA matte-source detect đúng, apply_lumetri 13/13 props OK. 3 bug fix giữa chừng (xem decision log) |
 | **Phase 5b** — Editor-grade P1 (keylight + warp stabilizer + text animator range + audio ducking) | ✅ **DONE** 2026-05-24 | 5/5 | `ab01397` + `caee42d` + `5b01604` | Smoke verified live AE 2026 5/5. **3 bug fix giữa chừng:** (a) Ultra Key đổi → Keylight vì AE 2026 KHÔNG có Ultra Key (Premiere-only); (b) Warp Stabilizer matchName là `ADBE SubspaceStabilizer` không phải `ADBE Warp Stabilizer VFX`; (c) Keylight "Screen Matte" là flat header KHÔNG phải PropertyGroup — matte children top-level như Lumetri. Final result: 11/11 props apply OK (5 top-level + 6 matte). |
-| **Phase 5c** — Editor-grade P2 (trim paths + repeater + render batch + LUT prep) | ✅ **DONE** 2026-05-24 | 4/4 | _(pending)_ | Smoke verified live AE 2026 4/4. trim_paths 4/4 props + animate, repeater 7/7 props, render_queue_batch 2/2 outputs (Lossless 1.2MB + H264 13KB, 1.2s), apply_lut best-effort prep (AE hard-limit documented: ExtendScript không load được .cube LUT — manual UI step required). |
-| **Tổng tool MCP** | | **102** (98 \+ 4 P5c: `add_shape_trim_paths` / `add_shape_repeater` / `render_queue_batch` / `apply_lut`) | 🎯 Phase 5 COMPLETE — cover ~95% việc editor TGLT hằng ngày | Verified |
+| **Phase 5c** — Editor-grade P2 (trim paths + repeater + render batch + LUT prep) | ✅ **DONE** 2026-05-24 | 4/4 | `58ba092` + bug-fix `f05959d` | Smoke verified live AE 2026 4/4. trim_paths 4/4 props + animate, repeater 7/7 props, render_queue_batch 2/2 outputs (Lossless 1.2MB + H264 13KB, 1.2s), apply_lut best-effort prep (AE hard-limit documented: ExtendScript không load được .cube LUT — manual UI step required). Post-ship audit phát hiện 2 modal-dialog leak (#10 close_project, #11 apply_lut standalone) — fix `f05959d` đóng cả 2. |
+| **Tổng tool MCP** | | **102** (98 + 4 P5c: `add_shape_trim_paths` / `add_shape_repeater` / `render_queue_batch` / `apply_lut`) | 🎯 Phase 5 COMPLETE — cover ~95% việc editor TGLT hằng ngày | Verified |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho Phase 1 export MOGRT.
 
@@ -321,11 +321,13 @@ Cộng thêm 6 gap "vừa" (tracking/stabilize, audio, shape advanced, 3D, rende
 ### Tiêu chí xong Phase 5
 
 - [x] **5a.1–5a.3** verified E2E trên AE 26.2.1 (2026-05-23): add_mask rect+ellipse+feather, set_track_matte ALPHA, apply_lumetri 13 prop full payload
-- [x] **5b.1–5b.5** CODE-COMPLETE (2026-05-24): 5 generator + 5 stdio-server registration, `tsc` clean. Smoke pending (AE chưa chạy lúc build).
-- [ ] **5a.4** apply_lut — deferred Phase 5c (Phase 5b giữ scope visual + audio thay vì thêm LUT)
-- [ ] Có ít nhất 1 use case end-to-end: tạo lower-third → add_mask (feather 20px) → apply_lumetri (creative look) → export MOGRT → import Premiere round-trip OK
-- [ ] Documentation: README cập nhật tool count (93 → 98 sau 5b, → ~101 sau 5c); skill `tglt-graphics-mogrt` link tới mask + lumetri pattern; skill `tglt-audio-post` link tới audio ducking pattern
-- [x] Branch `fix/ae-mcp-smoke-bugs` Phase 5a đã push (commit 1102c72). Phase 5b commit pending sau khi smoke verified.
+- [x] **5b.1–5b.5** VERIFIED LIVE (2026-05-24): 5/5 smoke trên AE 2026 — keylight 11 props, warp stab 4 props (async), text animator 2 props + autoStagger + range, audio levels mono+stereo, audio ducking 4-key envelope. 3 bug fix giữa chừng đã đóng (commits `caee42d` + `5b01604`).
+- [x] **5a.4** apply_lut — DONE Phase 5c (commit `58ba092` + bug-fix `f05959d` cho standalone retire)
+- [x] **E2E demo** (verified 2026-05-24): `create_lower_third_v2(autoExport:false)` → `add_mask(feather:20)` → `apply_lumetri(10 props: basic+creative+vignette)` → `export_as_mogrt(67.9KB)` → `mcp__premiere-pro__import_mogrt` trên SANDBOX sequence Premiere 26.2.2 → clip "TGLT E2E LowerThird Final" xuất hiện đúng V5, 4.988s. Round-trip MOGRT valid, cleanup xong.
+- [x] **README** cập nhật tool count 70+ → 100+ (102 chính xác, Phase 5c May 2026), thêm 4 section mới: MOGRT Export Pipeline, TGLT Brand-Aware Generators, Editor-Grade Effects, breakdown sub-category.
+- [x] **Skill `tglt-graphics-mogrt`** thêm "Editor-grade polish" section với 3 pattern verified live (soft-edge lower-third, brand-tone color polish, track matte reveal) + 2 shape filter pattern (stroke draw-on, radial repeater) + E2E demo record. Tool count cập nhật 14 → 102.
+- [x] **Skill `tglt-audio-post`** thêm "AE-side audio" section với 2 ducking pattern (`apply_audio_ducking` auto envelope, `set_audio_levels_keyframes` mono/stereo manual) + ranh giới sử dụng AE vs Premiere.
+- [x] Branch `fix/ae-mcp-smoke-bugs` Phase 5a-c đã push (commits `1102c72` → `5b01604` → `58ba092`). Bug fix #10/#11 commit `f05959d` local — chờ push khi merge.
 
 ### Reload workflow nhắc lại (từ memory)
 
@@ -442,3 +444,5 @@ Sau khi sửa `generators/*.ts` hoặc `host.jsx`, bắt buộc:
 |---|---|---|
 | 2026-05-22 | Plan v1 created from deep research findings | Claude (Opus 4.7) |
 | 2026-05-23 | Phase 5 added — editor-grade core (4 gap blocker: mask / lumetri / keying / text animator) sau audit "đủ chưa cho editor pro" | Claude (Opus 4.7 1M) |
+| 2026-05-24 | Phase 5b + 5c verified live (98 → 102 tool) + post-ship modal-dialog audit phát hiện bug #10 (close_project save:true Untitled) + bug #11 (apply_lut standalone:true) — cả 2 fix `f05959d` | Claude (Opus 4.7) |
+| 2026-05-24 | Tiêu chí xong Phase 5 đóng nốt: E2E demo lower_third+mask+lumetri+MOGRT round-trip Premiere PASS; README + 2 skill (`tglt-graphics-mogrt`, `tglt-audio-post`) cập nhật Phase 5a-c pattern + tool count 102 | Claude (Opus 4.7) |
