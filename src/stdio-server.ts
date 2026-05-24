@@ -1495,6 +1495,60 @@ const TOOLS = [
     },
     generator: generators.generateAddMogrtDropdownControl
   },
+  {
+    name: 'add_mogrt_slider_range',
+    description: 'Add a Slider Control (Expression Controls effect) to a layer with an optional initialValue, optionally expose to Essential Graphics for MOGRT editing. NOTE: MOGRT min/max range (the editable range Premiere shows) has no ExtendScript API — must be set in AE\'s Essential Graphics panel via right-click → Edit Properties. AE-wide default range is -10000..10000.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        effectName: { type: 'string', description: 'Optional rename of the effect in AE timeline.' },
+        initialValue: { type: 'number', description: 'Initial slider value. Default 0.' },
+        exposeToEssentialGraphics: { type: 'boolean', description: 'Auto-expose the slider to EG panel. Default true.' },
+        egDisplayName: { type: 'string', description: 'Display name in EG panel.' }
+      }
+    },
+    generator: generators.generateAddMogrtSliderRange
+  },
+  {
+    name: 'add_mogrt_color_picker',
+    description: 'Add a Color Control (Expression Controls effect) to a layer with an optional initial color (RGB in 0..1 range), optionally expose to Essential Graphics. The Premiere MOGRT editor will see a color picker. AE Color Control returns a 4-element RGBA array on read; alpha is implied 1.0.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        effectName: { type: 'string', description: 'Optional rename.' },
+        color: { type: 'object', properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } }, description: 'Initial color in 0..1 range. Default AE = red [1, 0, 0].' },
+        exposeToEssentialGraphics: { type: 'boolean', description: 'Auto-expose to EG panel. Default true.' },
+        egDisplayName: { type: 'string', description: 'Display name in EG panel.' }
+      }
+    },
+    generator: generators.generateAddMogrtColorPicker
+  },
+  {
+    name: 'add_mogrt_checkbox',
+    description: 'Add a Checkbox Control (Expression Controls effect) to a layer with an optional initial state, optionally expose to Essential Graphics. Premiere MOGRT editor sees a checkbox. AE represents the toggle internally as a 0/1 number (no real boolean type for Expression Controls).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        effectName: { type: 'string', description: 'Optional rename.' },
+        checked: { type: 'boolean', description: 'Initial checkbox state. Default unchecked (0).' },
+        exposeToEssentialGraphics: { type: 'boolean', description: 'Auto-expose to EG panel. Default true.' },
+        egDisplayName: { type: 'string', description: 'Display name in EG panel.' }
+      }
+    },
+    generator: generators.generateAddMogrtCheckbox
+  },
 
   // ============================================
   // TEMPLATE TOOLS (Motion Graphics)

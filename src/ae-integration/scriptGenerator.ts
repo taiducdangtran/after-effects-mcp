@@ -157,7 +157,10 @@ export {
   generateValidateForMogrtExport,
   generateInspectEssentialGraphicsPanel,
   generateAddPropertyToEssentialGraphics,
-  generateAddMogrtDropdownControl
+  generateAddMogrtDropdownControl,
+  generateAddMogrtSliderRange,
+  generateAddMogrtColorPicker,
+  generateAddMogrtCheckbox
 } from './generators/validationGenerators.js';
 
 // Export pipeline generators (Phase 1 + Phase 5c batch render)

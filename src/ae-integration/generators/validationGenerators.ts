@@ -572,3 +572,189 @@ export function generateAddMogrtDropdownControl(params: {
 
   return script;
 }
+
+/**
+ * Shared scaffold for "single-property" Expression Controls (Slider/Color/
+ * Checkbox). Unlike Dropdown, these don't use setPropertyParameters — adding
+ * the effect via effects.addProperty(matchName) directly produces a usable
+ * single-property effect, so refs stay valid through the lifecycle (except
+ * addToMotionGraphicsTemplate which still invalidates the comp).
+ *
+ * Caller supplies:
+ *   - effectMatchName: the AE matchName (e.g. "ADBE Slider Control")
+ *   - propertyIndex: which property of the effect carries the value (1 for all
+ *     Expression Controls so far)
+ *   - valueLiteral: ES3 code that, when interpolated into the script, becomes
+ *     the value passed to setValue() — e.g. "42" or "[1, 0, 0]" or "1"
+ *   - propLabel: a short label used in result.propValue, e.g. "slider"
+ */
+function generateSinglePropertyExpressionControl(
+  scriptParams: {
+    compId?: number; compName?: string;
+    layerIndex?: number; layerName?: string;
+    effectName?: string;
+    exposeToEssentialGraphics?: boolean;
+    egDisplayName?: string;
+  },
+  effectMatchName: string,
+  toolName: string,
+  valueLiteral: string | null,
+  propLabel: string
+): string {
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(scriptParams.compId, scriptParams.compName);
+  script += generateLayerAccess('comp', scriptParams.layerIndex, scriptParams.layerName);
+
+  script += 'var dbgStep = "add-effect";\n';
+  script += 'try {\n';
+  script += 'var effects = layer.property("ADBE Effect Parade");\n';
+  script += 'if (!effects) throw new Error("Layer has no Effect Parade");\n';
+  script += 'var fx = effects.addProperty("' + escapeString(effectMatchName) + '");\n';
+  script += 'if (!fx) throw new Error("Failed to add ' + escapeString(effectMatchName) + ' — matchName wrong or AE too old?");\n';
+
+  if (scriptParams.effectName) {
+    script += 'dbgStep = "rename-effect";\n';
+    script += 'try { fx.name = "' + escapeString(scriptParams.effectName) + '"; } catch (e) {}\n';
+  }
+
+  // Property #1 is the value
+  script += 'dbgStep = "get-value-prop";\n';
+  script += 'var valProp = fx.property(1);\n';
+  script += 'if (!valProp) throw new Error("Effect first property not found");\n';
+
+  if (valueLiteral !== null) {
+    script += 'dbgStep = "setValue";\n';
+    script += 'try { valProp.setValue(' + valueLiteral + '); } catch (e) {}\n';
+  }
+
+  // Snapshot before EG expose (which invalidates refs)
+  script += 'dbgStep = "snapshot-values";\n';
+  script += 'var snapName = layer.name;\n';
+  script += 'var snapIndex = layer.index;\n';
+  script += 'var snapEffectName = fx.name;\n';
+  script += 'var snapEffectMatchName = fx.matchName;\n';
+  script += 'var snapValue = null;\n';
+  script += 'try { snapValue = valProp.value; } catch (e) {}\n';
+
+  const exposeToEG = scriptParams.exposeToEssentialGraphics !== false;
+  if (exposeToEG) {
+    script += 'dbgStep = "addToMotionGraphicsTemplate";\n';
+    script += 'var exposedOk = false;\n';
+    script += 'var egCompId = comp.id;\n';
+    script += 'try { exposedOk = valProp.addToMotionGraphicsTemplate(comp); } catch (e) {}\n';
+    if (scriptParams.egDisplayName) {
+      script += 'try {\n';
+      script += '  var compAfter = app.project.itemByID(egCompId);\n';
+      script += '  if (compAfter && exposedOk) {\n';
+      script += '    var n2 = compAfter.motionGraphicsTemplateControllerCount;\n';
+      script += '    try { compAfter.setMotionGraphicsControllerName(n2, "' + escapeString(scriptParams.egDisplayName) + '"); } catch (e) {}\n';
+      script += '  }\n';
+      script += '} catch (e) {}\n';
+    }
+    script += 'var egCountAfter = 0;\n';
+    script += 'try {\n';
+    script += '  var compFinal = app.project.itemByID(egCompId);\n';
+    script += '  if (compFinal) egCountAfter = compFinal.motionGraphicsTemplateControllerCount;\n';
+    script += '} catch (e) {}\n';
+  } else {
+    script += 'var exposedOk = false;\n';
+    script += 'var egCountAfter = comp.motionGraphicsTemplateControllerCount;\n';
+  }
+
+  script += '} catch (e) {\n';
+  script += '  throw new Error("[' + toolName + ' step:" + dbgStep + "] " + (e.message || e));\n';
+  script += '}\n';
+
+  script += 'var result = {};\n';
+  script += 'result.success = true;\n';
+  script += 'result.layerName = snapName;\n';
+  script += 'result.layerIndex = snapIndex;\n';
+  script += 'result.effectName = snapEffectName;\n';
+  script += 'result.effectMatchName = snapEffectMatchName;\n';
+  script += 'result["' + escapeString(propLabel) + 'Value"] = snapValue;\n';
+  script += 'result.exposedToEG = ' + (exposeToEG ? 'exposedOk' : 'false') + ';\n';
+  script += 'result.egControllerCount = egCountAfter;\n';
+  script += 'result;\n';
+
+  return script;
+}
+
+/**
+ * Add a Slider Control to a layer. Slider value is a single number with
+ * default AE-wide range -10000..10000. The MOGRT min/max range (the editable
+ * range shown to the Premiere editor) must be set in AE's Essential Graphics
+ * panel Edit Properties dialog — there is no ExtendScript API for it.
+ */
+export function generateAddMogrtSliderRange(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  effectName?: string;
+  initialValue?: number;
+  exposeToEssentialGraphics?: boolean;
+  egDisplayName?: string;
+}): string {
+  const valueLiteral = params.initialValue !== undefined ? String(params.initialValue) : null;
+  return generateSinglePropertyExpressionControl(
+    params,
+    'ADBE Slider Control',
+    'add_mogrt_slider_range',
+    valueLiteral,
+    'slider'
+  );
+}
+
+/**
+ * Add a Color Control to a layer. Color value is an [r, g, b] array in 0..1
+ * range (alpha is implied 1.0). AE will fall back to opaque color even if
+ * a 4-element array is passed.
+ */
+export function generateAddMogrtColorPicker(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  effectName?: string;
+  color?: { r: number; g: number; b: number };
+  exposeToEssentialGraphics?: boolean;
+  egDisplayName?: string;
+}): string {
+  let valueLiteral: string | null = null;
+  if (params.color) {
+    valueLiteral = '[' + params.color.r + ', ' + params.color.g + ', ' + params.color.b + ']';
+  }
+  return generateSinglePropertyExpressionControl(
+    params,
+    'ADBE Color Control',
+    'add_mogrt_color_picker',
+    valueLiteral,
+    'color'
+  );
+}
+
+/**
+ * Add a Checkbox Control to a layer. Value is a number: 1 = checked, 0 =
+ * unchecked. AE doesn't have a real boolean property type for expression
+ * controls — the checkbox just toggles a 0/1 number.
+ */
+export function generateAddMogrtCheckbox(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  effectName?: string;
+  checked?: boolean;
+  exposeToEssentialGraphics?: boolean;
+  egDisplayName?: string;
+}): string {
+  const valueLiteral = params.checked !== undefined ? (params.checked ? '1' : '0') : null;
+  return generateSinglePropertyExpressionControl(
+    params,
+    'ADBE Checkbox Control',
+    'add_mogrt_checkbox',
+    valueLiteral,
+    'checkbox'
+  );
+}
