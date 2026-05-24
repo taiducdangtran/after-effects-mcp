@@ -1037,8 +1037,8 @@ const TOOLS = [
   // PHASE 5b — EDITOR-GRADE P1
   // ============================================
   {
-    name: 'apply_ultra_key',
-    description: 'Apply Ultra Key (ADBE Ultra2 Key) chroma keyer — primarily for Style C green-screen product shots. Pass keyColor as {r,g,b} (0..1) to pick the key color, setting=DEFAULT/RELAXED/AGGRESSIVE for matte calculation, output=COMPOSITE/ALPHA_CHANNEL/COLOR_CHANNEL for preview mode. Matte cleanup via matteShrinkGrow (-100..+100) + matteSoften (0..100). `extras` map allows poking any sub-property by name. Fault-tolerant per setter.',
+    name: 'apply_keylight',
+    description: 'Apply Keylight (Foundry plugin, AE-bundled) chroma keyer for Style C green-screen product shots. Display name "Keylight (1.2)", matchName "Keylight 906". Common preset: keyColor={r:0,g:1,b:0}, screenGain=100, screenBalance=50, view=FINAL_RESULT, matte={clipBlack:10, clipWhite:90, screenShrinkGrow:-1, screenSoftness:1}. Note: AE does NOT have Ultra Key (that\'s Premiere-only) — Keylight is the AE keyer and gives a better matte for hair/translucents.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1048,26 +1048,36 @@ const TOOLS = [
         layerName: { type: 'string' },
         keyColor: {
           type: 'object',
-          description: 'Chroma key color in 0..1 RGB (e.g. green screen ≈ {r:0,g:1,b:0})',
+          description: 'Screen Colour — chroma key color in 0..1 RGB (e.g. green screen ≈ {r:0,g:1,b:0})',
           properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } }
         },
-        setting: { type: 'string', enum: ['DEFAULT', 'RELAXED', 'AGGRESSIVE'] },
-        output: { type: 'string', enum: ['COMPOSITE', 'ALPHA_CHANNEL', 'COLOR_CHANNEL'] },
-        matteShrinkGrow: { type: 'number', description: 'Choke matte, -100..+100' },
-        matteSoften: { type: 'number', description: 'Soften matte edges, 0..100' },
-        matteContrast: { type: 'number', description: '0..100' },
-        transparency: { type: 'number', description: '0..100' },
-        highlight: { type: 'number', description: '0..100' },
-        shadow: { type: 'number', description: '0..100' },
-        spillSuppression: { type: 'number', description: '0..100' },
+        screenGain: { type: 'number', description: '0..200, default 100 — overall matte strength' },
+        screenBalance: { type: 'number', description: '0..100, default 50 — colour-channel balance' },
+        despillBias: { type: 'object', properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } } },
+        alphaBias: { type: 'object', properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } } },
+        view: { type: 'string', enum: ['FINAL_RESULT', 'SOURCE', 'SOURCE_ALPHA', 'CORRECTED_SOURCE', 'CORRECTED_SOURCE_ALPHA', 'COLOUR_CORRECTION_EDGES', 'SCREEN_MATTE', 'INSIDE_MASK', 'OUTSIDE_MASK', 'COMBINED_MATTE', 'STATUS'] },
+        screenPreBlur: { type: 'number', description: '0..10' },
+        matte: {
+          type: 'object',
+          description: 'Screen Matte sub-group cleanup controls',
+          properties: {
+            clipBlack: { type: 'number', description: '0..100' },
+            clipWhite: { type: 'number', description: '0..100' },
+            clipRollback: { type: 'number', description: '0..100' },
+            screenShrinkGrow: { type: 'number', description: '-10..+10' },
+            screenSoftness: { type: 'number', description: '0..10' },
+            screenDespotBlack: { type: 'number', description: '0..10' },
+            screenDespotWhite: { type: 'number', description: '0..10' }
+          }
+        },
         extras: {
           type: 'object',
-          description: 'Power-user escape hatch: {propertyName: value} for any sub-property',
+          description: 'Power-user escape hatch: {propertyName: value} for any top-level Keylight property',
           additionalProperties: true
         }
       }
     },
-    generator: generators.generateApplyUltraKey
+    generator: generators.generateApplyKeylight
   },
   {
     name: 'apply_warp_stabilizer',

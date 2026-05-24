@@ -725,50 +725,82 @@ export function generateApplyLumetri(params: {
 }
 
 // ============================================
-// Phase 5b — Ultra Key (Keylight is 3rd-party; Ultra Key is the built-in
-// Premiere keyer also bundled with AE since 24.x as "ADBE Ultra Key").
-// MatchName verified: "ADBE Ultra2 Key" in AE 26.x (note the "Ultra2").
+// Phase 5b — Keylight (Foundry plugin bundled with AE, the recommended
+// chroma keyer for AE). Display name "Keylight (1.2)", matchName "Keylight
+// 906". Verified live on AE 2026 with /Applications/Adobe After Effects
+// 2026/Plug-ins/Effects/Keylight/KeylightPro.plugin.
+//
+// IMPORTANT: We initially targeted Ultra Key (ADBE Ultra2 Key) here, but that
+// effect is PREMIERE PRO ONLY — AE 2026 does NOT ship Ultra Key. Keylight is
+// AE's industry-standard chroma keyer (and gives a better matte for hair/
+// translucents anyway).
+//
+// Property reference (verified live via probe 2026-05-24):
+//   - "Screen Colour"     RGB array, the colour to key out
+//   - "Screen Gain"       0..200, default 100 — overall matte strength
+//   - "Screen Balance"    0..100, default 50 — colour-channel balance
+//   - "Despill Bias"      RGB, the spill colour
+//   - "Alpha Bias"        RGB
+//   - "View"              popup 1..11 (1=Final Result, 2=Source, ...)
+//   - "Screen Pre-blur"   0..10
+//   - "Screen Matte" group, sub-properties Clip Black, Clip White, Screen
+//     Shrink/Grow, Screen Softness, Screen Despot Black/White
+//   - "Inside Mask" / "Outside Mask" groups (mask-based key cleanup)
+//   - "Foreground Colour Correction" group
+//   - "Edge Colour Correction" group
+//   - "Source Crops" group
 // ============================================
 
-const ULTRA_KEY_OUTPUT_MAP: Record<string, number> = {
-  COMPOSITE: 0,
-  ALPHA_CHANNEL: 1,
-  COLOR_CHANNEL: 2
-};
-
-const ULTRA_KEY_SETTING_MAP: Record<string, number> = {
-  DEFAULT: 0,
-  RELAXED: 1,
-  AGGRESSIVE: 2
+// View popup map — values match the dropdown in AE
+const KEYLIGHT_VIEW_MAP: Record<string, number> = {
+  FINAL_RESULT: 1,
+  SOURCE: 2,
+  SOURCE_ALPHA: 3,
+  CORRECTED_SOURCE: 4,
+  CORRECTED_SOURCE_ALPHA: 5,
+  COLOUR_CORRECTION_EDGES: 6,
+  SCREEN_MATTE: 7,
+  INSIDE_MASK: 8,
+  OUTSIDE_MASK: 9,
+  COMBINED_MATTE: 10,
+  STATUS: 11
 };
 
 /**
- * Apply Ultra Key (chroma key) — primarily for Style C green-screen product
- * shots. The 4 main controls editors touch:
- *   - keyColor (RGB 0..1)
- *   - setting (Default | Relaxed | Aggressive)
- *   - output  (Composite | Alpha Channel | Color Channel)
- *   - matte cleanup: shrink/grow (Choke), soften (Soften), tolerance
+ * Apply Keylight chroma key — for Style C green-screen product shots and any
+ * other chroma keying need in AE.
  *
- * For finer controls (Spill Suppression, Color Correction sub-section) we
- * surface a `extras` map: `{propertyName: value}` mirroring apply_effect so
- * power users can poke any sub-property without us hard-coding every one.
+ * Common preset for typical green screen:
+ *   keyColor: {r:0, g:1, b:0}  // bright green
+ *   screenGain: 100, screenBalance: 50
+ *   view: FINAL_RESULT
+ *   matte: { clipBlack: 10, clipWhite: 90, screenShrinkGrow: -1, screenSoftness: 1 }
+ *
+ * `extras` is a power-user escape hatch for any flat sub-property — useful
+ * because Keylight has 50+ properties across nested groups (Inside Mask,
+ * Outside Mask, Foreground Colour Correction, etc.) we don't surface here.
  */
-export function generateApplyUltraKey(params: {
+export function generateApplyKeylight(params: {
   compId?: number;
   compName?: string;
   layerIndex?: number;
   layerName?: string;
-  keyColor?: { r: number; g: number; b: number };
-  setting?: string;          // DEFAULT | RELAXED | AGGRESSIVE
-  output?: string;           // COMPOSITE | ALPHA_CHANNEL | COLOR_CHANNEL
-  matteShrinkGrow?: number;  // Choke matte, -100..+100
-  matteSoften?: number;      // 0..100
-  matteContrast?: number;    // 0..100
-  transparency?: number;     // 0..100
-  highlight?: number;        // 0..100
-  shadow?: number;           // 0..100
-  spillSuppression?: number; // 0..100 (Spill Suppression > Strength)
+  keyColor?: { r: number; g: number; b: number };  // Screen Colour
+  screenGain?: number;       // 0..200, default 100
+  screenBalance?: number;    // 0..100, default 50
+  despillBias?: { r: number; g: number; b: number };
+  alphaBias?: { r: number; g: number; b: number };
+  view?: string;             // FINAL_RESULT | SOURCE | SCREEN_MATTE | ...
+  screenPreBlur?: number;    // 0..10
+  matte?: {
+    clipBlack?: number;      // 0..100
+    clipWhite?: number;      // 0..100
+    clipRollback?: number;   // 0..100
+    screenShrinkGrow?: number;  // -10..+10
+    screenSoftness?: number;    // 0..10
+    screenDespotBlack?: number; // 0..10
+    screenDespotWhite?: number; // 0..10
+  };
   extras?: Record<string, number | number[]>;
 }): string {
   let script = '';
@@ -777,75 +809,81 @@ export function generateApplyUltraKey(params: {
   script += generateLayerAccess('comp', params.layerIndex, params.layerName);
 
   script += 'var effects = layer.property("Effects");\n';
-  script += 'var ultraKey = effects.addProperty("ADBE Ultra2 Key");\n';
-  script += 'if (!ultraKey) {\n';
-  script += '  throw new Error("Failed to add Ultra Key (ADBE Ultra2 Key). AE may be too old (need 24+).");\n';
+  // Use display name — apply_effect-style resolution. matchName "Keylight 906"
+  // can also be used directly; the display name route is friendlier if the
+  // matchName drifts between Keylight builds.
+  script += 'var keylight = effects.addProperty("Keylight (1.2)");\n';
+  script += 'if (!keylight) {\n';
+  script += '  throw new Error("Failed to add Keylight. Plugin missing — check /Applications/Adobe After Effects */Plug-ins/Effects/Keylight/");\n';
   script += '}\n';
 
   script += 'var appliedProps = [];\n';
   script += 'var errors = [];\n';
 
-  // Helper: walk top-level props once + build name→index map so sub-section
-  // children (Matte Generation, Matte Cleanup, Spill Suppression, Color
-  // Correction) become reachable. Ultra Key is FLAT like Lumetri, not nested.
-  script += 'var indexMap = {};\n';
-  script += 'for (var ui = 1; ui <= ultraKey.numProperties; ui++) {\n';
-  script += '  try {\n';
-  script += '    var un = ultraKey(ui).name;\n';
-  script += '    if (un && indexMap[un] === undefined) indexMap[un] = ui;\n';
-  script += '  } catch (e) {}\n';
-  script += '}\n';
-
-  // Helper inline: setByName
-  const setByName = (name: string, valueLiteral: string, ranged: string = ''): string => {
+  // Helper: try a flat top-level property first, then walk children of a
+  // named group (e.g. "Screen Matte"). Keylight has BOTH top-level controls
+  // AND sub-grouped controls so the indexed walk like Lumetri/Ultra Key
+  // isn't sufficient — use direct .property(name) for top-level and
+  // .property(groupName).property(childName) for grouped.
+  const setTop = (propName: string, valueLiteral: string): string => {
     let s = '';
     s += 'try {\n';
-    s += '  var i_ = indexMap["' + escapeString(name) + '"];\n';
-    s += '  if (i_ === undefined) { errors.push("' + escapeString(name) + ':no-map"); }\n';
-    s += '  else { ultraKey(i_).setValue(' + valueLiteral + '); appliedProps.push("' + escapeString(name) + '"); }\n';
-    s += '} catch (e' + ranged + ') { errors.push("' + escapeString(name) + ':" + (e' + ranged + '.message || String(e' + ranged + '))); }\n';
+    s += '  var p_ = keylight.property("' + escapeString(propName) + '");\n';
+    s += '  if (!p_) { errors.push("' + escapeString(propName) + ':not-found"); }\n';
+    s += '  else { p_.setValue(' + valueLiteral + '); appliedProps.push("' + escapeString(propName) + '"); }\n';
+    s += '} catch (e) { errors.push("' + escapeString(propName) + ':" + (e.message || String(e))); }\n';
+    return s;
+  };
+
+  const setGrouped = (groupName: string, propName: string, valueLiteral: string): string => {
+    const key = groupName + '/' + propName;
+    let s = '';
+    s += 'try {\n';
+    s += '  var g_ = keylight.property("' + escapeString(groupName) + '");\n';
+    s += '  if (!g_) { errors.push("' + escapeString(key) + ':no-group"); }\n';
+    s += '  else {\n';
+    s += '    var p_ = g_.property("' + escapeString(propName) + '");\n';
+    s += '    if (!p_) { errors.push("' + escapeString(key) + ':not-found"); }\n';
+    s += '    else { p_.setValue(' + valueLiteral + '); appliedProps.push("' + escapeString(key) + '"); }\n';
+    s += '  }\n';
+    s += '} catch (e) { errors.push("' + escapeString(key) + ':" + (e.message || String(e))); }\n';
     return s;
   };
 
   if (params.keyColor) {
-    script += setByName('Key Color', colorToES3(params.keyColor));
+    script += setTop('Screen Colour', colorToES3(params.keyColor));
   }
-  if (params.output) {
-    const code = ULTRA_KEY_OUTPUT_MAP[String(params.output).toUpperCase()];
+  if (typeof params.screenGain === 'number') {
+    script += setTop('Screen Gain', String(params.screenGain));
+  }
+  if (typeof params.screenBalance === 'number') {
+    script += setTop('Screen Balance', String(params.screenBalance));
+  }
+  if (params.despillBias) {
+    script += setTop('Despill Bias', colorToES3(params.despillBias));
+  }
+  if (params.alphaBias) {
+    script += setTop('Alpha Bias', colorToES3(params.alphaBias));
+  }
+  if (params.view) {
+    const code = KEYLIGHT_VIEW_MAP[String(params.view).toUpperCase()];
     if (code !== undefined) {
-      // Output is a popup (1-based in AE), map: 0→1, 1→2, 2→3
-      script += setByName('Output', String(code + 1));
+      script += setTop('View', String(code));
     }
   }
-  if (params.setting) {
-    const code = ULTRA_KEY_SETTING_MAP[String(params.setting).toUpperCase()];
-    if (code !== undefined) {
-      script += setByName('Setting', String(code + 1));
-    }
+  if (typeof params.screenPreBlur === 'number') {
+    script += setTop('Screen Pre-blur', String(params.screenPreBlur));
   }
-  if (typeof params.transparency === 'number') {
-    script += setByName('Transparency', String(params.transparency));
-  }
-  if (typeof params.highlight === 'number') {
-    script += setByName('Highlight', String(params.highlight));
-  }
-  if (typeof params.shadow === 'number') {
-    script += setByName('Shadow', String(params.shadow));
-  }
-  if (typeof params.matteShrinkGrow === 'number') {
-    // Matte Cleanup > Choke
-    script += setByName('Choke', String(params.matteShrinkGrow));
-  }
-  if (typeof params.matteSoften === 'number') {
-    script += setByName('Soften', String(params.matteSoften));
-  }
-  if (typeof params.matteContrast === 'number') {
-    script += setByName('Contrast', String(params.matteContrast));
-  }
-  if (typeof params.spillSuppression === 'number') {
-    // The Spill Suppression header has a Strength child also named "Strength"
-    // in some AE versions; setByName will pick the first match.
-    script += setByName('Range', String(params.spillSuppression));
+
+  if (params.matte) {
+    const m = params.matte;
+    if (typeof m.clipBlack === 'number')        script += setGrouped('Screen Matte', 'Clip Black', String(m.clipBlack));
+    if (typeof m.clipWhite === 'number')        script += setGrouped('Screen Matte', 'Clip White', String(m.clipWhite));
+    if (typeof m.clipRollback === 'number')     script += setGrouped('Screen Matte', 'Clip Rollback', String(m.clipRollback));
+    if (typeof m.screenShrinkGrow === 'number') script += setGrouped('Screen Matte', 'Screen Shrink/Grow', String(m.screenShrinkGrow));
+    if (typeof m.screenSoftness === 'number')   script += setGrouped('Screen Matte', 'Screen Softness', String(m.screenSoftness));
+    if (typeof m.screenDespotBlack === 'number') script += setGrouped('Screen Matte', 'Screen Despot Black', String(m.screenDespotBlack));
+    if (typeof m.screenDespotWhite === 'number') script += setGrouped('Screen Matte', 'Screen Despot White', String(m.screenDespotWhite));
   }
 
   if (params.extras) {
@@ -853,20 +891,20 @@ export function generateApplyUltraKey(params: {
       if (Object.prototype.hasOwnProperty.call(params.extras, k)) {
         const v = params.extras[k];
         const lit = Array.isArray(v) ? arrayToES3(v) : String(v);
-        script += setByName(k, lit);
+        script += setTop(k, lit);
       }
     }
   }
 
   script += generateResultObject({
-    effectName: 'ultraKey.name',
-    effectIndex: 'ultraKey.propertyIndex',
+    effectName: 'keylight.name',
+    effectIndex: 'keylight.propertyIndex',
     appliedProperties: 'appliedProps',
     appliedCount: 'appliedProps.length',
     errors: 'errors'
   });
 
-  return wrapInUndoGroup(script, 'Apply Ultra Key');
+  return wrapInUndoGroup(script, 'Apply Keylight');
 }
 
 // ============================================
@@ -920,9 +958,13 @@ export function generateApplyWarpStabilizer(params: {
   script += generateLayerAccess('comp', params.layerIndex, params.layerName);
 
   script += 'var effects = layer.property("Effects");\n';
-  script += 'var stab = effects.addProperty("ADBE Warp Stabilizer VFX");\n';
+  // matchName verified live AE 2026: "ADBE SubspaceStabilizer" (NOT "ADBE
+  // Warp Stabilizer VFX" which I initially guessed). The display name is
+  // "Warp Stabilizer" but Adobe's internal matchName retains the original
+  // Subspace name from when this plugin was introduced (AE CS5.5).
+  script += 'var stab = effects.addProperty("ADBE SubspaceStabilizer");\n';
   script += 'if (!stab) {\n';
-  script += '  throw new Error("Failed to add Warp Stabilizer (ADBE Warp Stabilizer VFX). AE may be missing the plugin.");\n';
+  script += '  throw new Error("Failed to add Warp Stabilizer (ADBE SubspaceStabilizer). AE may be missing the plugin.");\n';
   script += '}\n';
 
   script += 'var appliedProps = [];\n';

@@ -81,7 +81,7 @@ export {
   generateCopyEffects,
   generateListEffects,
   generateApplyLumetri,
-  generateApplyUltraKey,
+  generateApplyKeylight,
   generateApplyWarpStabilizer,
   getEffectTemplates
 } from './generators/effectsGenerators.js';
