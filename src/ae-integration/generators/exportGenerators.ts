@@ -405,3 +405,186 @@ export function generateGetOutputFolder(params: {
     'result;'
   ].join('\n');
 }
+
+// ============================================================================
+// Phase 5c — render_queue_batch
+// ============================================================================
+//
+// Multi-output module render: queue ONE comp with N output modules in a single
+// rq.render() call. Common TGLT pattern: ProRes master + H264 16:9 + H264 9:16
+// in one go, instead of 3 sequential render_composition calls.
+//
+// Strategy:
+//   1. Snapshot user's QUEUED items (set render=false to skip them)
+//   2. Add ONE RenderQueueItem for the target comp
+//   3. For each output in `outputs[]`: apply RS template, add output module
+//      via rqi.outputModules.add(), apply OM template, set file path
+//   4. rq.render() — blocks until all our outputs done
+//   5. Read all written files + sizes
+//   6. Cleanup: remove our rqi + restore unqueued items
+//
+// AE caveat: the FIRST output module is auto-created when rqi is added; we
+// reuse it for outputs[0], then call outputModules.add() for outputs[1..N-1].
+
+export function generateRenderQueueBatch(params: {
+  compId?: number;
+  compName?: string;
+  outputFolder?: string;
+  outputs: Array<{
+    fileName: string;          // base name (with or without extension); AE appends from OM
+    outputModule: string;      // OM template, e.g. "Lossless", "H.264 - Match Render Settings - 15 Mbps"
+    renderSettings?: string;   // RS template, e.g. "Best Settings"; applies to ENTIRE rqi (not per-OM)
+  }>;
+  timeSpan?: 'workArea' | 'full';
+  overwrite?: boolean;
+}): string {
+  if (!Array.isArray(params.outputs) || params.outputs.length === 0) {
+    return 'throw new Error("outputs[] required (at least 1 entry)");\n';
+  }
+
+  const outputFolder = escapeString(params.outputFolder || DEFAULT_RENDER_FOLDER);
+  const timeSpan = params.timeSpan === 'workArea' ? 'workArea' : 'full';
+  const overwrite = params.overwrite === false ? 'false' : 'true';
+
+  // The renderSettings template applies to the rqi, not per-OM. Use the FIRST
+  // output's renderSettings if any; warn in result if outputs[1..N] specify
+  // different ones (AE doesn't support per-OM render settings).
+  const firstRS = params.outputs[0].renderSettings || '';
+
+  // Serialize outputs array into ES3
+  const outputsLit = arrayToES3Outputs(params.outputs);
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+
+  script += [
+    '',
+    'app.beginSuppressDialogs();',
+    '',
+    'function sanitizeName(s) {',
+    '  return String(s).replace(/[\\/\\\\:\\*\\?"<>\\|]/g, "_");',
+    '}',
+    '',
+    'var folderPath = "' + outputFolder + '";',
+    'var folder = new Folder(folderPath);',
+    'if (!folder.exists) { folder.create(); }',
+    'if (!folder.exists) { throw new Error("Could not create output folder: " + folder.fsName); }',
+    '',
+    'var outputs = ' + outputsLit + ';',
+    '',
+    '// Snapshot queued items (skip during our render).',
+    'var rq = app.project.renderQueue;',
+    'var unqueuedDuringRun = [];',
+    'for (var qi = 1; qi <= rq.numItems; qi++) {',
+    '  var qItem = rq.item(qi);',
+    '  if (qItem.status === RQItemStatus.QUEUED) {',
+    '    qItem.render = false;',
+    '    unqueuedDuringRun.push(qi);',
+    '  }',
+    '}',
+    '',
+    'var rqi = rq.items.add(comp);',
+    '',
+    '// Apply render-settings template (rqi-level, not per-OM)',
+    'var rsApplied = false;',
+    'var rsName = "' + escapeString(firstRS) + '";',
+    'if (rsName !== "") { try { rqi.applyTemplate(rsName); rsApplied = true; } catch (eRS) {} }',
+    '',
+    '// Time span',
+    'var ts = "' + timeSpan + '";',
+    'if (ts === "workArea") {',
+    '  rqi.timeSpanStart = comp.workAreaStart;',
+    '  rqi.timeSpanDuration = comp.workAreaDuration;',
+    '} else {',
+    '  rqi.timeSpanStart = 0;',
+    '  rqi.timeSpanDuration = comp.duration;',
+    '}',
+    '',
+    '// Configure N output modules. The 1st is auto-created on rqi.add(); add (N-1) more.',
+    'var omRefs = [];',
+    'var omResults = [];',
+    'for (var oi = 0; oi < outputs.length; oi++) {',
+    '  var spec = outputs[oi];',
+    '  var om;',
+    '  if (oi === 0) {',
+    '    om = rqi.outputModule(1);',
+    '  } else {',
+    '    om = rqi.outputModules.add();',
+    '  }',
+    '  var omApplied = false;',
+    '  try { om.applyTemplate(spec.outputModule); omApplied = true; } catch (eOM) {}',
+    '  var targetFile = new File(folder.fsName + "/" + sanitizeName(spec.fileName));',
+    '  var preDeleted = false;',
+    '  if (' + overwrite + ' && targetFile.exists) {',
+    '    try { targetFile.remove(); preDeleted = true; } catch (eDel) {}',
+    '  }',
+    '  try { om.file = targetFile; } catch (eFile) {}',
+    '  omRefs.push(om);',
+    '  omResults.push({',
+    '    index: oi + 1,',
+    '    outputModule: spec.outputModule,',
+    '    omApplied: omApplied,',
+    '    preDeleted: preDeleted',
+    '  });',
+    '}',
+    '',
+    'var startedAt = (new Date()).getTime();',
+    'var renderErr = null;',
+    'try { rq.render(); } catch (eRender) { renderErr = String(eRender); }',
+    'var endedAt = (new Date()).getTime();',
+    '',
+    'var status = String(rqi.status);',
+    'var done = (rqi.status === RQItemStatus.DONE);',
+    '',
+    '// Capture per-OM result',
+    'for (var ri = 0; ri < omRefs.length; ri++) {',
+    '  try {',
+    '    var omF = omRefs[ri].file;',
+    '    omResults[ri].filePath = omF ? omF.fsName : null;',
+    '    omResults[ri].fileExists = !!(omF && omF.exists);',
+    '    omResults[ri].fileSize = (omF && omF.exists) ? omF.length : 0;',
+    '  } catch (eRead) { omResults[ri].readError = String(eRead); }',
+    '}',
+    '',
+    '// Cleanup',
+    'try { rqi.remove(); } catch (eRm) {}',
+    'for (var ui = 0; ui < unqueuedDuringRun.length; ui++) {',
+    '  try {',
+    '    var idx = unqueuedDuringRun[ui];',
+    '    if (idx <= rq.numItems) { rq.item(idx).render = true; }',
+    '  } catch (eRe) {}',
+    '}',
+    '',
+    'var result = {',
+    '  success: done,',
+    '  status: status,',
+    '  renderError: renderErr,',
+    '  outputCount: omResults.length,',
+    '  outputs: omResults,',
+    '  outputFolder: folder.fsName,',
+    '  appliedRenderSettings: rsApplied ? rsName : null,',
+    '  timeSpan: ts,',
+    '  renderMs: endedAt - startedAt,',
+    '  otherQueuedRestored: unqueuedDuringRun.length',
+    '};',
+    'app.endSuppressDialogs(false);',
+    'result;'
+  ].join('\n');
+
+  return script;
+}
+
+// Local serializer for outputs[] — keep the function body readable.
+function arrayToES3Outputs(outputs: Array<{ fileName: string; outputModule: string; renderSettings?: string }>): string {
+  const parts: string[] = [];
+  for (let i = 0; i < outputs.length; i++) {
+    const o = outputs[i];
+    parts.push(
+      '{ fileName: "' + escapeString(o.fileName) +
+      '", outputModule: "' + escapeString(o.outputModule) +
+      '", renderSettings: "' + escapeString(o.renderSettings || '') + '" }'
+    );
+  }
+  return '[' + parts.join(', ') + ']';
+}

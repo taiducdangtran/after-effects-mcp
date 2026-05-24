@@ -83,8 +83,15 @@ export {
   generateApplyLumetri,
   generateApplyKeylight,
   generateApplyWarpStabilizer,
+  generateApplyLut,
   getEffectTemplates
 } from './generators/effectsGenerators.js';
+
+// Shape filter generators (Phase 5c — Trim Paths + Repeater)
+export {
+  generateAddShapeTrimPaths,
+  generateAddShapeRepeater
+} from './generators/shapeFilterGenerators.js';
 
 // Mask + track matte generators (Phase 5a — editor-grade core)
 export {
@@ -145,12 +152,13 @@ export {
   generateAddPropertyToEssentialGraphics
 } from './generators/validationGenerators.js';
 
-// Export pipeline generators (Phase 1 of TGLT pipeline)
+// Export pipeline generators (Phase 1 + Phase 5c batch render)
 export {
   generateExportAsMogrt,
   generateRenderComposition,
   generateListRenderPresets,
-  generateGetOutputFolder
+  generateGetOutputFolder,
+  generateRenderQueueBatch
 } from './generators/exportGenerators.js';
 
 // Library/mogrtify generators (Phase 2 of TGLT pipeline)

@@ -1204,6 +1204,115 @@ const TOOLS = [
   },
 
   // ============================================
+  // PHASE 5c — EDITOR-GRADE P2
+  // ============================================
+  {
+    name: 'add_shape_trim_paths',
+    description: 'Add Trim Paths filter (ADBE Vector Filter - Trim) to a shape group for stroke draw-on animation (infographic lines, animated icons). Properties: start/end (0..100), offset deg, trimMultipleShapes (SIMULTANEOUSLY | INDIVIDUALLY). Pass `animate` to auto-keyframe End from fromEnd→toEnd over duration seconds — produces classic draw-on effect.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        groupIndex: { type: 'number', description: '1-based shape group index, default 1 (matches "Group 1" from add_shape_layer)' },
+        start: { type: 'number', description: '0..100' },
+        end: { type: 'number', description: '0..100' },
+        offset: { type: 'number', description: '-360..+360 degrees' },
+        trimMultipleShapes: { type: 'string', enum: ['SIMULTANEOUSLY', 'INDIVIDUALLY'] },
+        animate: {
+          type: 'object',
+          description: 'Auto-keyframe End property for stroke draw-on. fromEnd→toEnd over duration seconds starting at startTime.',
+          properties: {
+            startTime: { type: 'number' },
+            duration: { type: 'number' },
+            fromEnd: { type: 'number', description: 'Default 0' },
+            toEnd: { type: 'number', description: 'Default 100' }
+          },
+          required: ['startTime', 'duration']
+        }
+      }
+    },
+    generator: generators.generateAddShapeTrimPaths
+  },
+  {
+    name: 'add_shape_repeater',
+    description: 'Add Repeater filter (ADBE Vector Filter - Repeater) to a shape group for pattern instancing. Multiplies the group N times with a transform delta per copy (radial patterns, grids, etc.). transform sub-group: anchorPoint/position/scale [x,y], rotation deg, startOpacity/endOpacity 0..100. composite=ABOVE|BELOW controls stacking order.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        groupIndex: { type: 'number', description: '1-based shape group index, default 1' },
+        copies: { type: 'number', description: '1..50' },
+        offset: { type: 'number' },
+        composite: { type: 'string', enum: ['ABOVE', 'BELOW'] },
+        transform: {
+          type: 'object',
+          description: 'Per-copy transform delta',
+          properties: {
+            anchorPoint: { type: 'array', items: { type: 'number' }, description: '[x, y]' },
+            position: { type: 'array', items: { type: 'number' }, description: '[x, y]' },
+            scale: { type: 'array', items: { type: 'number' }, description: '[sx, sy]' },
+            rotation: { type: 'number', description: 'degrees' },
+            startOpacity: { type: 'number', description: '0..100' },
+            endOpacity: { type: 'number', description: '0..100' }
+          }
+        }
+      }
+    },
+    generator: generators.generateAddShapeRepeater
+  },
+  {
+    name: 'render_queue_batch',
+    description: 'Render a single comp with N output modules in one rq.render() call. Use for TGLT pattern: ProRes master + H264 16:9 + H264 9:16 in one go (3 files, single render). outputs[] = [{fileName, outputModule, renderSettings?}]. renderSettings from outputs[0] applies to entire rqi (AE limitation: no per-OM render settings). Blocks until all outputs done.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        outputFolder: { type: 'string', description: 'Default ~/Documents/ae-mcp-output/render' },
+        outputs: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              fileName: { type: 'string', description: 'Base name; AE appends extension from OM template' },
+              outputModule: { type: 'string', description: 'OM template name (Lossless, H.264 - ..., etc.)' },
+              renderSettings: { type: 'string', description: 'Only outputs[0] is honored (AE limitation)' }
+            },
+            required: ['fileName', 'outputModule']
+          }
+        },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'] },
+        overwrite: { type: 'boolean' }
+      },
+      required: ['outputs']
+    },
+    generator: generators.generateRenderQueueBatch
+  },
+  {
+    name: 'apply_lut',
+    description: 'BEST-EFFORT PREP for a 3D LUT (.cube/.3dl/.look) on a layer. ⚠️ AE LIMITATION: AE does NOT permit programmatic loading of a custom LUT file from ExtendScript (verified via 3 attempts, all hang on file picker dialogs that beginSuppressDialogs cannot catch, or fail with type errors). This tool: (1) applies Lumetri Color (default) or standalone Apply Color LUT (standalone=true) to give the editor a ready slot, (2) returns the LUT file path + step-by-step manualSteps instruction for the editor to load the LUT via AE UI manually. Style C TVC color grade pipeline. Status always = "manual-load-required".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        lutPath: { type: 'string', description: 'Absolute path to LUT file (.cube/.3dl/.look)' },
+        standalone: { type: 'boolean', description: 'Default false (Lumetri). If true, applies standalone Apply Color LUT effect — WARNING: AE will pop a file picker dialog that requires manual Cancel.' }
+      },
+      required: ['lutPath']
+    },
+    generator: generators.generateApplyLut
+  },
+
+  // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
   // ============================================
   {

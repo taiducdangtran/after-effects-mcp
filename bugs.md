@@ -231,6 +231,46 @@ Không có `type`, mảng `[100,100]` không round-trip đúng qua tầng MCP/va
 
 ---
 
+## Bug #10 — HIGH: `close_project(save: true)` trên Untitled → native Save As dialog treo CEP bridge
+
+**Phát hiện**: 2026-05-24, audit modal-dialog coverage sau Phase 5b.
+
+**Mức độ**: High (cùng class với bug #1 — bridge treo 60s, AE_TIMEOUT, nhưng KHÔNG thuộc nhánh đã fix).
+
+**Repro** (đã verify live 2026-05-24):
+1. `create_project` (Untitled) → OK 363ms.
+2. `close_project(save: true)` → AE bật **native macOS "Save As" file picker** → CEP polling thread block → AE_TIMEOUT sau 60000ms.
+3. Bridge hồi phục sau khi dialog auto-dismiss / được đóng tay (verify: `get_project_info` mất 10.6s thay vì <100ms).
+
+**Root cause**: [projectGenerators.ts:88-104](src/ae-integration/generators/projectGenerators.ts#L88) `generateCloseProject` không guard `app.project.file == null` trước khi dùng `CloseOptions.SAVE_CHANGES`. AE 26.2 mở Save As picker NATIVE khi save lần đầu trên Untitled — `app.beginSuppressDialogs()` (đã wrap đầy đủ ở [host.jsx:99-114](cep-extension/jsx/host.jsx#L99)) **KHÔNG suppress native file picker** (chỉ suppress được alerts/script warnings — đây là quirk Adobe đã biết).
+
+**Vì sao bug #1 (`save_project` no-path) PASS mà bug này lộ**:
+- `save_project` no-path đã có guard `if (app.project.file) app.project.save(); else throw` ([projectGenerators.ts:70-74](src/ae-integration/generators/projectGenerators.ts#L70)) → throw trước khi gọi save() → không trigger picker.
+- `close_project(save:true)` thiếu guard tương đương → đi thẳng vào `app.project.close(CloseOptions.SAVE_CHANGES)` → AE gọi save → picker.
+
+**Fix đề xuất** (1 dòng generator-side, không động host.jsx vì suppress đã đúng):
+```js
+if (params.save) {
+  script += 'if (!app.project.file) {\n';
+  script += '  throw new Error("Cannot save Untitled project on close — call save_project with explicit path first");\n';
+  script += '}\n';
+  script += 'app.project.close(CloseOptions.SAVE_CHANGES);\n';
+}
+```
+
+**Audit coverage modal khác (cùng phiên 2026-05-24)** — đã quét toàn bộ generator gọi save/close/import/open:
+- ✅ `open_project` path không tồn tại → guard `file.exists`, throw 101ms.
+- ✅ `import_footage` path không tồn tại → guard, throw 63ms.
+- ✅ `import_footage` file giả mạo (.mov rác) → AE từ chối nội bộ 254ms, KHÔNG bật dialog.
+- ✅ `save_project` no-path trên Untitled → guard, throw 33ms (bug #1 verified permanent).
+- ❌ `close_project(save:true)` trên Untitled → **bug #10** (đây).
+- ⚠️ `collect_files` `app.project.save(projectFile)` luôn truyền path tường minh → an toàn lý thuyết, chưa repro trên Untitled.
+- ⚠️ `mogrtify_existing_aep` open/close/reopen prior project ([libraryGenerators.ts:191](src/ae-integration/generators/libraryGenerators.ts#L191)) dùng `DO_NOT_SAVE_CHANGES` → an toàn cho close; reopen `app.open(priorFile)` đã guard `priorFile.exists`.
+
+**Quy luật chung** (cho generator viết sau): bất kỳ chỗ nào gọi `app.project.save()` (no-arg) hoặc `close(CloseOptions.SAVE_CHANGES)` PHẢI guard `app.project.file != null` trước. Suppress ở host.jsx không cứu được native picker.
+
+---
+
 ## Notes
 - Project gốc `ae-mcp-test.aep`: phiên re-test tạo project throwaway (`reTest`/`untitledTest`) nên KHÔNG đụng. Hiện AE đang ở project Untitled rỗng (sau test #1).
 - Temp files đã dọn sạch (`/tmp/ae-import-test`, `/tmp/ae-collect-test`, `*.aep` tạm).

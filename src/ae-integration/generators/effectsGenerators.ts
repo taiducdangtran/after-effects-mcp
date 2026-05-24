@@ -1016,3 +1016,114 @@ export function generateApplyWarpStabilizer(params: {
 
   return wrapInUndoGroup(script, 'Apply Warp Stabilizer');
 }
+
+// ============================================
+// Phase 5c — Apply LUT (3D LUT file → layer)
+// ============================================
+
+/**
+ * generateApplyLut — prepare a layer for 3D LUT application.
+ *
+ * **AE LIMITATION (verified live 2026-05-24, multi-attempt):** AE does NOT
+ * permit programmatic loading of a custom .cube/.3dl LUT file from
+ * ExtendScript. Three routes were tried and ALL hang or fail:
+ *
+ *   1. Standalone "Apply Color LUT" (`ADBE Apply Color LUT2`) — pops a modal
+ *      FILE PICKER at addProperty time that `beginSuppressDialogs` cannot
+ *      catch. AE hangs until user Cancels.
+ *   2. Lumetri "Basic Correction > Input LUT" — popup (1D number), not a
+ *      File property. setValue(File) throws "File is not a number".
+ *   3. Setting Input LUT popup to value 2 ("Custom...") — triggers ANOTHER
+ *      file picker, AE hangs.
+ *
+ * **THEREFORE this tool is best-effort PREP, not full automation:**
+ *   - Applies Lumetri Color (or Apply Color LUT if `standalone=true`) to
+ *     the layer so the editor has a ready slot
+ *   - Returns the LUT file path + clear instruction telling the editor to
+ *     drag/load the LUT manually via the AE Effects panel
+ *   - status="manual-load-required" + manualSteps array with exact UI
+ *     instructions
+ *
+ * Future workaround: if editor exports LUT as a .look preset and saves it
+ * to AE's standard Looks directory, Lumetri "Creative > Look" popup may
+ * accept setValue(File) since .look files are AE-native presets. Not
+ * implemented here — preprocessing burden.
+ */
+export function generateApplyLut(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  lutPath: string;
+  standalone?: boolean;     // default false (uses Lumetri); true = standalone Apply Color LUT (still requires manual load)
+}): string {
+  if (!params.lutPath) {
+    return 'throw new Error("lutPath required");\n';
+  }
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  // Verify LUT file exists
+  script += 'var lutFile = new File("' + escapeString(params.lutPath) + '");\n';
+  script += 'if (!lutFile.exists) {\n';
+  script += '  throw new Error("LUT file not found: ' + escapeString(params.lutPath) + '");\n';
+  script += '}\n';
+
+  script += 'app.beginSuppressDialogs();\n';
+  script += 'var effects = layer.property("Effects");\n';
+  script += 'var lutEffect = null;\n';
+  script += 'var lutMatchName = "";\n';
+  script += 'var errors = [];\n';
+
+  const useStandalone = params.standalone === true;
+
+  if (useStandalone) {
+    // Note: this WILL hang on a file picker dialog. We add the effect anyway
+    // for editors who want to manually pick the LUT in the UI; this saves
+    // them clicking Effects > Color Correction > Apply Color LUT.
+    script += 'try {\n';
+    script += '  lutEffect = effects.addProperty("ADBE Apply Color LUT2");\n';
+    script += '  lutMatchName = "ADBE Apply Color LUT2";\n';
+    script += '} catch (e) { errors.push("standalone fail (likely file dialog hang): " + (e.message || String(e))); }\n';
+  } else {
+    // Lumetri Color — safe, no dialogs
+    script += 'try {\n';
+    script += '  lutEffect = effects.addProperty("ADBE Lumetri");\n';
+    script += '  lutMatchName = "ADBE Lumetri";\n';
+    script += '} catch (e) { errors.push("addLumetri:" + (e.message || String(e))); }\n';
+  }
+
+  script += 'app.endSuppressDialogs(false);\n';
+
+  const manualStepsLumetri =
+    '"1. Select the layer in AE timeline", ' +
+    '"2. In Effect Controls panel, find \\"Lumetri Color\\" effect", ' +
+    '"3. Expand \\"Basic Correction\\" section", ' +
+    '"4. Click the \\"Input LUT\\" dropdown → Browse...", ' +
+    '"5. Navigate to and select: " + lutFile.fsName';
+
+  const manualStepsStandalone =
+    '"1. Select the layer in AE timeline", ' +
+    '"2. The file picker dialog should already be open (or click \\"Apply Color LUT\\" effect)", ' +
+    '"3. Select: " + lutFile.fsName';
+
+  script += 'var manualSteps = ' + (useStandalone
+    ? '[' + manualStepsStandalone + ']'
+    : '[' + manualStepsLumetri + ']') + ';\n';
+
+  script += generateResultObject({
+    success: 'lutEffect !== null',
+    status: '"manual-load-required"',
+    effectName: 'lutEffect ? lutEffect.name : null',
+    matchName: 'lutMatchName',
+    lutPath: 'lutFile.fsName',
+    manualSteps: 'manualSteps',
+    note: '"AE does not permit programmatic LUT file loading from ExtendScript. The effect is applied; the LUT file must be loaded manually via AE Effects panel. See manualSteps."',
+    errors: 'errors'
+  });
+
+  return wrapInUndoGroup(script, 'Apply LUT (prep)');
+}
