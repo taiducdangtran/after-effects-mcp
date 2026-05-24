@@ -1254,3 +1254,142 @@ export function generateSetCameraDepthOfField(params: {
 
   return wrapInUndoGroup(script, 'Set Camera Depth of Field');
 }
+
+/**
+ * Generate script to bind a text layer to a path so characters flow along it.
+ *
+ * AE quirk: text-on-path can ONLY reference a mask defined ON THE SAME TEXT
+ * LAYER. There is no API to point at a mask on a different layer. Workflow:
+ *   1. Call add_mask on the text layer to draw the curve (or copy it from
+ *      another layer's mask using copy_keyframes on the mask shape).
+ *   2. Call this tool with maskIndex = position of that mask on the text layer.
+ *
+ * Path Options sub-properties (all optional):
+ *   - reversePath: text flows from end → start instead of start → end
+ *   - perpendicularToPath: each character rotates to stay perpendicular to
+ *     the path tangent (otherwise stays upright)
+ *   - forceAlignment: stretches text to fit exactly between First and Last
+ *     Margin (otherwise text length is preserved and just positioned)
+ *   - firstMargin / lastMargin: pixel offsets from path start/end (0 = at the
+ *     vertex; positive = pushed inward)
+ *
+ * Refuses non-text layers. Setting the path implicitly enables Path Options.
+ */
+export function generateAddTextOnPath(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  maskIndex: number;            // 1-based mask index on the text layer
+  reversePath?: boolean;
+  perpendicularToPath?: boolean;
+  forceAlignment?: boolean;
+  firstMargin?: number;
+  lastMargin?: number;
+}): string {
+  if (params.maskIndex === undefined || params.maskIndex < 1) {
+    return 'throw new Error("maskIndex required and must be >= 1");\n';
+  }
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'if (!(layer instanceof TextLayer)) {\n';
+  script += '  throw new Error("add_text_on_path requires a Text layer. Got: " + (layer ? layer.constructor.name : "null"));\n';
+  script += '}\n';
+
+  // Validate the mask exists on this text layer
+  script += 'var masks = layer.property("ADBE Mask Parade");\n';
+  script += 'if (!masks || masks.numProperties < ' + params.maskIndex + ') {\n';
+  script += '  throw new Error("Mask index ' + params.maskIndex + ' out of range — text layer has " + (masks ? masks.numProperties : 0) + " mask(s). Call add_mask first.");\n';
+  script += '}\n';
+
+  // Reach into Text Path Options group
+  script += 'var textProp = layer.property("ADBE Text Properties");\n';
+  script += 'if (!textProp) {\n';
+  script += '  throw new Error("Text Properties group not found on text layer");\n';
+  script += '}\n';
+  script += 'var pathOpts = textProp.property("ADBE Text Path Options");\n';
+  script += 'if (!pathOpts) {\n';
+  script += '  throw new Error("Text Path Options group not found");\n';
+  script += '}\n';
+
+  script += 'var changes = [];\n';
+
+  // Set Path — popup property using mask index (1-based; 0 = "None")
+  script += 'try {\n';
+  script += '  var pathProp = pathOpts.property("ADBE Text Path");\n';
+  script += '  if (pathProp) {\n';
+  script += '    pathProp.setValue(' + params.maskIndex + ');\n';
+  script += '    changes.push("Path:mask' + params.maskIndex + '");\n';
+  script += '  } else { changes.push("Path:notFound"); }\n';
+  script += '} catch (e) { changes.push("Path:failed " + (e.message||e)); }\n';
+
+  if (params.reversePath !== undefined) {
+    script += 'try {\n';
+    script += '  var rp = pathOpts.property("ADBE Text Reverse Path");\n';
+    script += '  if (rp) { rp.setValue(' + (params.reversePath ? 1 : 0) + '); changes.push("Reverse Path:' + (params.reversePath ? 'on' : 'off') + '"); } else { changes.push("Reverse Path:notFound"); }\n';
+    script += '} catch (e) { changes.push("Reverse Path:failed " + (e.message||e)); }\n';
+  }
+  if (params.perpendicularToPath !== undefined) {
+    script += 'try {\n';
+    script += '  var pp = pathOpts.property("ADBE Text Perpendicular To Path");\n';
+    script += '  if (pp) { pp.setValue(' + (params.perpendicularToPath ? 1 : 0) + '); changes.push("Perpendicular:' + (params.perpendicularToPath ? 'on' : 'off') + '"); } else { changes.push("Perpendicular:notFound"); }\n';
+    script += '} catch (e) { changes.push("Perpendicular:failed " + (e.message||e)); }\n';
+  }
+  if (params.forceAlignment !== undefined) {
+    // "Force Alignment" matchName varies by AE version. Verified candidates:
+    //   AE 2026: "ADBE Text Path Force Alignment" (NOT "ADBE Text Force Alignment")
+    //   Older docs / older AE: "ADBE Text Force Alignment"
+    // Try the AE-2026 candidate first, then fall back, then display name.
+    script += 'try {\n';
+    script += '  var fa = pathOpts.property("ADBE Text Path Force Alignment");\n';
+    script += '  if (!fa) fa = pathOpts.property("ADBE Text Force Alignment");\n';
+    script += '  if (!fa) fa = pathOpts.property("Force Alignment");\n';
+    script += '  if (fa) { fa.setValue(' + (params.forceAlignment ? 1 : 0) + '); changes.push("Force Alignment:' + (params.forceAlignment ? 'on' : 'off') + '"); } else { changes.push("Force Alignment:notFound"); }\n';
+    script += '} catch (e) { changes.push("Force Alignment:failed " + (e.message||e)); }\n';
+  }
+  if (params.firstMargin !== undefined) {
+    script += 'try {\n';
+    script += '  var fm = pathOpts.property("ADBE Text First Margin");\n';
+    script += '  if (fm) { fm.setValue(' + params.firstMargin + '); changes.push("First Margin"); } else { changes.push("First Margin:notFound"); }\n';
+    script += '} catch (e) { changes.push("First Margin:failed " + (e.message||e)); }\n';
+  }
+  if (params.lastMargin !== undefined) {
+    script += 'try {\n';
+    script += '  var lm = pathOpts.property("ADBE Text Last Margin");\n';
+    script += '  if (lm) { lm.setValue(' + params.lastMargin + '); changes.push("Last Margin"); } else { changes.push("Last Margin:notFound"); }\n';
+    script += '} catch (e) { changes.push("Last Margin:failed " + (e.message||e)); }\n';
+  }
+
+  // Readback
+  script += 'var finalPath = null, finalRev = null, finalPerp = null, finalFA = null, finalFM = null, finalLM = null;\n';
+  script += 'try { finalPath = pathOpts.property("ADBE Text Path").value; } catch (e) {}\n';
+  script += 'try { finalRev = pathOpts.property("ADBE Text Reverse Path").value; } catch (e) {}\n';
+  script += 'try { finalPerp = pathOpts.property("ADBE Text Perpendicular To Path").value; } catch (e) {}\n';
+  script += 'try {\n';
+  script += '  var faRead = pathOpts.property("ADBE Text Path Force Alignment");\n';
+  script += '  if (!faRead) faRead = pathOpts.property("ADBE Text Force Alignment");\n';
+  script += '  if (!faRead) faRead = pathOpts.property("Force Alignment");\n';
+  script += '  if (faRead) finalFA = faRead.value;\n';
+  script += '} catch (e) {}\n';
+  script += 'try { finalFM = pathOpts.property("ADBE Text First Margin").value; } catch (e) {}\n';
+  script += 'try { finalLM = pathOpts.property("ADBE Text Last Margin").value; } catch (e) {}\n';
+
+  script += generateResultObject({
+    success: 'true',
+    layerName: 'layer.name',
+    layerIndex: 'layer.index',
+    changes: 'changes',
+    path: 'finalPath',
+    reversePath: 'finalRev === 1',
+    perpendicularToPath: 'finalPerp === 1',
+    forceAlignment: 'finalFA === 1',
+    firstMargin: 'finalFM',
+    lastMargin: 'finalLM'
+  });
+
+  return wrapInUndoGroup(script, 'Add Text On Path');
+}

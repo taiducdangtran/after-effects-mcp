@@ -45,7 +45,8 @@ export {
   generateGetShapeInfo,
   generateFreezeFrame,
   generateSet3DLayer,
-  generateSetCameraDepthOfField
+  generateSetCameraDepthOfField,
+  generateAddTextOnPath
 } from './generators/layerGenerators.js';
 
 // Keyframe generators

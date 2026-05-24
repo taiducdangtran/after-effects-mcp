@@ -1432,6 +1432,27 @@ const TOOLS = [
     },
     generator: generators.generateSetCameraDepthOfField
   },
+  {
+    name: 'add_text_on_path',
+    description: 'Bind a text layer to a path so characters flow along it. AE quirk: text-on-path can ONLY reference a mask ON THE SAME TEXT LAYER (no cross-layer path reference). Workflow: 1) `add_mask` on the text layer first (draw the curve), 2) call this tool with maskIndex pointing at that mask. Sub-properties (all optional): reversePath, perpendicularToPath (each char rotates with tangent), forceAlignment (stretch to fit between margins), firstMargin/lastMargin (pixel offsets from path start/end). Refuses non-text layers.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number' },
+        compName: { type: 'string' },
+        layerIndex: { type: 'number' },
+        layerName: { type: 'string' },
+        maskIndex: { type: 'number', description: '1-based index of the mask on the text layer to use as the path. Validated against text layer\'s Mask Parade — out-of-range throws.' },
+        reversePath: { type: 'boolean', description: 'Reverse path direction so text flows from end → start.' },
+        perpendicularToPath: { type: 'boolean', description: 'Each character rotates to stay perpendicular to the path tangent. Default false = characters stay upright.' },
+        forceAlignment: { type: 'boolean', description: 'Stretch text to fit exactly between First Margin and Last Margin. Default false = text length preserved.' },
+        firstMargin: { type: 'number', description: 'Pixel offset of first character from path start (0 = at first vertex, positive = pushed inward along path).' },
+        lastMargin: { type: 'number', description: 'Pixel offset of last character from path end. Only effective when forceAlignment=true.' }
+      },
+      required: ['maskIndex']
+    },
+    generator: generators.generateAddTextOnPath
+  },
 
   // ============================================
   // TEMPLATE TOOLS (Motion Graphics)
