@@ -2,13 +2,13 @@
 
 > **File này dành cho ai?** Dev tương lai hoặc Claude session sau muốn nhanh chóng định vị tài nguyên trong repo. Đây là **bản đồ kỹ thuật**, không phải doc hướng dẫn sử dụng (xem `README.md` cho phần đó).
 >
-> **Last updated:** 2026-05-25 — Phase 0–7 DONE (132 tool, 50/50 smoke pass)
+> **Last updated:** 2026-06-04 — Phase 0–8 DONE (142 tool, smoke pass live AE 26.2.1)
 
 ---
 
 ## 🎯 TL;DR
 
-AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **132 tool MCP** (verified count trong `src/stdio-server.ts`), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (65 tool base) + **67 tool TGLT custom** qua các phase 0–7 (đã ship) + 8–9 (planned/future).
+AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **142 tool MCP** (verified count trong `src/stdio-server.ts`), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (65 tool base) + **77 tool TGLT custom** qua các phase 0–8 (đã ship) + 9 (future).
 
 ---
 
@@ -97,11 +97,12 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 | **Phase 5c** Editor-grade P2 | 4 | `add_shape_trim_paths`, `add_shape_repeater`, `render_queue_batch`, `apply_lut` (best-effort) | `shapeFilterGenerators`, `exportGenerators` |
 | **Phase 6** Motion Graphics Pro | 16 | time remap, MOGRT controls nâng cao (slider/color/checkbox/dropdown), 3D camera, dual-aspect, prproj import, replace_layer_with_comp, vietnamese font safe | `templateCardsGenerators`, `layerGenerators`, `projectGenerators` |
 | **Phase 7** VFX Practical | 14 | motion tracking, particle CC PSysII, voice cleanup chain, auto color match, scopes check, text animator per character, freeze frame, speed ramp, animate along path, etc. | `trackingGenerators`, `effectsGenerators`, `audioGenerators` |
-| **Total** | **132** (verified `grep "name: '\"" src/stdio-server.ts`) | | |
+| **Phase 8** Finishing + Audit + render formats + VFX wrapper | 10 | `validationGenerators` (audit ×3), `exportGenerators` (render ×4 + send_to_ame), `effectsGenerators` (CA fill), `trackingGenerators` (mocha) |
+| **Total** | **142** (verified `grep "name: '\"" src/stdio-server.ts`) | | |
 
 | Phase | Tool count | Status |
 |---|---:|---|
-| **Phase 8** Finishing + Audit + VFX nặng (roto/CA fill/Mocha) | 12 | 📋 **PLANNED** — chưa code |
+| **Phase 8** Finishing + Audit + VFX nặng | 10/12 ship | ✅ **DONE 2026-06-04** — 2 tool Roto Brush dropped (AE 26 không add được qua script). Commits `5312cc7` + `4e2c170` |
 | **Phase 9** AI Premium (Whisper, auto-edit, AI keyframe) | 4 | 🔮 **FUTURE** — chưa scope |
 
 Chi tiết từng phase: xem [`plans.md`](./plans.md) (PROGRESS DASHBOARD ở đầu file).

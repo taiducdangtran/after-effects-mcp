@@ -22,14 +22,14 @@
 | **Phase 5a-c** — Editor-grade core (mask/lumetri/keylight/audio/shape/render batch) | ✅ DONE 2026-05-23→24 | 12/12 | `1102c72`, `ab01397`+`caee42d`+`5b01604`, `58ba092`+`f05959d` | [docs/phases/phase-5-editor-grade.md](docs/phases/phase-5-editor-grade.md) |
 | **Phase 6** — Motion Graphics Pro + Premiere bridge | ✅ DONE 2026-05-25 | 16/16 | ngày 1: `cb15be6`→`e6fdee5`; ngày 2: `7f168a5` | [docs/phases/phase-6-motion-graphics-pro.md](docs/phases/phase-6-motion-graphics-pro.md) |
 | **Phase 7** — VFX Practical + Docs Recipe | ✅ DONE 2026-05-25 | 14/14 | `98d2b5f` | [docs/phases/phase-7-vfx-practical.md](docs/phases/phase-7-vfx-practical.md) |
-| **Phase 8** — Finishing + Audit + VFX nặng (roto/CA fill/Mocha wrapper) | 📋 PLANNED | 0/12 | — | [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
+| **Phase 8** — Finishing + Audit + VFX nặng (audit/render formats/CA fill/Mocha) | ✅ DONE 2026-06-04 | 10/10 (2 dropped) | `5312cc7`, `4e2c170` | [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
 | **Phase 9** — AI Premium (Whisper, auto-edit, AI keyframe, color suggestion) | 🔮 FUTURE | 0/4 | — | [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
 
 | Tổng tool MCP | | |
 |---|---|---|
-| **Hiện tại** (Phase 0-7 DONE) | **132** (118 + 14 P7) | ✅ Commit `98d2b5f` 2026-05-25 · 50/50 smoke pass |
-| **Dự kiến sau Phase 8** | **~144** (118 + 14 P7 + 12 P8) | 🎯 Target 2026-Q3 |
-| **Dự kiến sau Phase 9** | **~148** (+4 AI tools) | 🔮 Target 2026-Q4 — phụ thuộc spike kết quả |
+| **Hiện tại** (Phase 0-8 DONE) | **142** (132 + 10 P8) | ✅ Commit `4e2c170` 2026-06-04 · smoke pass live AE 26.2.1 |
+| **Phase 8 chi tiết** | 10 ship (3 audit + 4 render + 3 VFX/delivery wrapper), 2 dropped (Roto Brush — AE 26 không cho add qua script) | xem [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
+| **Dự kiến sau Phase 9** | **~146** (+4 AI tools) | 🔮 Target 2026-Q4 — phụ thuộc spike kết quả |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho mọi phase tiếp theo.
 

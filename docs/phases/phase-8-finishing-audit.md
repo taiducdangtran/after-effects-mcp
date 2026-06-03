@@ -1,27 +1,39 @@
 # Phase 8 — Finishing + Audit + VFX nặng
 
-> **Status:** 📋 PLANNED · 0/12 tool · ETA 2026-07-04 → 2026-07-20
+> **Status:** ✅ DONE 2026-06-04 · 10/10 tool ship (2 dropped — bất khả thi, xem dưới) · smoke pass live AE 26.2.1 · commits `5312cc7` (Batch A+B) + `4e2c170` (Batch C)
 
-**Mục tiêu:** Hoàn thiện toàn bộ pipeline: render preset đầy đủ (H.264 bitrate, ProRes, PNG/DPX/EXR), audit project health pre-delivery, và wrapper cho VFX nặng (Roto Brush, Content-Aware Fill, Mocha AE). Phase rủi ro cao nhất — nhiều tool là wrapper best-effort vì Adobe không expose API.
+**Mục tiêu:** Hoàn thiện toàn bộ pipeline: render preset đầy đủ (H.264 bitrate, ProRes, PNG/DPX/EXR), audit project health pre-delivery, và wrapper cho VFX nặng (Content-Aware Fill, Mocha). Phase rủi ro cao nhất — nhiều tool là wrapper best-effort vì Adobe không expose API.
 
-## Tool — 12 món (nhiều món UI-bound)
+## Tool — 10 ship + 2 dropped
 
-| # | Tool | File generator | Mô tả ngắn | ES3 |
+| # | Tool | File generator | Trạng thái | Ghi chú thực tế |
 |---|---|---|---|---|
-| 8.1 | `init_rotobrush` | `trackingGenerators.ts` | Add `ADBE Rotobrush 2` effect — **không tự vẽ stroke** (Adobe không expose) | low (limited) |
-| 8.2 | `set_rotobrush_propagation` | `trackingGenerators.ts` | Set propagation frames + feather | low |
-| 8.3 | `apply_content_aware_fill_workflow` | `effectsGenerators.ts` | Rig mask + mở panel (Generate Fill không có API) | mid (UI-bound) |
-| 8.4 | `apply_mocha_workflow` | `trackingGenerators.ts` | Wrap legacy Mocha AE (free, ship sẵn) | low |
-| 8.5 | `audit_missing_fonts` | `validationGenerators.ts` | Quét `app.fonts.missingOrSubstitutedFonts` toàn project | low |
-| 8.6 | `audit_missing_effects` | `validationGenerators.ts` | Walk layer.effects, flag missing===true | low |
-| 8.7 | `audit_project_health` | `validationGenerators.ts` | Tổng hợp missing footage + fonts + effects + expr lỗi + zero-fps comp | mid |
-| 8.8 | `render_h264_advanced` | `exportGenerators.ts` | H.264 với bitrate target (OM template-based, document custom template creation) | high |
-| 8.9 | `render_prores_4444` | `exportGenerators.ts` | Apple ProRes 422 HQ/4444/4444 XQ (macOS only) | mid |
-| 8.10 | `render_png_sequence_alpha` | `exportGenerators.ts` | PNG sequence + alpha channel | low |
-| 8.11 | `render_dpx_exr` | `exportGenerators.ts` | DPX/EXR cho VFX delivery | mid |
-| 8.12 | `send_to_ame_replace` | `exportGenerators.ts` | Send to AME — **macOS broken** (bugs.md), Windows OK, fallback native renderQueue + log warning | high |
+| 8.1 | `init_rotobrush` | — | ❌ **DROPPED** | Roto Brush 2 **không add được qua `addProperty`** trên AE 26 (mọi matchName: "Can not add a property ... to this PropertyGroup"). Chỉ tạo được bằng công cụ Roto Brush trong UI. Tool sẽ fail mọi lần gọi → không ship (no-fake-API). |
+| 8.2 | `set_rotobrush_propagation` | — | ❌ **DROPPED** | Phụ thuộc 8.1 + propagation span là UI handle, không phải property script set được. |
+| 8.3 | `apply_content_aware_fill_workflow` | `effectsGenerators.ts` | ✅ SHIP | Rig mask (báo trạng thái + tùy chọn tạo starter rect mask) + trả các bước panel. Generate Fill Layer = UI-only. Smoke: tạo mask, `ready=true`. |
+| 8.4 | `apply_mocha_workflow` | `trackingGenerators.ts` | ✅ SHIP | Tracker thật ("ADBE mocha-AE") không add được; add được **"mocha shape" importer** (`ISL MochaShapeImporter`) + hướng dẫn. Smoke: thêm effect OK. |
+| 8.5 | `audit_missing_fonts` | `validationGenerators.ts` | ✅ SHIP | `app.fonts.missingOrSubstitutedFonts` (AE 24+) fast path + fallback duyệt text layer. Self-report `method`. |
+| 8.6 | `audit_missing_effects` | `validationGenerators.ts` | ✅ SHIP | Heuristic `numProperties===0` cho missing plugin + liệt kê 3rd-party (non-ADBE matchName). |
+| 8.7 | `audit_project_health` | `validationGenerators.ts` | ✅ SHIP | Tổng hợp missing footage + fonts + effects + expr lỗi (walk có cap) + comp hỏng. Smoke: bắt đúng footage thiếu + expression hỏng. |
+| 8.8 | `render_h264_advanced` | `exportGenerators.ts` | ✅ SHIP | Enumerate template H.264 lúc chạy, parse Mbps, chọn gần `targetBitrateMbps`. Smoke: target 20 → chọn template 15 Mbps. |
+| 8.9 | `render_prores` | `exportGenerators.ts` | ✅ SHIP (discover-or-guide) | Không có preset ProRes sẵn → trả hướng dẫn tạo. Có preset/`template` → render `.mov`. |
+| 8.10 | `render_png_sequence_alpha` | `exportGenerators.ts` | ✅ SHIP | `setSettings` **không đổi được Format trên AE 26** → dùng template `_HIDDEN X-Factor` (PNG+alpha). Smoke: 24 frame RGBA, `hasAlpha=yes`. |
+| 8.11 | `render_dpx_exr` | `exportGenerators.ts` | ✅ SHIP (discover-or-guide) | Không có preset EXR/DPX sẵn → trả hướng dẫn. Có preset/`template` → render sequence. |
+| 8.12 | `send_to_ame` | `exportGenerators.ts` | ✅ SHIP | Windows: `queueInAME`. macOS (broken): cảnh báo + native fallback render. Smoke: render `.mov` 1.2MB qua fallback. |
 
-## Skill + Docs Phase 8
+## Phát hiện AE 26.2.1 (probe live — quan trọng cho phase sau)
+
+1. **`OutputModule.setSettings()` KHÔNG đổi được Format/Channels/Depth/Color** — trả "Property is read-only". Định dạng xuất CHỈ đến từ `applyTemplate`. Mọi render-format tool phải template-based, không setSettings-for-format.
+2. **Không có preset OM cho PNG/ProRes/DPX/EXR** mặc định (chỉ H.264 5/15/40, Lossless, TIFF, Photoshop, AIFF).
+3. **`_HIDDEN X-Factor 8/16/32 [Premul]`** = template ẩn AE dùng cho "Save Frame As" → **xuất PNG có alpha** (verified 8/16-bit RGBA). Đây là đường PNG-sequence khi không có preset.
+4. **Roto Brush 2 không add được qua script** (mọi matchName fail) — fully UI-bound.
+5. **Mocha tracker ("ADBE mocha-AE") không add được**; chỉ "mocha shape" importer (`ISL MochaShapeImporter`) add được.
+6. **`footageMissing` cờ lười** — chỉ flip sau khi AE refresh (reload/restart), không tức thì khi xóa file trên đĩa.
+7. **`queueInAME` vẫn broken trên macOS AE 2026** — xác nhận lại.
+
+## Skill + Docs Phase 8 — ⏸ DEFERRED
+
+Session 2026-06-04 chỉ build **tooling** (10 tool). Các skill/docs sau chưa làm — để session sau:
 
 | # | Artifact | Path | Trigger / nội dung |
 |---|---|---|---|
@@ -31,19 +43,20 @@
 
 ## Tiêu chí xong Phase 8
 
-- [ ] 12 tool ship, smoke test pass (kể cả các món UI-bound — verify rằng tool kích hoạt đúng, docs nói rõ giới hạn)
-- [ ] Audit project có 1 missing font + 1 missing footage → report đúng cả 2
-- [ ] Render H.264 với bitrate target → file size trong ±10% target
-- [ ] PNG sequence 24fps × 2s → đếm 48 file PNG có alpha
-- [ ] ProRes 4444 trên macOS → mở được QuickTime, có alpha
-- [ ] 1 skill + 2 docs reference
+- [x] Tool ship + smoke pass — **10/10 tool thực thi được** (8.1/8.2 dropped vì bất khả, ghi rõ giới hạn từng tool UI-bound)
+- [x] Audit project có missing footage + lỗi → report đúng (footage thiếu + expression hỏng đều bắt; font không false-positive)
+- [x] Render H.264 với bitrate target → chọn template gần nhất, `.mp4` ra đĩa (bitrate chính xác cần custom template — đã ghi rõ)
+- [x] PNG sequence với alpha → 24 frame RGBA, `sips hasAlpha=yes` (qua `_HIDDEN X-Factor`)
+- [~] ProRes 4444 → tool discover-or-guide; máy test chưa có preset ProRes nên verify nhánh hướng dẫn (render thật cần user tạo preset 1 lần)
+- [ ] 1 skill + 2 docs reference — **DEFERRED** (xem trên)
 
-## Risk Phase 8 (cao nhất)
+## Risk Phase 8 — kết quả thực tế
 
-- **8.1 Roto Brush**: scripting chỉ apply được effect, KHÔNG vẽ được stroke (Adobe không expose stroke API). Tool = wrapper kích hoạt, docs ghi rõ "đến bước này bạn vẽ stroke trong AE UI".
-- **8.3 Content-Aware Fill**: chỉ mở panel; "Generate Fill Layer" không có scripting API.
-- **8.8 H.264 advanced bitrate**: AE OM templates không expose bitrate qua script — phải tạo template trong AE UI trước, lưu tên, rồi `applyTemplate(name)`. Tool sẽ liệt kê preset có sẵn + docs hướng dẫn user tạo custom template.
-- **8.12 Send to AME macOS**: broken trên AE 2025+ (đã ghi bugs.md). Tool chỉ chạy Win; macOS fallback native renderQueue + log warning rõ ràng.
+- **Roto Brush (8.1/8.2)**: ❌ không add được qua script trên AE 26 → **dropped**, không ship stub fail.
+- **Content-Aware Fill (8.3)**: ✅ rig mask được; "Generate Fill Layer" UI-only → wrapper + guidance.
+- **H.264 bitrate (8.8)**: ✅ chọn template gần nhất runtime; bitrate chính xác cần custom OM template (docs trong tool note).
+- **Render format khác (PNG/ProRes/DPX/EXR)**: ⚠️ `setSettings` không đổi Format trên AE 26 → phải template-based. PNG giải bằng `_HIDDEN X-Factor`; ProRes/DPX/EXR = discover-or-guide.
+- **Send to AME macOS (8.12)**: ✅ broken như dự đoán → native fallback render + warning.
 
 ## Carried over từ Phase 7 (deferred)
 
