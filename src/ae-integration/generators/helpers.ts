@@ -127,7 +127,9 @@ export function getPropertyPath(propertyName: string): string {
  */
 export function generatePropertyAccess(layerVar: string, propertyName: string): string {
   const path = getPropertyPath(propertyName);
-  const parts = path.split('/');
+  // Support both '/' and '.' as separators. AE matchNames never contain dots,
+  // so dot-separated paths like "ADBE Mask Parade.1.ADBE Mask Shape" are safe to split.
+  const parts = path.includes('/') ? path.split('/') : path.split('.');
 
   let script = '';
   script += 'var prop = ' + layerVar + ';\n';
@@ -135,7 +137,12 @@ export function generatePropertyAccess(layerVar: string, propertyName: string): 
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
     script += 'if (prop) {\n';
-    script += '  prop = prop.property("' + escapeString(part) + '");\n';
+    if (/^\d+$/.test(part)) {
+      // Numeric segment = property index (e.g. mask 1 inside ADBE Mask Parade)
+      script += '  prop = prop.property(' + parseInt(part, 10) + ');\n';
+    } else {
+      script += '  prop = prop.property("' + escapeString(part) + '");\n';
+    }
     script += '}\n';
   }
 

@@ -65,12 +65,21 @@ export function generateSaveProject(params: { path?: string }): string {
 
   if (params.path) {
     script += 'var saveFile = new File("' + escapeString(params.path) + '");\n';
+    script += 'var saveDir = saveFile.parent;\n';
+    script += 'if (saveDir && !saveDir.exists) { saveDir.create(); }\n';
     script += 'app.project.save(saveFile);\n';
   } else {
     script += 'if (app.project.file) {\n';
     script += '  app.project.save();\n';
     script += '} else {\n';
-    script += '  throw new Error("No file path specified and project has not been saved before");\n';
+    // Auto-generate a path so the first save on an Untitled project doesn't throw.
+    // Uses ~/Documents/ae-mcp-output/<timestamp>.aep as fallback.
+    script += '  var _ts = new Date();\n';
+    script += '  var _stamp = _ts.getFullYear() + "" + ("0"+((_ts.getMonth()+1))).slice(-2) + "" + ("0"+_ts.getDate()).slice(-2) + "_" + ("0"+_ts.getHours()).slice(-2) + ("0"+_ts.getMinutes()).slice(-2) + ("0"+_ts.getSeconds()).slice(-2);\n';
+    script += '  var _dir = new Folder(Folder.myDocuments.fsName + "/ae-mcp-output");\n';
+    script += '  if (!_dir.exists) { _dir.create(); }\n';
+    script += '  var _fallback = new File(_dir.fsName + "/Untitled_" + _stamp + ".aep");\n';
+    script += '  app.project.save(_fallback);\n';
     script += '}\n';
   }
 
