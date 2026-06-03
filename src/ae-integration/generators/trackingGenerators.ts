@@ -383,3 +383,49 @@ export function generateAdd3DCameraTracker(params: {
 
   return wrapInUndoGroup(script, 'Add 3D Camera Tracker');
 }
+
+// ============================================================================
+// 8.4 — apply_mocha_workflow (Phase 8) — wrapper + guidance
+// ============================================================================
+//
+// Mocha planar tracking runs in the external Boris FX Mocha UI, which AE
+// scripting cannot drive (the "ADBE mocha-AE" tracker effect is not addable via
+// addProperty — verified live on AE 26). What IS scriptable is the "mocha shape"
+// importer (matchName "ISL MochaShapeImporter") which receives shape/track data
+// exported from Mocha. This tool adds that importer (opt-out) and returns the
+// exact manual steps to run the Mocha track itself.
+
+export function generateApplyMochaWorkflow(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  addShapeImporter?: boolean;
+}): string {
+  const addImporter = params.addShapeImporter !== false;
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += 'var effects = layer.property("ADBE Effect Parade");\n';
+  script += 'var mochaFx = null; var mochaErr = null;\n';
+  if (addImporter) {
+    script += 'var _mochaNames = ["ISL MochaShapeImporter", "mocha shape"];\n';
+    script += 'for (var _mi = 0; _mi < _mochaNames.length; _mi++) {\n';
+    script += '  try { mochaFx = effects.addProperty(_mochaNames[_mi]); if (mochaFx) { break; } } catch (e) { mochaErr = String(e); }\n';
+    script += '}\n';
+  }
+
+  script += generateResultObject({
+    layerName: 'layer.name',
+    shapeImporterAdded: 'mochaFx ? true : false',
+    effectName: 'mochaFx ? mochaFx.name : null',
+    matchName: 'mochaFx ? mochaFx.matchName : null',
+    addError: 'mochaFx ? null : mochaErr',
+    note: '"Mocha planar tracking runs in the external Boris FX Mocha UI — AE scripting cannot drive it. Steps: (1) select this layer; (2) AE menu Animation > Track in Boris FX Mocha to launch Mocha; (3) track your planar surface there; (4) in Mocha, copy the tracking data (Export Tracking Data / Copy to clipboard) and paste it onto an AE mask, Transform, or a Corner Pin / mocha-shape effect. This tool only adds the mocha-shape importer and documents the manual steps."'
+  });
+
+  return wrapInUndoGroup(script, 'Apply Mocha Workflow');
+}

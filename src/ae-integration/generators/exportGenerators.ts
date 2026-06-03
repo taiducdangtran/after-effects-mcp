@@ -1179,3 +1179,127 @@ export function generateRenderDpxExr(params: {
 
   return script;
 }
+
+// ============================================================================
+// 8.12 — send_to_ame (Phase 8)
+// ============================================================================
+//
+// renderQueue.queueInAME() hands the render queue to Adobe Media Encoder. It is
+// BROKEN on macOS AE 2025+ (Adobe bug, logged in bugs.md) but works on Windows.
+// So: on Windows we queue to AME; on macOS we warn and (by default) fall back to
+// a native AE render queue render so the user still gets output. The platform,
+// method used, and a clear warning are always returned.
+
+export function generateSendToAme(params: {
+  compId?: number;
+  compName?: string;
+  outputFolder?: string;
+  fileName?: string;
+  outputModule?: string;
+  renderSettings?: string;
+  renderImmediately?: boolean;
+  fallbackNativeRender?: boolean;
+  timeSpan?: 'workArea' | 'full';
+  overwrite?: boolean;
+}): string {
+  const outputFolder   = escapeString(params.outputFolder || DEFAULT_RENDER_FOLDER);
+  const fileName       = params.fileName ? escapeString(params.fileName) : '';
+  const outputModule   = params.outputModule ? escapeString(params.outputModule) : '';
+  const renderSettings = escapeString(params.renderSettings || 'Best Settings');
+  const renderNow      = params.renderImmediately === true ? 'true' : 'false';
+  const fallbackRender = params.fallbackNativeRender === false ? 'false' : 'true';
+  const timeSpan       = params.timeSpan === 'workArea' ? 'workArea' : 'full';
+  const overwrite      = params.overwrite === false ? 'false' : 'true';
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+
+  script += [
+    '',
+    'app.beginSuppressDialogs();',
+    'function sanitizeName(s) { return String(s).replace(/[\\/\\\\:\\*\\?"<>\\|]/g, "_"); }',
+    '',
+    'var _isMac = (String($.os).indexOf("Mac") !== -1 || String($.os).indexOf("Macintosh") !== -1);',
+    '',
+    'var folderPath = "' + outputFolder + '";',
+    'var folder = new Folder(folderPath);',
+    'if (!folder.exists) { folder.create(); }',
+    'if (!folder.exists) { throw new Error("Could not create output folder: " + folder.fsName); }',
+    'var baseName = "' + fileName + '";',
+    'if (baseName === "") { baseName = sanitizeName(comp.name); }',
+    '',
+    'var rq = app.project.renderQueue;',
+    'var unqueuedDuringRun = [];',
+    'for (var qi = 1; qi <= rq.numItems; qi++) {',
+    '  var qItem = rq.item(qi);',
+    '  if (qItem.status === RQItemStatus.QUEUED) { qItem.render = false; unqueuedDuringRun.push(qi); }',
+    '}',
+    '',
+    'var rqi = rq.items.add(comp);',
+    'var rsApplied = false; var rsName = "' + renderSettings + '";',
+    'if (rsName !== "") { try { rqi.applyTemplate(rsName); rsApplied = true; } catch (eRS) {} }',
+    'var om = rqi.outputModule(1);',
+    'var omApplied = false; var omName = "' + outputModule + '";',
+    'if (omName !== "") { try { om.applyTemplate(omName); omApplied = true; } catch (eOM) {} }',
+    'var targetFile = new File(folder.fsName + "/" + baseName);',
+    'var preDeleted = false;',
+    'if (' + overwrite + ' && targetFile.exists) { try { targetFile.remove(); preDeleted = true; } catch (eDel) {} }',
+    'try { om.file = targetFile; } catch (eFile) {}',
+    'var ts = "' + timeSpan + '";',
+    'if (ts === "workArea") { rqi.timeSpanStart = comp.workAreaStart; rqi.timeSpanDuration = comp.workAreaDuration; }',
+    'else { rqi.timeSpanStart = 0; rqi.timeSpanDuration = comp.duration; }',
+    '',
+    'var method = null; var ameQueued = false; var ameError = null; var renderErr = null;',
+    'var done = false; var status = null; var writtenPath = null; var writtenExists = false; var writtenSize = 0;',
+    'var warning = null; var renderMs = 0;',
+    '',
+    'if (!_isMac) {',
+    '  method = "ame";',
+    '  try { rq.queueInAME(' + renderNow + '); ameQueued = true; } catch (eAme) { ameError = String(eAme); }',
+    '  status = String(rqi.status);',
+    '} else {',
+    '  warning = "queueInAME is broken on macOS AE 2025+ (Adobe bug). ";',
+    '  if (' + fallbackRender + ') {',
+    '    method = "native-fallback";',
+    '    warning = warning + "Rendered natively via the AE render queue instead.";',
+    '    var startedAt = (new Date()).getTime();',
+    '    try { rq.render(); } catch (eR) { renderErr = String(eR); }',
+    '    renderMs = (new Date()).getTime() - startedAt;',
+    '    status = String(rqi.status);',
+    '    done = (rqi.status === RQItemStatus.DONE);',
+    '    var wf = om.file; writtenPath = wf ? wf.fsName : null; writtenExists = !!(wf && wf.exists); writtenSize = writtenExists ? wf.length : 0;',
+    '    try { rqi.remove(); } catch (eRm) {}',
+    '  } else {',
+    '    method = "none";',
+    '    warning = warning + "No render performed (fallbackNativeRender=false). Use render_composition / render_h264_advanced for output, or in AE: File > Export > Add to Adobe Media Encoder Queue manually.";',
+    '    try { rqi.remove(); } catch (eRm2) {}',
+    '  }',
+    '}',
+    '',
+    'for (var ui = 0; ui < unqueuedDuringRun.length; ui++) { try { var idx = unqueuedDuringRun[ui]; if (idx <= rq.numItems) { rq.item(idx).render = true; } } catch (eRe) {} }',
+    '',
+    'var result = {',
+    '  success: (method === "ame" ? ameQueued : (method === "native-fallback" ? (done && writtenExists) : false)),',
+    '  platform: (_isMac ? "macos" : "windows"),',
+    '  method: method,',
+    '  ameQueued: ameQueued,',
+    '  ameError: ameError,',
+    '  renderError: renderErr,',
+    '  status: status,',
+    '  filePath: writtenPath,',
+    '  fileExists: writtenExists,',
+    '  fileSize: writtenSize,',
+    '  renderMs: renderMs,',
+    '  appliedRenderSettings: rsApplied ? rsName : null,',
+    '  appliedOutputModule: omApplied ? omName : null,',
+    '  preDeleted: preDeleted,',
+    '  warning: warning,',
+    '  otherQueuedRestored: unqueuedDuringRun.length',
+    '};',
+    'app.endSuppressDialogs(false);',
+    'result;'
+  ].join('\n');
+
+  return script;
+}

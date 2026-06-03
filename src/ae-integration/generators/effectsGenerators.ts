@@ -1747,3 +1747,71 @@ export function generateAutoColorMatch(params: {
 
   return wrapInUndoGroup(script, 'Auto Color Match');
 }
+
+// ============================================================================
+// 8.3 — apply_content_aware_fill_workflow (Phase 8) — rig + guidance
+// ============================================================================
+//
+// Content-Aware Fill removes objects from footage, but its "Generate Fill Layer"
+// step has NO scripting API — it only runs from the Content-Aware Fill panel.
+// What scripting CAN do is rig the prerequisite: a mask that isolates the region
+// to fill. This tool reports the layer's mask state, optionally creates a starter
+// rectangular mask (createMaskIfNone), and returns the exact UI steps. The fill
+// itself stays a one-click manual action.
+
+export function generateApplyContentAwareFillWorkflow(params: {
+  compId?: number;
+  compName?: string;
+  layerIndex?: number;
+  layerName?: string;
+  fillMethod?: 'object' | 'surface' | 'edgeBlending';
+  createMaskIfNone?: boolean;
+  maskInsetPercent?: number;
+}): string {
+  const fillMethod = params.fillMethod || 'object';
+  const createMask = params.createMaskIfNone === true ? 'true' : 'false';
+  const inset = params.maskInsetPercent !== undefined ? params.maskInsetPercent : 25;
+
+  let script = '';
+  script += generateProjectCheck();
+  script += generateCompAccess(params.compId, params.compName);
+  script += generateLayerAccess('comp', params.layerIndex, params.layerName);
+
+  script += [
+    '',
+    'var maskParade = layer.property("ADBE Mask Parade");',
+    'var maskCount = maskParade ? maskParade.numProperties : 0;',
+    'var createdMask = false; var maskError = null;',
+    'if (maskCount === 0 && ' + createMask + ') {',
+    '  try {',
+    '    var _w = comp.width; var _h = comp.height;',
+    '    var _ix = _w * (' + inset + ' / 100); var _iy = _h * (' + inset + ' / 100);',
+    '    var _newMask = maskParade.addProperty("ADBE Mask Atom");',
+    '    var _shape = new Shape();',
+    '    _shape.vertices = [[_ix, _iy], [_w - _ix, _iy], [_w - _ix, _h - _iy], [_ix, _h - _iy]];',
+    '    _shape.closed = true;',
+    '    _newMask.property("ADBE Mask Shape").setValue(_shape);',
+    '    try { _newMask.maskMode = MaskMode.ADD; } catch (eMm) {}',
+    '    createdMask = true;',
+    '    maskCount = maskParade.numProperties;',
+    '  } catch (eMk) { maskError = String(eMk); }',
+    '}',
+    '',
+    'var srcIsFootage = false;',
+    'try { srcIsFootage = (layer.source instanceof FootageItem); } catch (eS) {}',
+    '',
+    generateResultObject({
+      layerName: 'layer.name',
+      maskCount: 'maskCount',
+      createdStarterMask: 'createdMask',
+      maskError: 'maskError',
+      sourceIsFootage: 'srcIsFootage',
+      fillMethod: '"' + fillMethod + '"',
+      ready: 'maskCount > 0',
+      maskStatus: 'maskCount > 0 ? (createdMask ? "starter rectangular mask created — reshape it to isolate the object to remove" : "mask present") : "NO MASK — draw a mask around the object, or call again with createMaskIfNone:true"',
+      note: '"Content-Aware Fill Generate is UI-only (no scripting API). Steps: (1) a mask must isolate the region to fill; (2) open Window > Content-Aware Fill; (3) set Fill Method (Object/Surface/Edge Blending) and Range (Work Area / Entire Duration); (4) click Generate Fill Layer — AE renders and adds a new fill reference layer above this one. Best on locked-off or tracked footage; for moving shots, stabilize/track first."'
+    })
+  ].join('\n');
+
+  return wrapInUndoGroup(script, 'Content-Aware Fill Workflow');
+}

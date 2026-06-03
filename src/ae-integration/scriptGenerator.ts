@@ -100,7 +100,9 @@ export {
   generateApplyCCParticleWorld,
   generateApplyParticleSystemsII,
   generateApplyLightWrap,
-  generateAutoColorMatch
+  generateAutoColorMatch,
+  // Phase 8 — Content-Aware Fill workflow wrapper
+  generateApplyContentAwareFillWorkflow
 } from './generators/effectsGenerators.js';
 
 // Shape filter generators (Phase 5c — Trim Paths + Repeater)
@@ -190,7 +192,9 @@ export {
   generateAddMotionTracker,
   generateAnalyzeMotionTrack,
   generateApplyTrackerToLayer,
-  generateAdd3DCameraTracker
+  generateAdd3DCameraTracker,
+  // Phase 8 — Mocha workflow wrapper
+  generateApplyMochaWorkflow
 } from './generators/trackingGenerators.js';
 
 // Export pipeline generators (Phase 1 + Phase 5c batch render)
@@ -204,7 +208,8 @@ export {
   generateRenderH264Advanced,
   generateRenderPngSequenceAlpha,
   generateRenderProRes,
-  generateRenderDpxExr
+  generateRenderDpxExr,
+  generateSendToAme
 } from './generators/exportGenerators.js';
 
 // Library/mogrtify generators (Phase 2 of TGLT pipeline)

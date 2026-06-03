@@ -2426,6 +2426,58 @@ const TOOLS = [
     generator: generators.generateRenderDpxExr
   },
   {
+    name: 'send_to_ame',
+    description: 'Send a composition to Adobe Media Encoder (AME). NOTE: renderQueue.queueInAME is broken on macOS AE 2025+ (Adobe bug). On Windows this queues the comp to AME (renderImmediately starts the render). On macOS it warns and — by default — falls back to a native AE render queue render so you still get output (set fallbackNativeRender:false to skip). The result reports platform, method ("ame" | "native-fallback" | "none"), and a warning. For straightforward output prefer render_composition / render_h264_advanced.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/render' },
+        fileName: { type: 'string', description: 'Base filename. AE appends the extension from the output module. Defaults to the comp name.' },
+        outputModule: { type: 'string', description: 'Output-module template name (run list_render_presets). Defaults to the AE queue default.' },
+        renderSettings: { type: 'string', description: 'Render-settings template. Default "Best Settings".' },
+        renderImmediately: { type: 'boolean', description: 'Windows/AME only: start the AME render immediately instead of just queuing. Default false.' },
+        fallbackNativeRender: { type: 'boolean', description: 'macOS only: render natively via the AE render queue when AME is unavailable. Default true.' },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'], description: 'Render work area or full duration. Default "full".' },
+        overwrite: { type: 'boolean', description: 'Delete an existing file before queuing. Default true.' }
+      }
+    },
+    generator: generators.generateSendToAme
+  },
+  {
+    name: 'apply_content_aware_fill_workflow',
+    description: 'Rig a layer for Content-Aware Fill (object removal from footage). The "Generate Fill Layer" step is UI-only (no scripting API), so this verifies/sets up the prerequisite mask and returns the exact manual steps. Reports mask count and readiness; with createMaskIfNone:true it adds a starter rectangular mask you then reshape around the object. After this, open Window > Content-Aware Fill, set Fill Method + Range, and click Generate Fill Layer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        layerIndex: { type: 'number', description: 'Layer index (1-based)' },
+        layerName: { type: 'string', description: 'Layer name (alternative to index)' },
+        fillMethod: { type: 'string', enum: ['object', 'surface', 'edgeBlending'], description: 'Documented for guidance; the actual choice is set in the CAF panel. Default "object".' },
+        createMaskIfNone: { type: 'boolean', description: 'Add a starter rectangular mask if the layer has none. Default false (you usually draw your own around the object).' },
+        maskInsetPercent: { type: 'number', description: 'Inset of the starter mask from the comp edges, in percent. Default 25.' }
+      }
+    },
+    generator: generators.generateApplyContentAwareFillWorkflow
+  },
+  {
+    name: 'apply_mocha_workflow',
+    description: 'Set up a layer for Boris FX Mocha planar tracking. The Mocha tracker itself runs in an external UI that AE scripting cannot drive (the tracker effect is not addable via script), so this adds the scriptable "mocha shape" importer (matchName ISL MochaShapeImporter, opt out with addShapeImporter:false) and returns the manual steps: select the layer, AE menu Animation > Track in Boris FX Mocha, track, then paste the exported data onto a mask/Transform/Corner Pin.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        layerIndex: { type: 'number', description: 'Layer index (1-based)' },
+        layerName: { type: 'string', description: 'Layer name (alternative to index)' },
+        addShapeImporter: { type: 'boolean', description: 'Add the scriptable "mocha shape" importer effect. Default true.' }
+      }
+    },
+    generator: generators.generateApplyMochaWorkflow
+  },
+  {
     name: 'list_render_presets',
     description: 'List the render-settings and output-module template names available on this machine. Template names must match LOCAL presets exactly — render_composition will silently skip an apply if the name does not exist, so always call this first to discover what is installed.',
     inputSchema: {
