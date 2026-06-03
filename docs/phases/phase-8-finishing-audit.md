@@ -31,15 +31,15 @@
 6. **`footageMissing` cờ lười** — chỉ flip sau khi AE refresh (reload/restart), không tức thì khi xóa file trên đĩa.
 7. **`queueInAME` vẫn broken trên macOS AE 2026** — xác nhận lại.
 
-## Skill + Docs Phase 8 — ⏸ DEFERRED
+## Skill + Docs Phase 8 — ✅ DONE 2026-06-04
 
-Session 2026-06-04 chỉ build **tooling** (10 tool). Các skill/docs sau chưa làm — để session sau:
-
-| # | Artifact | Path | Trigger / nội dung |
+| # | Artifact | Path | Trạng thái |
 |---|---|---|---|
-| 8.S1 | Skill `tglt-ae-glossary` | `~/.claude/skills/tglt-ae-glossary/SKILL.md` | "precomp là gì", "easing là gì", "track matte hiểu sao". 1-2 câu tiếng Việt đời thường, không gọi tool |
-| 8.D1 | Docs `ae-to-mogrt-bridge.md` | `SKILL/references/ae-to-mogrt-bridge.md` | Quy trình AE comp → validate → `.mogrt` → Premiere `import_mogrt` chi tiết |
-| 8.D2 | Docs `non-editor-vi.md` | `SKILL/references/non-editor-vi.md` | Bản tiếng Việt đời thường của `SKILL.md` chính (thay jargon bằng từ thông dụng) |
+| 8.S1 | Skill `tglt-ae-glossary` | author: `~/premiere-pro-mcp/.claude/skills/tglt-ae-glossary/SKILL.md` → symlink `~/.claude/skills/tglt-ae-glossary` | ✅ Từ điển AE/dựng video tiếng Việt đời thường (7 nhóm A–G, 1–2 câu/từ + ví dụ so sánh, không gọi tool). Harness đã nhận diện. |
+| 8.D1 | Docs `ae-to-mogrt-bridge.md` | `SKILL/references/ae-to-mogrt-bridge.md` | ✅ Quy trình 5 bước AE comp → expose EG → validate → `export_as_mogrt` → Premiere `import_mogrt`, + 6 lỗi MOGRT + gotcha export + bảng lỗi thường gặp. |
+| 8.D2 | Docs `non-editor-vi.md` | `SKILL/references/non-editor-vi.md` | ✅ Bản tiếng Việt đời thường của `SKILL.md`: menu việc, cách diễn đạt mong muốn, quy trình ngầm, lưu ý thực tế, định hướng skill. |
+
+> Skill `tglt-ae-glossary` theo convention symlink giống các skill tglt khác (author trong `premiere-pro-mcp` repo, symlink vào `~/.claude/skills/`). Main `SKILL/SKILL.md` đã thêm mục References trỏ tới 2 doc + glossary.
 
 ## Tiêu chí xong Phase 8
 
@@ -48,7 +48,7 @@ Session 2026-06-04 chỉ build **tooling** (10 tool). Các skill/docs sau chưa 
 - [x] Render H.264 với bitrate target → chọn template gần nhất, `.mp4` ra đĩa (bitrate chính xác cần custom template — đã ghi rõ)
 - [x] PNG sequence với alpha → 24 frame RGBA, `sips hasAlpha=yes` (qua `_HIDDEN X-Factor`)
 - [~] ProRes 4444 → tool discover-or-guide; máy test chưa có preset ProRes nên verify nhánh hướng dẫn (render thật cần user tạo preset 1 lần)
-- [ ] 1 skill + 2 docs reference — **DEFERRED** (xem trên)
+- [x] 1 skill + 2 docs reference — **DONE 2026-06-04** (`tglt-ae-glossary` + `ae-to-mogrt-bridge.md` + `non-editor-vi.md`)
 
 ## Risk Phase 8 — kết quả thực tế
 

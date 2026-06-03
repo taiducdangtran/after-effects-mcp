@@ -285,3 +285,9 @@ When working with imported footage:
 - list_compositions, list_layers
 - get_composition_info, get_layer_info
 - precompose_layers
+
+## References (Vietnamese / non-editor)
+
+- `references/ae-to-mogrt-bridge.md` — chi tiết quy trình AE comp → validate → `.mogrt` → Premiere `import_mogrt` (the MOGRT-first path, with the 6 MOGRT limitations and export gotchas).
+- `references/non-editor-vi.md` — bản tiếng Việt đời thường của tài liệu này, cho người dùng không phải editor.
+- Skill `tglt-ae-glossary` — giải thích thuật ngữ AE/dựng video bằng tiếng Việt đời thường (1–2 câu/từ, không gọi tool).
