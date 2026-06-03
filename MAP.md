@@ -103,7 +103,7 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 | Phase | Tool count | Status |
 |---|---:|---|
 | **Phase 8** Finishing + Audit + VFX nặng | 10/12 ship | ✅ **DONE 2026-06-04** — 2 tool Roto Brush dropped (AE 26 không add được qua script). Commits `5312cc7` + `4e2c170` |
-| **Phase 9** AI Premium (Whisper, auto-edit, AI keyframe) | 4 | 🔮 **FUTURE** — chưa scope |
+| **Phase 9** AI Premium (lean: subtitles / motion recipe / color suggest / auto rough-cut) | ~4 | 📐 **SCOPED 2026-06-04** — hướng Lean (Claude-as-model, không xây Whisper/classifier). Xem [phase-9 doc](docs/phases/phase-9-ai-premium.md) |
 
 Chi tiết từng phase: xem [`plans.md`](./plans.md) (PROGRESS DASHBOARD ở đầu file).
 

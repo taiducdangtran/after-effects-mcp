@@ -1,36 +1,127 @@
-# Phase 9 — AI Premium (Whisper / auto-edit / AI keyframe / color suggestion)
+# Phase 9 — AI Premium (lean / Claude-as-the-model)
 
-> **Status:** 🔮 FUTURE · 0/4 tool · Target 2026-Q4 · Nguồn gốc từ `mcp-server-upgrade-plan.md` Phase C
+> **Status:** 📐 SCOPED 2026-06-04 (chưa code) · ~4 tool AE + 1 recipe Premiere · approach **Lean**
+> **Tiền đề:** Phase 0–8 DONE (142 tool). Scope này chốt sau khi phân tích hạ tầng live 2026-06-04.
 
-**Mục tiêu:** Đưa AI-grade automation vào AE-MCP — speech-to-text transcription, auto-edit theo content, AI-generated keyframes, auto color grading/LUT suggestion. Phase này **phụ thuộc spike kết quả** — chưa scope chi tiết.
+## Nguyên tắc kiến trúc (quyết định nền tảng)
 
-## Tool — 4 món (preliminary)
+Phase 9 đi hướng **LEAN — Claude chính là "AI model", KHÔNG xây hạ tầng AI mới trong server.**
 
-| # | Tool | Mô tả ngắn | Phụ thuộc |
-|---|---|---|---|
-| 9.1 | Whisper transcription | Audio layer → subtitle/marker auto-generate qua Whisper subprocess (local hoặc API) | Whisper binary / OpenAI API |
-| 9.2 | Auto-edit | Footage dài → AI suggest cut điểm theo silence/speech detection | Whisper + heuristic |
-| 9.3 | AI keyframe generator | Editor mô tả motion ("bay vào từ trái, bounce nhẹ") → AI sinh keyframes có easing đúng | Foundation model + math |
-| 9.4 | Auto color grading / LUT suggestion | Footage → AI suggest Lumetri preset + LUT từ catalog dựa trên mood/scene type | Image classifier + Lumetri preset library |
+Lý do (verify live 2026-06-04):
+- Server AE-MCP hiện **thuần IPC file** — không subprocess, không gọi API, dep chỉ `@modelcontextprotocol/sdk` + `winston` + `zod`. Thêm Whisper/image-classifier = hạ tầng mới + dep + chi phí + bảo trì.
+- **Claude đã trong vòng lặp** và **đọc được ảnh PNG** (tool Read xem ảnh trực quan) → phần "suy nghĩ" (chọn easing, đọc mood màu, viết phụ đề) là việc của Claude, không cần model riêng.
+- **Speech-to-text đã có ở Premiere** (`mcp__premiere-pro__transcribe_sequence`) → không xây Whisper trong AE-MCP.
+- AE có **`CompItem.saveFrameToPng(time, file)`** → export 1 frame để Claude xem, không cần render queue nặng.
 
-## Spike cần làm TRƯỚC khi code
+**Hệ quả:** tool Phase 9 phần lớn là (a) cầu nối đưa dữ liệu cho Claude xem/quyết, (b) thực thi quyết định của Claude một cách xác định. KHÔNG có model nhúng, KHÔNG phí API bắt buộc.
 
-1. **Whisper qua subprocess OK** — verified concept feasible. Cần benchmark accuracy/speed cho voice TGLT (giọng Bắc + Trung + Nam, có sub-brand "Thế Giới Lọc Tổng" / "Thế Giới Điện Giải").
-2. **Auto-edit cần define scope rõ hơn** — chỉ silence-removal, hay full content-aware (giữ B-roll, cut talking-head)? Style A vs Style B logic khác nhau.
-3. **AI keyframe**: cần datasets motion + math model. Có thể fallback dùng Anthropic Claude API kèm prompt-engineering thay vì train model riêng.
-4. **Auto color**: kết hợp `apply_color_scopes_check` (Phase 7) + catalog LUT TGLT (8 file .cube ở `/Volumes/Hi/.../08_LUT_COLOR/`)?
+> Nếu sau này thật sự cần chạy AI độc lập (không qua Claude/Premiere) → mở "Phase 9-Heavy" riêng (Whisper subprocess + classifier). Hiện KHÔNG làm.
 
-## Risk (rất cao)
+---
 
-- **API dependency**: nếu Whisper local fail (Apple Silicon performance), phải dùng API → cost concern.
-- **Scope creep**: "auto-edit" là khái niệm rộng — cần MVP rõ trước khi build.
-- **Quality bar**: AI suggestion có thể không match TGLT brand → editor phải override. Tool cần fallback dễ dàng.
-- **Phase 8 phụ thuộc**: muốn AI color suggestion cần audit_project_health (Phase 8.7) + apply_color_scopes_check (Phase 7) đã stable.
+## 9.1 — Phụ đề động từ transcript (AE-MCP)
 
-## Quyết định
+**Làm gì:** Biến một transcript (đoạn lời + mốc thời gian) thành lớp chữ phụ đề đồng bộ thời gian / MOGRT kinetic-typography trong AE, có style thương hiệu TGLT.
 
-Phase 9 sẽ chỉ kick-off **SAU khi Phase 8 đã ship + có 2 tuần "ổn định" không bug critical**. Spike research trước, code sau.
+**Nguồn transcript (lean, không Whisper):**
+1. Premiere `transcribe_sequence` → xuất caption → Claude đọc segments, hoặc
+2. User dán SRT/VTT / gõ tay đoạn lời + mốc.
+
+**Tool mới:**
+- `generate_subtitles_from_transcript` — input: `segments[]` (`{text, startSec, endSec}`) hoặc `srtPath` + `style` (`plain` | `word_by_word` | `karaoke`) + brand styling (font an toàn VN, màu, vị trí). Tạo lớp text có in/out keyframe đúng mốc, hoặc 1 comp phụ đề để export MOGRT.
+- (tùy chọn) `import_srt_as_text_layers` — parse SRT/VTT → gọi generator trên.
+
+**Khả thi:** CAO. Chỉ là text layer + keyframe timing + brand styling (tái dùng `add_text_layer_advanced`, `set_vietnamese_font_safe`, keyframe tools). STT nằm ở Premiere.
+
+**Giá trị TGLT:** CAO — video review/explainer cần phụ đề.
+
+**Acceptance:** transcript 10 câu → 10 lớp/segment phụ đề hiện đúng mốc ±1 frame, font hiển thị đủ dấu tiếng Việt, export được .mogrt.
+
+---
+
+## 9.3 — Thư viện công thức motion (AE-MCP)
+
+**Làm gì:** Người dùng tả chuyển động bằng lời ("bay vào từ trái, bounce nhẹ rồi đứng") → Claude map sang một **recipe** đặt tên → tool áp keyframe + easing chuẩn một cách xác định.
+
+**Tool mới:**
+- `apply_motion_recipe` — input: layerRef + `recipe` (tên) + `direction`/`distance`/`intensity`/`duration`. Áp pattern keyframe/expression tương ứng.
+
+**Catalog recipe (entrance / exit / emphasis):**
+- Entrance: `slide_in_left|right|up|down`, `pop_in`, `bounce_in`, `elastic_scale_in`, `fade_up`.
+- Exit: `slide_out_*`, `pop_out`, `fade_down`.
+- Emphasis: `overshoot_pulse`, `wiggle_subtle`, `breathe_loop`.
+- Text: nối với `create_text_animator` (typewriter/wave) đã có.
+
+**Khả thi:** CAO — dựng trên `set_keyframe_advanced` (easing bezier), `apply_expression_template` (bounce/overshoot/springy đã có), `create_text_animator`. 9.3 = lớp **đặt tên + chuẩn hoá easing** phía trên những thứ này. Em (Claude) lo phần "lời → recipe + tham số".
+
+**Giá trị TGLT:** CAO — tái dùng cho mọi video, đồng bộ "ngôn ngữ chuyển động" thương hiệu.
+
+**Acceptance:** "bay vào từ trái bounce nhẹ" → layer có Position keyframe từ ngoài khung vào + overshoot easing, đứng yên sau ~0.6s; gọi lại cùng recipe trên layer khác ra kết quả nhất quán.
+
+---
+
+## 9.4 — Gợi ý color grade + LUT (AE-MCP, Claude-in-loop)
+
+**Làm gì:** Export 1 frame tham chiếu → **Claude XEM ảnh thật** (Read PNG) → suy luận mood/phơi sáng/cân bằng trắng → áp Lumetri + gợi ý LUT từ catalog TGLT.
+
+**Tool mới:**
+- `suggest_color_grade` — input: comp/layer + `time`. Dùng `CompItem.saveFrameToPng(time, file)` xuất frame ra path cố định, trả `{ framePath, lutCatalog[] (8 .cube TGLT), compInfo }`. KHÔNG tự chấm điểm màu — chỉ "dọn bàn" cho Claude.
+
+**Luồng (lean):**
+1. Claude gọi `suggest_color_grade` → có `framePath`.
+2. Claude `Read(framePath)` → **thấy ảnh**.
+3. Claude suy luận → gọi `apply_lumetri` (auto) + đề xuất LUT.
+
+**Lưu ý thật (đã học P5c):** ExtendScript KHÔNG auto-load .cube → LUT vẫn best-effort (`apply_lut` trả `manualSteps`). Nên 9.4 = Lumetri tự động + **khuyến nghị** LUT (editor load tay), không hứa auto-LUT.
+
+**Khả thi:** TRUNG BÌNH-CAO — `saveFrameToPng` + Read ảnh + `apply_lumetri` đều sẵn. Rủi ro: chất lượng gợi ý tùy frame đại diện; LUT best-effort.
+
+**Acceptance:** frame ngả ấm/cháy sáng → Claude xem + hạ exposure/cân WB qua Lumetri, đề xuất 1 LUT phù hợp trong 8 .cube; trước/sau khác rõ.
+
+---
+
+## 9.2 — Auto rough-cut (PREMIERE-MCP, không phải AE)
+
+**Nhìn nhận đúng:** "auto-edit" (cắt theo lời/silence/scene) thuộc **Premiere**, không phải AE (AE là đồ-hoạ-chuyển-động). Premiere-MCP **đã có gần đủ**: `transcribe_sequence`, `scene_edit_detection`, `add_markers_from_beat_list`, `cut_to_markers`, `build_rough_cut_from_script`, `razor_*`, `ripple_delete`.
+
+**Scope:** chủ yếu là **recipe điều phối Claude** dùng tool Premiere có sẵn:
+1. `transcribe_sequence` → lấy lời + mốc.
+2. Claude phát hiện đoạn im lặng / lạc đề → đánh marker.
+3. `cut_to_markers` + `ripple_delete` → rough-cut.
+4. (tùy) `scene_edit_detection` cho B-roll.
+
+→ Có thể **0 tool AE mới**. Nếu thiếu, thêm 1 tool Premiere nhỏ (vd `mark_silences_from_transcript`). Viết thành 1 skill/recipe `tglt-ae-…`? Không — thuộc thư viện Premiere (`tglt-cut-rhythm` / `tglt-video-editing`).
+
+**Acceptance:** clip thoại 2 phút có 3 quãng im → rough-cut bỏ đúng 3 quãng, giữ nội dung, không lệch tiếng-hình.
+
+---
+
+## Tổng scope + thứ tự build (khi kick-off)
+
+| # | Tool | Repo | Rủi ro | Thứ tự |
+|---|---|---|---|---|
+| 9.3 | `apply_motion_recipe` (+ catalog) | AE | Thấp (dựng trên cái có sẵn) | **1** |
+| 9.1 | `generate_subtitles_from_transcript` (+ `import_srt_as_text_layers`) | AE | TB (đồng bộ timing) | **2** |
+| 9.4 | `suggest_color_grade` (Claude-in-loop) | AE | TB (frame đại diện + LUT best-effort) | **3** |
+| 9.2 | auto rough-cut | Premiere (recipe + ≤1 tool) | TB (định nghĩa "im lặng/lạc đề") | **4** |
+
+**Ước lượng:** ~4 tool AE mới (142 → ~146) + ≤1 tool Premiere + cập nhật skill `tglt-cut-rhythm`/`tglt-graphics-mogrt`. Velocity P5–8 cho thấy ~3–4 tool/phiên khả thi → **1–2 phiên**.
+
+## Spike cần verify TRƯỚC khi code
+
+1. `CompItem.saveFrameToPng(time, file)` chạy đúng trên AE 26 (xuất PNG xem được) — **probe live**.
+2. Premiere `transcribe_sequence` trả format gì (segments + timestamp?) — đọc schema/thử live.
+3. Recipe motion: chốt 8–12 recipe đầu + bảng tham số (direction/distance/intensity) cho nhất quán.
+4. Frame đại diện cho color: lấy ở giữa work area hay user chỉ định time? (mặc định giữa).
+
+## Rủi ro & ranh giới
+
+- **Không hứa auto-LUT** (ExtendScript không load .cube) — chỉ Lumetri auto + khuyến nghị LUT.
+- **Chất lượng gợi ý** phụ thuộc Claude + frame/transcript đại diện → luôn cho người dùng override dễ.
+- **Auto-edit là Premiere** — đừng nhồi vào AE-MCP.
+- **Không scope-creep sang Heavy** (Whisper/classifier nhúng) trừ khi có nhu cầu chạy độc lập rõ ràng.
 
 ## Reference
-
 - Plan gốc: [`docs/plans/archive/mcp-server-upgrade-phase-b-origin.md`](../plans/archive/mcp-server-upgrade-phase-b-origin.md)
+- Học từ P7: `sampleImage` trả 0 ngoài pre-render → dùng `saveFrameToPng` + Read ảnh thay vì sample trong AE.
+- Học từ P5c: `apply_lut` best-effort (manualSteps).

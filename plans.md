@@ -23,7 +23,7 @@
 | **Phase 6** — Motion Graphics Pro + Premiere bridge | ✅ DONE 2026-05-25 | 16/16 | ngày 1: `cb15be6`→`e6fdee5`; ngày 2: `7f168a5` | [docs/phases/phase-6-motion-graphics-pro.md](docs/phases/phase-6-motion-graphics-pro.md) |
 | **Phase 7** — VFX Practical + Docs Recipe | ✅ DONE 2026-05-25 | 14/14 | `98d2b5f` | [docs/phases/phase-7-vfx-practical.md](docs/phases/phase-7-vfx-practical.md) |
 | **Phase 8** — Finishing + Audit + VFX nặng (audit/render formats/CA fill/Mocha) | ✅ DONE 2026-06-04 | 10/10 (2 dropped) | `5312cc7`, `4e2c170` | [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
-| **Phase 9** — AI Premium (Whisper, auto-edit, AI keyframe, color suggestion) | 🔮 FUTURE | 0/4 | — | [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
+| **Phase 9** — AI Premium (lean / Claude-as-model: subtitles, motion recipe, color suggest, auto rough-cut) | 📐 SCOPED 2026-06-04 | 0/~4 | — | [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
 
 | Tổng tool MCP | | |
 |---|---|---|
