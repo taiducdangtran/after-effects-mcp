@@ -178,7 +178,11 @@ export {
   generateAddMogrtCheckbox,
   generateGroupMogrtProperties,
   // Phase 7
-  generateApplyColorScopesCheck
+  generateApplyColorScopesCheck,
+  // Phase 8 — audit
+  generateAuditMissingFonts,
+  generateAuditMissingEffects,
+  generateAuditProjectHealth
 } from './generators/validationGenerators.js';
 
 // Tracking generators (Phase 7 — motion tracking + 3D camera)
@@ -195,7 +199,12 @@ export {
   generateRenderComposition,
   generateListRenderPresets,
   generateGetOutputFolder,
-  generateRenderQueueBatch
+  generateRenderQueueBatch,
+  // Phase 8 — advanced render formats
+  generateRenderH264Advanced,
+  generateRenderPngSequenceAlpha,
+  generateRenderProRes,
+  generateRenderDpxExr
 } from './generators/exportGenerators.js';
 
 // Library/mogrtify generators (Phase 2 of TGLT pipeline)

@@ -61,11 +61,11 @@ const TOOLS = [
   },
   {
     name: 'save_project',
-    description: 'Save the current project',
+    description: 'Save the current project. Pass path to Save As that location (parent folders are auto-created). Omit path to overwrite an already-saved project in place; if the project was never saved (Untitled) and no path is given, it auto-saves to ~/Documents/ae-mcp-output/Untitled_<timestamp>.aep instead of failing.',
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Optional path to save as' }
+        path: { type: 'string', description: 'Filesystem path for the .aep file. Optional: omit to overwrite in place (or auto-save an Untitled project to ~/Documents/ae-mcp-output/). Parent folders are created automatically.' }
       }
     },
     generator: generators.generateSaveProject
@@ -2278,6 +2278,40 @@ const TOOLS = [
   },
 
   // ============================================
+  // PHASE 8 — AUDIT (project health pre-delivery)
+  // ============================================
+  {
+    name: 'audit_missing_fonts',
+    description: 'Scan the WHOLE project for missing/substituted fonts. Tries the AE 24+ font API as a fast path, then falls back to walking every text layer and comparing its requested font against the installed-font list. Returns { method, hasFontsObject, haveInstalledFontList, missingFonts[], fontsInUse[], missingCount, pass }. If app.fonts is unavailable (older AE), missing-font detection is skipped and a warning is returned (only fonts-in-use are listed). No parameters — always scans the entire project.',
+    inputSchema: {
+      type: 'object',
+      properties: {}
+    },
+    generator: generators.generateAuditMissingFonts
+  },
+  {
+    name: 'audit_missing_effects',
+    description: 'Scan the WHOLE project for effects whose plugin may be missing. Lists suspectMissing (heuristic: effect.numProperties===0, the signature of an uninstalled plugin) and thirdPartyEffects (every non-Adobe matchName — the effects most likely to go missing on another machine). Returns { effectsScanned, suspectMissing[], thirdPartyEffects[], suspectMissingCount, thirdPartyCount, pass, note }. No parameters.',
+    inputSchema: {
+      type: 'object',
+      properties: {}
+    },
+    generator: generators.generateAuditMissingEffects
+  },
+  {
+    name: 'audit_project_health',
+    description: 'One-pass pre-delivery health check across the WHOLE project. Aggregates missing footage, missing fonts, suspect/3rd-party effects, expression errors, and broken comps (zero fps/duration/size) into a single report with counts, errorTotal, warningTotal, pass and deliveryReady flags. Run this before exporting/delivering a project. Expression-error scanning is bounded by maxPropertiesScanned (expressionScanTruncated flags if the cap was hit); set skipExpressionScan:true on very large projects to skip it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        skipExpressionScan: { type: 'boolean', description: 'Skip the recursive expression-error walk (faster on huge projects). Default false.' },
+        maxPropertiesScanned: { type: 'number', description: 'Cap on properties visited during the expression scan to stay under the bridge timeout. Default 4000.' }
+      }
+    },
+    generator: generators.generateAuditProjectHealth
+  },
+
+  // ============================================
   // PHASE 1 — EXPORT PIPELINE
   // ============================================
   {
@@ -2315,6 +2349,81 @@ const TOOLS = [
       }
     },
     generator: generators.generateRenderComposition
+  },
+  {
+    name: 'render_h264_advanced',
+    description: 'Render a composition to H.264 (.mp4) targeting a bitrate. AE scripting cannot set an arbitrary H.264 bitrate, so this discovers the installed H.264 output-module templates, parses each one\'s Mbps, and applies the nearest match to targetBitrateMbps (omit to pick a mid template). The result lists availableH264Templates, the chosenTemplate, and estimatedActualMbps from the written file size. For an exact bitrate, create a custom H.264 OM template in AE and use render_composition. SYNCHRONOUS — blocks the bridge until done.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/render' },
+        fileName: { type: 'string', description: 'Base filename (a .mp4/.mov suffix is stripped). Defaults to the comp name.' },
+        targetBitrateMbps: { type: 'number', description: 'Desired bitrate in Mbps. The nearest installed H.264 template is chosen. Omit to pick a middle template.' },
+        renderSettings: { type: 'string', description: 'Render-settings template. Default "Best Settings".' },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'], description: 'Render work area or full duration. Default "full".' },
+        overwrite: { type: 'boolean', description: 'Delete an existing file before queuing. Default true.' }
+      }
+    },
+    generator: generators.generateRenderH264Advanced
+  },
+  {
+    name: 'render_png_sequence_alpha',
+    description: 'Render a composition to a PNG image sequence WITH an alpha channel (RGBA). AE 26 makes the output Format read-only via setSettings, so format comes from a template: a user-made PNG preset is used if present, otherwise AE\'s built-in hidden PNG frame-export template ("_HIDDEN X-Factor") which outputs PNG+alpha. Files are written as <base>_[#####].png and the real frame count is returned (result.chosenTemplate shows which template was used). SYNCHRONOUS — keep the comp/work area short or raise the client timeout (one PNG per frame).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/render' },
+        fileName: { type: 'string', description: 'Base filename for the sequence (frame numbers are appended). Defaults to the comp name.' },
+        renderSettings: { type: 'string', description: 'Render-settings template. Default "Best Settings".' },
+        straightAlpha: { type: 'boolean', description: 'Use Straight (Unmatted) alpha instead of Premultiplied (Matted). Default false (premultiplied).' },
+        bitDepth: { type: 'number', enum: [8, 16, 32], description: 'PNG bit depth per channel when using the built-in template. Default 8 (standard 8-bit RGBA).' },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'], description: 'Render work area or full duration. Default "full".' },
+        overwrite: { type: 'boolean', description: 'Delete existing <base>_*.png frames before rendering. Default true.' }
+      }
+    },
+    generator: generators.generateRenderPngSequenceAlpha
+  },
+  {
+    name: 'render_prores',
+    description: 'Render a composition to Apple ProRes (.mov) — macOS. AE 26 cannot set the ProRes codec via scripting, so this discovers installed ProRes output-module templates and applies the best match (bias with quality: 422/422HQ/4444/4444XQ/proxy/lt), or use template to force an exact name. If NO ProRes template is installed it throws a clear, actionable error explaining how to create one once in AE (Output Module > Format: QuickTime > Codec: Apple ProRes > Make Template). result.proresTemplatesFound lists what was available. SYNCHRONOUS.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/render' },
+        fileName: { type: 'string', description: 'Base filename (a .mov/.mp4 suffix is stripped). Defaults to the comp name.' },
+        quality: { type: 'string', enum: ['422', '422HQ', '4444', '4444XQ', 'proxy', 'lt'], description: 'Bias which installed ProRes template is chosen by matching its name.' },
+        template: { type: 'string', description: 'Force an exact output-module template name (overrides quality). Errors if not installed.' },
+        renderSettings: { type: 'string', description: 'Render-settings template. Default "Best Settings".' },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'], description: 'Render work area or full duration. Default "full".' },
+        overwrite: { type: 'boolean', description: 'Delete an existing file before queuing. Default true.' }
+      }
+    },
+    generator: generators.generateRenderProRes
+  },
+  {
+    name: 'render_dpx_exr',
+    description: 'Render a composition to an OpenEXR or DPX/Cineon image sequence (VFX delivery). AE 26 cannot set these formats via scripting, so this discovers an installed EXR (or DPX) output-module template and applies it, or use template to force an exact name. If none is installed it throws a clear, actionable error explaining how to create one once in AE. Files are written <base>_[#####].<ext> and the frame count is returned. SYNCHRONOUS.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        outputFolder: { type: 'string', description: 'Output folder. Defaults to ~/Documents/ae-mcp-output/render' },
+        fileName: { type: 'string', description: 'Base filename for the sequence. Defaults to the comp name.' },
+        format: { type: 'string', enum: ['exr', 'dpx'], description: 'Target sequence format. Default "exr".' },
+        template: { type: 'string', description: 'Force an exact output-module template name. Errors if not installed.' },
+        renderSettings: { type: 'string', description: 'Render-settings template. Default "Best Settings".' },
+        timeSpan: { type: 'string', enum: ['workArea', 'full'], description: 'Render work area or full duration. Default "full".' },
+        overwrite: { type: 'boolean', description: 'Delete existing <base>_*.<ext> frames before rendering. Default true.' }
+      }
+    },
+    generator: generators.generateRenderDpxExr
   },
   {
     name: 'list_render_presets',
