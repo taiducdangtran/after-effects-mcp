@@ -2477,6 +2477,31 @@ const TOOLS = [
     },
     generator: generators.generateApplyMochaWorkflow
   },
+
+  // ============================================
+  // PHASE 9 — AI PREMIUM (lean / Claude-as-the-model)
+  // ============================================
+  {
+    name: 'apply_motion_recipe',
+    description: 'Apply a NAMED motion preset to a layer\'s Transform with proper keyframes + easing (or an expression for loop recipes). Lets Claude map a plain-language request ("bay vào từ trái, bounce nhẹ") onto a deterministic recipe. Recipes: slide_in, slide_out (use direction), pop_in, pop_out (scale overshoot), fade_up, fade_down (subtle rise + opacity), wiggle (Position wiggle expression), breathe (Scale pulse expression). intensity (0-100) controls overshoot for slide_in/pop_in and amplitude for wiggle/breathe. Built on the same keyframe+temporal-ease path as set_keyframe_advanced; safe for MOGRT export (keyframe recipes) — the wiggle/breathe expressions are self-contained.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        layerIndex: { type: 'number', description: 'Layer index (1-based)' },
+        layerName: { type: 'string', description: 'Layer name (alternative to index)' },
+        recipe: { type: 'string', enum: ['slide_in', 'slide_out', 'pop_in', 'pop_out', 'fade_up', 'fade_down', 'wiggle', 'breathe'], description: 'Which motion recipe to apply.' },
+        direction: { type: 'string', enum: ['left', 'right', 'up', 'down'], description: 'Slide direction for slide_in/slide_out. Default "left".' },
+        startTime: { type: 'number', description: 'Comp time (seconds) where the motion starts. Default 0.' },
+        duration: { type: 'number', description: 'Length of the motion in seconds. Default 0.6.' },
+        distance: { type: 'number', description: 'Offset distance in px for slides/fades. 0 = auto from comp size. Default 0.' },
+        intensity: { type: 'number', description: '0-100. Overshoot strength for slide_in/pop_in; wiggle/breathe amplitude. Default 50.' }
+      },
+      required: ['recipe']
+    },
+    generator: generators.generateApplyMotionRecipe
+  },
   {
     name: 'list_render_presets',
     description: 'List the render-settings and output-module template names available on this machine. Template names must match LOCAL presets exactly — render_composition will silently skip an apply if the name does not exist, so always call this first to discover what is installed.',

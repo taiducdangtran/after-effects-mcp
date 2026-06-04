@@ -212,6 +212,11 @@ export {
   generateSendToAme
 } from './generators/exportGenerators.js';
 
+// Motion recipe generators (Phase 9 — named entrance/exit/emphasis presets)
+export {
+  generateApplyMotionRecipe
+} from './generators/motionRecipeGenerators.js';
+
 // Library/mogrtify generators (Phase 2 of TGLT pipeline)
 export {
   generateMogrtifyExistingAep
