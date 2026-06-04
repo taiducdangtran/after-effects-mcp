@@ -96,6 +96,8 @@ Lý do (verify live 2026-06-04):
 
 **Acceptance:** clip thoại 2 phút có 3 quãng im → rough-cut bỏ đúng 3 quãng, giữ nội dung, không lệch tiếng-hình.
 
+> 📄 **Spec đầy đủ cho Dev Premiere:** `~/premiere-pro-mcp/docs/plans/auto-rough-cut-spec.md` (2026-06-04). Phát hiện khi soạn spec: `transcribe_sequence` HỎNG (API `seq.transcribe` gỡ ở Pre 25.4) → transcript qua `get_captions`; lỗ hổng chính là thiếu primitive `ripple_delete_range` (xoá khoảng [start,end] + dồn gap giữ sync) — `ripple_delete` chỉ làm 1 clip. Tool mới đề xuất: `ripple_delete_range` (bắt buộc) + `analyze_transcript_gaps` (nên có).
+
 ---
 
 ## Tổng scope + tiến độ
