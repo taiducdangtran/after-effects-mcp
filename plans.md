@@ -6,7 +6,7 @@
 > **Started:** 2026-05-22
 > **Repo:** [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) — fork local at `~/after-effects-mcp/`
 > **Premiere MCP bridge:** `~/premiere-pro-mcp/` v1.2.35 (443 tools — đã có 5 MOGRT tool sẵn)
-> **Asset library:** `/Volumes/Hi/#EDITOR/.../MOGRT and Library/library/` (393 .mogrt + 65 .aep verified live; tổng asset catalog ghi nhận 144k entries gồm raw graphic + project file)
+> **Asset library:** `/Volumes/Hi/EDITOR/.../MOGRT and Library/library/` (393 .mogrt + 65 .aep verified live; tổng asset catalog ghi nhận 144k entries gồm raw graphic + project file)
 
 ---
 
@@ -231,7 +231,7 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 - `~/premiere-pro-mcp/src/bridge/file-bridge.ts:5` — bridge folder `tmpdir()/premiere-mcp-bridge/`
 - `~/after-effects-mcp/src/ae-integration/file-communicator.ts:44` — bridge folder `~/after-effects-mcp/ae-mcp-commands/`
 - `~/after-effects-mcp/src/stdio-server.ts` — tool registrations (132 hiện tại)
-- `/Volumes/Hi/#EDITOR/Premiere Pro/Premiere MCP Video Editor/1- MOGRT and Library/library/` — MOGRT catalog (393 .mogrt thực tế, 13 danh mục đánh số)
+- `/Volumes/Hi/EDITOR/Premiere Pro/Premiere MCP Video Editor/1- MOGRT and Library/library/` — MOGRT catalog (393 .mogrt thực tế, 13 danh mục đánh số)
 
 ---
 

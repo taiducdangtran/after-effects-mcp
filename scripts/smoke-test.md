@@ -28,7 +28,7 @@
 
 5. **Mở comp test thật** (không dùng comp 640×360 trống):
    - `~/Desktop/ae-mcp-test.aep` có comp `Thế Giới Lọc Tổng` 1920×1080 với 5 EG properties exposed
-   - Hoặc dùng project TGLT thật từ `/Volumes/Hi/#EDITOR/After Effects/01_PROJECTS/`
+   - Hoặc dùng project TGLT thật từ `/Volumes/Hi/EDITOR/After Effects/01_PROJECTS/`
 
 ---
 

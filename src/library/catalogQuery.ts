@@ -18,8 +18,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+// NOTE: the drive folder is `EDITOR` (no `#`) — verified live 2026-06-04. An
+// earlier `#EDITOR` here pointed at a non-existent path, so the catalog tools
+// silently fell back to "Catalog not found". Override with TGLT_CATALOG_PATH.
 const DEFAULT_CATALOG_PATH =
-  '/Volumes/Hi/#EDITOR/Premiere Pro/Premiere MCP Video Editor/1- MOGRT and Library/catalog';
+  '/Volumes/Hi/EDITOR/Premiere Pro/Premiere MCP Video Editor/1- MOGRT and Library/catalog';
 
 function getCatalogPath(): string {
   return process.env.TGLT_CATALOG_PATH || DEFAULT_CATALOG_PATH;

@@ -185,14 +185,16 @@ Asset thực tế lưu ở ổ ngoài `/Volumes/Hi/`:
 
 | Path | Nội dung | Số lượng |
 |---|---|---:|
-| `#EDITOR/After Effects/01_PROJECTS/` | AE project file (.aep) đang làm | 65 .aep |
-| `#EDITOR/After Effects/02_TEMPLATES/` | AE template tái dùng (ELEMENT-PACK, GRAPHIC, LOGO-ANIMATION, SLIDE-SHOW, TEXT-3D, TEXT-ANIMATION, TITLE) | 7 nhóm |
-| `#EDITOR/After Effects/04_ASSETS/GRAPHS/` | Đồ hoạ raw (PNG/SVG/illustration) | — |
-| `#EDITOR/Premiere Pro/Premiere MCP Video Editor/1- MOGRT and Library/library/` | **MOGRT catalog chính** | **393 .mogrt** |
+| `EDITOR/After Effects/01_PROJECTS/` | AE project file (.aep) đang làm | 65 .aep |
+| `EDITOR/After Effects/02_TEMPLATES/` | AE template tái dùng (ELEMENT-PACK, GRAPHIC, LOGO-ANIMATION, SLIDE-SHOW, TEXT-3D, TEXT-ANIMATION, TITLE) | 7 nhóm |
+| `EDITOR/After Effects/04_ASSETS/GRAPHS/` | Đồ hoạ raw (PNG/SVG/illustration) | — |
+| `EDITOR/Premiere Pro/Premiere MCP Video Editor/1- MOGRT and Library/library/` | **MOGRT catalog chính** | **393 .mogrt** |
 | └─ `00_TGLT/`, `01_INTRO_OUTRO/`, `02_TITLE/`, `03_LOWER_THIRD/`, `04_CALLOUT_POPUP/`, `07_SFX/`, `08_LUT_COLOR/`, `09_LOGO_REVEAL/`, `10_INFOGRAPHIC/`, `11_MOGRT/`, `12_ELEMENT_PACK/` + `_wishlist/` | 13 danh mục đánh số | |
-| `#EDITOR/Premiere Pro/TÀI NGUYÊN/Sony S-Log3 to Rec.709/` + `…/library/08_LUT_COLOR/` | LUT (.cube) Sony S-Log3 → Rec.709 + Wednesday + Basematte | **210 .cube tổng** (8 unique + nhiều bản backup) |
+| `EDITOR/Premiere Pro/TÀI NGUYÊN/Sony S-Log3 to Rec.709/` + `…/library/08_LUT_COLOR/` | LUT (.cube) Sony S-Log3 → Rec.709 + Wednesday + Basematte | **210 .cube tổng** (8 unique + nhiều bản backup) |
 
-⚠️ **Lưu ý:** `plans.md` ghi "5302 MOGRT, 1694 .aep" — số này count cả file project Premiere `.prproj`, asset raw PNG/MP4, hoặc bản backup nhiều version. Số `find` thật chỉ ra **393 .mogrt + 65 .aep**.
+⚠️ **Lưu ý đường dẫn:** Thư mục trên ổ là `EDITOR` (KHÔNG có `#` ở đầu) — xác minh live 2026-06-04. Bản cũ ghi `#EDITOR` là sai, từng làm `query_tglt_asset_library` không tìm thấy catalog. Code dùng path đúng ở `src/library/catalogQuery.ts`; có thể đè bằng biến môi trường `TGLT_CATALOG_PATH`.
+
+⚠️ **Lưu ý số lượng:** `plans.md` ghi "5302 MOGRT, 1694 .aep" — số này count cả file project Premiere `.prproj`, asset raw PNG/MP4, hoặc bản backup nhiều version. Số `find` thật chỉ ra **393 .mogrt + 65 .aep**.
 
 ---
 
