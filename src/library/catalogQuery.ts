@@ -28,6 +28,17 @@ function getCatalogPath(): string {
   return process.env.TGLT_CATALOG_PATH || DEFAULT_CATALOG_PATH;
 }
 
+// The external indexer baked the drive folder as "#EDITOR" into every asset
+// record, but the real mount is "EDITOR" (no leading #). Left as-is, the
+// `online` existence check fails for all 14k assets and we hand back broken
+// paths. Normalize on read. Anchored to the exact prefix so other "#"-prefixed
+// folders on the drive (e.g. "#1 COBE") are never touched.
+function normalizeAssetPath(p: string): string {
+  return typeof p === 'string'
+    ? p.replace('/Volumes/Hi/#EDITOR/', '/Volumes/Hi/EDITOR/')
+    : p;
+}
+
 // ─── shape of a catalog asset record (mirrors catalog.schema.json) ────────────
 interface Asset {
   id: string;
@@ -75,8 +86,12 @@ function loadCatalog(): CatalogCache {
 
   const raw = fs.readFileSync(assetsFile, 'utf8');
   const data = JSON.parse(raw) as { assets?: Asset[] };
+  const assets = data.assets || [];
+  for (const a of assets) {
+    a.path = normalizeAssetPath(a.path);
+  }
   cache = {
-    assets: data.assets || [],
+    assets,
     loadedAtMs: Date.now(),
     catalogMtime: fileStat.mtimeMs,
     catalogPath
