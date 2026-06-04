@@ -2,13 +2,13 @@
 
 > **File này dành cho ai?** Dev tương lai hoặc Claude session sau muốn nhanh chóng định vị tài nguyên trong repo. Đây là **bản đồ kỹ thuật**, không phải doc hướng dẫn sử dụng (xem `README.md` cho phần đó).
 >
-> **Last updated:** 2026-06-04 — Phase 0–8 DONE (142 tool, smoke pass live AE 26.2.1)
+> **Last updated:** 2026-06-04 — Phase 0–8 DONE + Phase 9 AE (145 tool, smoke pass live AE 26.2.1)
 
 ---
 
 ## 🎯 TL;DR
 
-AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **142 tool MCP** (verified count trong `src/stdio-server.ts`), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (65 tool base) + **77 tool TGLT custom** qua các phase 0–8 (đã ship) + 9 (future).
+AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **145 tool MCP** (verified count trong `src/stdio-server.ts`), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (65 tool base) + **80 tool TGLT custom** qua các phase 0–8 + Phase 9 AE (đã ship).
 
 ---
 
@@ -98,12 +98,13 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 | **Phase 6** Motion Graphics Pro | 16 | time remap, MOGRT controls nâng cao (slider/color/checkbox/dropdown), 3D camera, dual-aspect, prproj import, replace_layer_with_comp, vietnamese font safe | `templateCardsGenerators`, `layerGenerators`, `projectGenerators` |
 | **Phase 7** VFX Practical | 14 | motion tracking, particle CC PSysII, voice cleanup chain, auto color match, scopes check, text animator per character, freeze frame, speed ramp, animate along path, etc. | `trackingGenerators`, `effectsGenerators`, `audioGenerators` |
 | **Phase 8** Finishing + Audit + render formats + VFX wrapper | 10 | `validationGenerators` (audit ×3), `exportGenerators` (render ×4 + send_to_ame), `effectsGenerators` (CA fill), `trackingGenerators` (mocha) |
-| **Total** | **142** (verified `grep "name: '\"" src/stdio-server.ts`) | | |
+| **Phase 9** AI Premium (lean) | 3 | `motionRecipeGenerators` (apply_motion_recipe), `subtitleGenerators` (generate_subtitles_from_transcript), `colorSuggestGenerators` (suggest_color_grade) |
+| **Total** | **145** (verified `grep "name: '\"" src/stdio-server.ts`) | | |
 
 | Phase | Tool count | Status |
 |---|---:|---|
 | **Phase 8** Finishing + Audit + VFX nặng | 10/12 ship | ✅ **DONE 2026-06-04** — 2 tool Roto Brush dropped (AE 26 không add được qua script). Commits `5312cc7` + `4e2c170` |
-| **Phase 9** AI Premium (lean: subtitles / motion recipe / color suggest / auto rough-cut) | ~4 | 📐 **SCOPED 2026-06-04** — hướng Lean (Claude-as-model, không xây Whisper/classifier). Xem [phase-9 doc](docs/phases/phase-9-ai-premium.md) |
+| **Phase 9** AI Premium (lean: motion recipe / subtitles / color suggest / auto rough-cut) | 3/3 AE | 🟢 **IN PROGRESS 2026-06-04** — 3 tool AE DONE (`0b410d5`,`3b6f324`,`92e4097`). Còn 9.2 auto rough-cut = Premiere recipe. Xem [phase-9 doc](docs/phases/phase-9-ai-premium.md) |
 
 Chi tiết từng phase: xem [`plans.md`](./plans.md) (PROGRESS DASHBOARD ở đầu file).
 

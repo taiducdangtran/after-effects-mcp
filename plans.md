@@ -23,13 +23,13 @@
 | **Phase 6** — Motion Graphics Pro + Premiere bridge | ✅ DONE 2026-05-25 | 16/16 | ngày 1: `cb15be6`→`e6fdee5`; ngày 2: `7f168a5` | [docs/phases/phase-6-motion-graphics-pro.md](docs/phases/phase-6-motion-graphics-pro.md) |
 | **Phase 7** — VFX Practical + Docs Recipe | ✅ DONE 2026-05-25 | 14/14 | `98d2b5f` | [docs/phases/phase-7-vfx-practical.md](docs/phases/phase-7-vfx-practical.md) |
 | **Phase 8** — Finishing + Audit + VFX nặng (audit/render formats/CA fill/Mocha) | ✅ DONE 2026-06-04 | 10/10 (2 dropped) | `5312cc7`, `4e2c170` | [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
-| **Phase 9** — AI Premium (lean / Claude-as-model: subtitles, motion recipe, color suggest, auto rough-cut) | 📐 SCOPED 2026-06-04 | 0/~4 | — | [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
+| **Phase 9** — AI Premium (lean / Claude-as-model: motion recipe, subtitles, color suggest, auto rough-cut) | 🟢 IN PROGRESS 2026-06-04 | 3/3 tool AE | `0b410d5`, `3b6f324`, `92e4097` | [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
 
 | Tổng tool MCP | | |
 |---|---|---|
-| **Hiện tại** (Phase 0-8 DONE) | **142** (132 + 10 P8) | ✅ Commit `4e2c170` 2026-06-04 · smoke pass live AE 26.2.1 |
+| **Hiện tại** (Phase 0-8 DONE + Phase 9 AE) | **145** (132 + 10 P8 + 3 P9 AE) | ✅ Commit `92e4097` 2026-06-04 · smoke pass live AE 26.2.1 |
+| **Phase 9 chi tiết** | 3 tool AE ship (apply_motion_recipe, generate_subtitles_from_transcript, suggest_color_grade). Còn 9.2 auto rough-cut = Premiere recipe (không phải tool AE mới) | xem [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
 | **Phase 8 chi tiết** | 10 ship (3 audit + 4 render + 3 VFX/delivery wrapper), 2 dropped (Roto Brush — AE 26 không cho add qua script) | xem [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
-| **Dự kiến sau Phase 9** | **~146** (+4 AI tools) | 🔮 Target 2026-Q4 — phụ thuộc spike kết quả |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho mọi phase tiếp theo.
 

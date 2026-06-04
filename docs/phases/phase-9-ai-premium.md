@@ -1,7 +1,9 @@
 # Phase 9 — AI Premium (lean / Claude-as-the-model)
 
-> **Status:** 📐 SCOPED 2026-06-04 (chưa code) · ~4 tool AE + 1 recipe Premiere · approach **Lean**
-> **Tiền đề:** Phase 0–8 DONE (142 tool). Scope này chốt sau khi phân tích hạ tầng live 2026-06-04.
+> **Status:** 🟢 IN PROGRESS 2026-06-04 — **3/3 tool AE DONE** (9.3 + 9.1 + 9.4, smoke pass live AE 26.2.1); còn 9.2 (Premiere recipe). Approach **Lean**.
+> **Tiền đề:** Phase 0–8 DONE (142 tool). Scope chốt + 3 tool ship cùng ngày 2026-06-04.
+>
+> **Đã ship:** `apply_motion_recipe` (`0b410d5`) · `generate_subtitles_from_transcript` (`3b6f324`) · `suggest_color_grade` (`92e4097`). Tổng 142 → **145 tool**.
 
 ## Nguyên tắc kiến trúc (quyết định nền tảng)
 
@@ -96,23 +98,25 @@ Lý do (verify live 2026-06-04):
 
 ---
 
-## Tổng scope + thứ tự build (khi kick-off)
+## Tổng scope + tiến độ
 
-| # | Tool | Repo | Rủi ro | Thứ tự |
-|---|---|---|---|---|
-| 9.3 | `apply_motion_recipe` (+ catalog) | AE | Thấp (dựng trên cái có sẵn) | **1** |
-| 9.1 | `generate_subtitles_from_transcript` (+ `import_srt_as_text_layers`) | AE | TB (đồng bộ timing) | **2** |
-| 9.4 | `suggest_color_grade` (Claude-in-loop) | AE | TB (frame đại diện + LUT best-effort) | **3** |
-| 9.2 | auto rough-cut | Premiere (recipe + ≤1 tool) | TB (định nghĩa "im lặng/lạc đề") | **4** |
+| # | Tool | Repo | Trạng thái |
+|---|---|---|---|
+| 9.3 | `apply_motion_recipe` (8 recipe: slide/pop/fade/wiggle/breathe) | AE | ✅ DONE `0b410d5` — smoke PASS (keyframe + expression) |
+| 9.1 | `generate_subtitles_from_transcript` | AE | ✅ DONE `3b6f324` — smoke PASS (3 segment, trim/fade/canh dưới, dấu VN OK) |
+| 9.4 | `suggest_color_grade` (Claude-in-loop) | AE | ✅ DONE `92e4097` — smoke PASS (export frame + Claude Read ảnh + 8 LUT) |
+| 9.2 | auto rough-cut | Premiere (recipe, ~0 tool AE) | ⏸ TODO — dùng tool Premiere có sẵn; cập nhật skill `tglt-cut-rhythm` |
+| — | `import_srt_as_text_layers` (tùy chọn cho 9.1) | AE | ⏸ chưa làm (9.1 nhận segments[] là đủ) |
 
-**Ước lượng:** ~4 tool AE mới (142 → ~146) + ≤1 tool Premiere + cập nhật skill `tglt-cut-rhythm`/`tglt-graphics-mogrt`. Velocity P5–8 cho thấy ~3–4 tool/phiên khả thi → **1–2 phiên**.
+**Phần AE của Phase 9 = DONE (3 tool, 142 → 145).** 9.2 thuộc Premiere — chủ yếu điều phối tool sẵn có (`transcribe_sequence` + `scene_edit_detection` + `cut_to_markers` + `ripple_delete`), để làm khi cần như 1 recipe/skill, không phải tool AE mới.
 
-## Spike cần verify TRƯỚC khi code
+## Kết quả thực tế / phát hiện khi build (2026-06-04)
 
-1. `CompItem.saveFrameToPng(time, file)` chạy đúng trên AE 26 (xuất PNG xem được) — **probe live**.
-2. Premiere `transcribe_sequence` trả format gì (segments + timestamp?) — đọc schema/thử live.
-3. Recipe motion: chốt 8–12 recipe đầu + bảng tham số (direction/distance/intensity) cho nhất quán.
-4. Frame đại diện cho color: lấy ở giữa work area hay user chỉ định time? (mặc định giữa).
+1. **`CompItem.saveFrameToPng` trên AE 26: tồn tại nhưng KHÔNG ghi file** (gọi không throw nhưng `file.exists` vẫn false). → `suggest_color_grade` tự fallback sang render-queue 1 frame qua `_HIDDEN X-Factor` (P8) — `method` trả "renderQueue". Fallback là đường chính thực tế.
+2. **Claude Read ảnh frame OK** — xác nhận luồng Claude-in-loop chạy: tool export → Claude `Read(framePath)` thấy ảnh → suy luận grade.
+3. **Path LUT thật: `/Volumes/Hi/EDITOR/...`** (KHÔNG có `#`). MAP.md/asset-library ghi `#EDITOR` là cũ. 8 file Sony S-Log3 `.cube` ở `…/TÀI NGUYÊN/Sony S-Log3 to Rec.709/`.
+4. **Motion recipe**: keyframe an toàn MOGRT; expression (wiggle/breathe) tự-chứa, `expressionError` null.
+5. **Subtitle**: point text không wrap → segment ngắn; font mặc định AE đã hỗ trợ dấu VN (vẫn nên `set_vietnamese_font_safe` để chắc).
 
 ## Rủi ro & ranh giới
 
