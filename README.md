@@ -312,9 +312,15 @@ AI Assistant (Claude)
 
 Contributions are welcome! Please read our contributing guidelines before submitting PRs.
 
+## Author
+
+**Trần Đăng Đức Tài** ([@taiducdangtran](https://github.com/taiducdangtran)) — primary author & maintainer.
+
+This project started as a fork of [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (~65 base tools) and has since been substantially rewritten and extended to **140 tools** through the TGLT pipeline (Phases 0–9) — including ~75 custom tools for brand-aware MOGRT, editor-grade VFX, finishing/audit, and AI-assisted workflows.
+
 ## License
 
-MIT
+[MIT](LICENSE) — Copyright © 2024 Ishant Kohar (original project) and © 2026 Trần Đăng Đức Tài (fork — substantial rewrite).
 
 ---
 
