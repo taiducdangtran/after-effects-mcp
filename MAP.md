@@ -2,13 +2,13 @@
 
 > **File này dành cho ai?** Dev tương lai hoặc Claude session sau muốn nhanh chóng định vị tài nguyên trong repo. Đây là **bản đồ kỹ thuật**, không phải doc hướng dẫn sử dụng (xem `README.md` cho phần đó).
 >
-> **Last updated:** 2026-06-04 — Phase 0–8 DONE + Phase 9 AE (145 tool, smoke pass live AE 26.2.1)
+> **Last updated:** 2026-06-04 — Phase 0–8 DONE + Phase 9 AE (140 tool live, smoke pass AE 26.2.1)
 
 ---
 
 ## 🎯 TL;DR
 
-AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **145 tool MCP** (verified count trong `src/stdio-server.ts`), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (65 tool base) + **80 tool TGLT custom** qua các phase 0–8 + Phase 9 AE (đã ship).
+AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **140 tool MCP** (số chuẩn lấy live qua `tools/list` / `npm run smoke` — KHÔNG dùng grep, vốn đếm dư), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (~65 tool base) + **~75 tool TGLT custom** qua các phase 0–8 + Phase 9 AE (đã ship).
 
 ---
 
@@ -99,7 +99,7 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 | **Phase 7** VFX Practical | 14 | motion tracking, particle CC PSysII, voice cleanup chain, auto color match, scopes check, text animator per character, freeze frame, speed ramp, animate along path, etc. | `trackingGenerators`, `effectsGenerators`, `audioGenerators` |
 | **Phase 8** Finishing + Audit + render formats + VFX wrapper | 10 | `validationGenerators` (audit ×3), `exportGenerators` (render ×4 + send_to_ame), `effectsGenerators` (CA fill), `trackingGenerators` (mocha) |
 | **Phase 9** AI Premium (lean) | 3 | `motionRecipeGenerators` (apply_motion_recipe), `subtitleGenerators` (generate_subtitles_from_transcript), `colorSuggestGenerators` (suggest_color_grade) |
-| **Total** | **145** (verified `grep "name: '\"" src/stdio-server.ts`) | | |
+| **Total** | **140** (verified live: `npm run smoke` → `tools/list`. `grep "name: '"` đếm dư =145 — đừng dùng) | | |
 
 | Phase | Tool count | Status |
 |---|---:|---|

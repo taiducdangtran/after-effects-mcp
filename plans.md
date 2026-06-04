@@ -27,7 +27,7 @@
 
 | Tổng tool MCP | | |
 |---|---|---|
-| **Hiện tại** (Phase 0-8 DONE + Phase 9 AE) | **145** (132 + 10 P8 + 3 P9 AE) | ✅ Commit `92e4097` 2026-06-04 · smoke pass live AE 26.2.1 |
+| **Hiện tại** (Phase 0-8 DONE + Phase 9 AE) | **140** (số chuẩn qua `npm run smoke` / `tools/list`) | ✅ smoke pass live AE 26.2.1. Lưu ý: `grep "name: '"` đếm dư (=145) vì lẫn `name:` trong schema con — luôn dùng `tools/list` |
 | **Phase 9 chi tiết** | 3 tool AE ship (apply_motion_recipe, generate_subtitles_from_transcript, suggest_color_grade). Còn 9.2 auto rough-cut = Premiere recipe (không phải tool AE mới) | xem [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
 | **Phase 8 chi tiết** | 10 ship (3 audit + 4 render + 3 VFX/delivery wrapper), 2 dropped (Roto Brush — AE 26 không cho add qua script) | xem [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
 

@@ -3,7 +3,7 @@
 > **Status:** 🟢 IN PROGRESS 2026-06-04 — **3/3 tool AE DONE** (9.3 + 9.1 + 9.4, smoke pass live AE 26.2.1); còn 9.2 (Premiere recipe). Approach **Lean**.
 > **Tiền đề:** Phase 0–8 DONE (142 tool). Scope chốt + 3 tool ship cùng ngày 2026-06-04.
 >
-> **Đã ship:** `apply_motion_recipe` (`0b410d5`) · `generate_subtitles_from_transcript` (`3b6f324`) · `suggest_color_grade` (`92e4097`). Tổng 142 → **145 tool**.
+> **Đã ship:** `apply_motion_recipe` (`0b410d5`) · `generate_subtitles_from_transcript` (`3b6f324`) · `suggest_color_grade` (`92e4097`). Phase 9 +3 tool AE → tổng **140 tool** (số chuẩn live `tools/list`; "145" cũ là grep đếm dư).
 
 ## Nguyên tắc kiến trúc (quyết định nền tảng)
 
@@ -110,7 +110,7 @@ Lý do (verify live 2026-06-04):
 | 9.2 | auto rough-cut | Premiere (recipe, ~0 tool AE) | ⏸ TODO — dùng tool Premiere có sẵn; cập nhật skill `tglt-cut-rhythm` |
 | — | `import_srt_as_text_layers` (tùy chọn cho 9.1) | AE | ⏸ chưa làm (9.1 nhận segments[] là đủ) |
 
-**Phần AE của Phase 9 = DONE (3 tool, 142 → 145).** 9.2 thuộc Premiere — chủ yếu điều phối tool sẵn có (`transcribe_sequence` + `scene_edit_detection` + `cut_to_markers` + `ripple_delete`), để làm khi cần như 1 recipe/skill, không phải tool AE mới.
+**Phần AE của Phase 9 = DONE (3 tool AE; tổng live 140).** 9.2 thuộc Premiere — chủ yếu điều phối tool sẵn có (`transcribe_sequence` + `scene_edit_detection` + `cut_to_markers` + `ripple_delete`), để làm khi cần như 1 recipe/skill, không phải tool AE mới.
 
 ## Kết quả thực tế / phát hiện khi build (2026-06-04)
 
