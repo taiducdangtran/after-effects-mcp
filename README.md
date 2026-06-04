@@ -244,7 +244,8 @@ Set amplitude to 0.15, frequency to 4, decay to 6.
 ae-mcp/
 ├── src/                          # TypeScript source
 │   ├── index.ts                  # Entry point
-│   ├── stdio-server.ts           # MCP server (70+ tools)
+│   ├── stdio-server.ts           # MCP server wiring (imports TOOLS from tools/)
+│   ├── tools/                    # 140 tool definitions, one file per group
 │   ├── ae-integration/
 │   │   ├── file-communicator.ts  # File-based IPC
 │   │   └── generators/           # ES3 script generators

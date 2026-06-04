@@ -27,7 +27,8 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 │
 ├── 📁 src/ .................. Source code TypeScript
 │   ├── index.ts ............. Entry point (151 bytes — chỉ load stdio-server)
-│   ├── stdio-server.ts ...... ⚠️ MONOLITH 134KB — đăng ký toàn bộ 132 tool MCP
+│   ├── stdio-server.ts ...... Server wiring (~259 dòng) — import TOOLS từ ./tools/, KHÔNG còn chứa tool
+│   ├── tools/ ............... 140 định nghĩa tool, mỗi nhóm 1 file (index.ts gộp theo thứ tự, types.ts kiểu chung)
 │   ├── ae-integration/
 │   │   ├── file-communicator.ts ........ IPC qua file (ghi command, đọc response)
 │   │   ├── scriptGenerator.ts .......... Khung tổng generator ES3 cho ExtendScript
@@ -80,7 +81,7 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 
 ---
 
-## 🔧 132 tool — phân theo phase build
+## 🔧 140 tool — phân theo phase build
 
 | Phase | Tool count | Nhóm | Generator file chính |
 |---|---:|---|---|
@@ -210,7 +211,7 @@ Asset thực tế lưu ở ổ ngoài `/Volumes/Hi/`:
 
 | Smell | Mức độ | Đề xuất |
 |---|---|---|
-| `stdio-server.ts` = 134KB monolith | Trung bình | Defer — chia file có thể gây regression cho 132 tool. Đợi Phase 8 xong. |
+| ~~`stdio-server.ts` = 134KB monolith~~ ✅ ĐÃ TÁCH (2026-06-04) | — | Done: tách thành `src/tools/` (20 file nhóm + index.ts + types.ts); `stdio-server.ts` còn ~259 dòng wiring. `tools/list` verify giống hệt 140 tool. |
 | `plans.md` 80KB + `bugs.md` 40KB ở root | Cao | Tách theo phase: `docs/phases/phase-N.md` + giữ `plans.md` làm INDEX |
 | `ae-mcp-commands/` 148 file legacy chưa gitignore | Trung bình | Thêm vào `.gitignore` + script cleanup |
 | Không có smoke test script | Trung bình | Tạo `scripts/smoke-test.md` checklist thủ công (Phase 8 dùng) |
@@ -222,7 +223,7 @@ Asset thực tế lưu ở ổ ngoài `/Volumes/Hi/`:
 ## 🔑 File quan trọng cần biết khi onboard
 
 1. **Đọc trước**: [`README.md`](./README.md) → [`plans.md`](./plans.md) (PROGRESS DASHBOARD) → file này
-2. **Sửa tool**: [`src/stdio-server.ts`](./src/stdio-server.ts) (đăng ký) + file generator tương ứng trong [`src/ae-integration/generators/`](./src/ae-integration/generators/)
+2. **Sửa tool**: [`src/tools/`](./src/tools/) (định nghĩa + đăng ký tool, mỗi nhóm 1 file; thêm nhóm mới thì khai báo trong `tools/index.ts`) + file generator tương ứng trong [`src/ae-integration/generators/`](./src/ae-integration/generators/)
 3. **Sửa script ExtendScript chạy trong AE**: [`cep-extension/jsx/host.jsx`](./cep-extension/jsx/host.jsx)
 4. **Đổi brand kit**: `~/tglt-brand-kit.json` (file ngoài repo, đọc qua `src/library/brandKit.ts`)
 5. **Sau khi sửa**: `npm run build` + reload panel CEP (đóng panel trong AE rồi mở lại)
