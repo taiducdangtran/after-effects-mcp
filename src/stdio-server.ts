@@ -2535,6 +2535,22 @@ const TOOLS = [
     generator: generators.generateSubtitlesFromTranscript
   },
   {
+    name: 'suggest_color_grade',
+    description: 'Set up an AI color-grade suggestion (Claude-in-the-loop). This does NOT grade by itself — it exports a reference frame to PNG so Claude can Read/SEE the actual image, plus lists the TGLT LUT catalog + comp info. WORKFLOW: 1) call this, 2) Read the returned framePath to view the frame, 3) judge exposure/white-balance/mood and apply a grade via apply_lumetri (+ optionally recommend a listed LUT; apply_lut is best-effort). Frame export prefers CompItem.saveFrameToPng, falling back to a single-frame render. Returns framePath, method, sampleTime, comp info, and luts[].',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        time: { type: 'number', description: 'Comp time (seconds) of the reference frame. Default = middle of the comp.' },
+        outputFolder: { type: 'string', description: 'Where to write the reference PNG. Default ~/Documents/ae-mcp-output/grade.' },
+        fileName: { type: 'string', description: 'Base filename for the frame. Default <comp>_t<ms>.' },
+        lutFolder: { type: 'string', description: 'Folder to scan for .cube LUTs. Default the TGLT Sony S-Log3 catalog on /Volumes/Hi (best-effort if unmounted).' }
+      }
+    },
+    generator: generators.generateSuggestColorGrade
+  },
+  {
     name: 'list_render_presets',
     description: 'List the render-settings and output-module template names available on this machine. Template names must match LOCAL presets exactly — render_composition will silently skip an apply if the name does not exist, so always call this first to discover what is installed.',
     inputSchema: {

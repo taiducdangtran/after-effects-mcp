@@ -222,6 +222,11 @@ export {
   generateSubtitlesFromTranscript
 } from './generators/subtitleGenerators.js';
 
+// Color suggestion generators (Phase 9 — export reference frame for Claude to grade)
+export {
+  generateSuggestColorGrade
+} from './generators/colorSuggestGenerators.js';
+
 // Library/mogrtify generators (Phase 2 of TGLT pipeline)
 export {
   generateMogrtifyExistingAep
