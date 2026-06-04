@@ -230,7 +230,7 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 - `~/premiere-pro-mcp/src/tools/advanced.ts:1135` — `get_mogrt_component`
 - `~/premiere-pro-mcp/src/bridge/file-bridge.ts:5` — bridge folder `tmpdir()/premiere-mcp-bridge/`
 - `~/after-effects-mcp/src/ae-integration/file-communicator.ts:44` — bridge folder `~/after-effects-mcp/ae-mcp-commands/`
-- `~/after-effects-mcp/src/stdio-server.ts` — tool registrations (132 hiện tại)
+- `~/after-effects-mcp/src/tools/` — tool definitions/registrations (140 hiện tại, mỗi nhóm 1 file, gộp qua `tools/index.ts`); `src/stdio-server.ts` chỉ còn wiring
 - `/Volumes/Hi/EDITOR/Premiere Pro/Premiere MCP Video Editor/1- MOGRT and Library/library/` — MOGRT catalog (393 .mogrt thực tế, 13 danh mục đánh số)
 
 ---
