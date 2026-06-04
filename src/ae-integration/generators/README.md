@@ -1,6 +1,8 @@
 # Generators — Bookmark
 
-> Folder này chứa 20 file generator chia theo nhóm chức năng. Mỗi file chứa các function `generateXxx(args)` trả về string ES3 code chạy trong After Effects qua `eval()` trong `host.jsx`.
+> Folder này chứa các file generator chia theo nhóm chức năng. Mỗi file chứa các function `generateXxx(args)` trả về string ES3 code chạy trong After Effects qua `eval()` trong `host.jsx`.
+>
+> **Lưu ý (Phase 9 cleanup):** 4 file lớn nhất giờ là **barrel** (chỉ re-export) — mở ra sẽ thấy code thật nằm ở file con. Xem mục [Barrel split](#-barrel-split-phase-9) bên dưới.
 >
 > **File này dành cho ai?** Dev mới onboard cần biết tool nào ở generator nào.
 
@@ -8,12 +10,12 @@
 
 | File | Size | Tool nhóm | Tool tiêu biểu |
 |---|---:|---|---|
-| `effectsGenerators.ts` | 70KB | Effect chính | `apply_effect`, `apply_effect_template`, `apply_lumetri`, `apply_keylight`, `apply_warp_stabilizer`, `apply_lut`, `time_remap_layer`, `apply_cc_particle_world`, `apply_particle_systems_ii`, `apply_light_wrap`, `apply_set_matte`, `auto_color_match`, `apply_color_finesse_workflow` |
-| `layerGenerators.ts` | 60KB | Layer ops | `add_solid/text/null/adjustment/camera/light_layer`, `modify_layer`, `precompose_layers`, `delete_layer`, `freeze_frame`, `set_3d_layer`, `set_camera_depth_of_field`, `add_text_on_path`, `replace_layer_with_comp`, `add_shape_layer` |
+| `effectsGenerators.ts` *(barrel)* | — | Effect chính | `apply_effect`, `apply_effect_template`, `apply_lumetri`, `apply_keylight`, `apply_warp_stabilizer`, `apply_lut`, `time_remap_layer`, `apply_cc_particle_world`, `apply_particle_systems_ii`, `apply_light_wrap`, `apply_set_matte`, `auto_color_match`, `apply_color_finesse_workflow` |
+| `layerGenerators.ts` *(barrel)* | — | Layer ops | `add_solid/text/null/adjustment/camera/light_layer`, `modify_layer`, `precompose_layers`, `delete_layer`, `freeze_frame`, `set_3d_layer`, `set_camera_depth_of_field`, `add_text_on_path`, `replace_layer_with_comp`, `add_shape_layer` |
 | `templateCardsGenerators.ts` | 47KB | MOGRT brand-aware (Phase 2.5+) | `create_lower_third_v2`, `create_callout_v2`, `create_infographic_bar`, `create_end_card_mogrt`, `create_logo_reveal_mogrt`, `create_dual_aspect_mogrt` |
-| `validationGenerators.ts` | 42KB | Validator + MOGRT controls (Phase 0 + Phase 6 controls) | `validate_for_mogrt_export`, `inspect_essential_graphics_panel`, `add_property_to_essential_graphics`, `add_mogrt_dropdown/slider/color/checkbox`, `group_mogrt_properties`, `apply_color_scopes_check` |
+| `validationGenerators.ts` *(barrel)* | — | Validator + MOGRT controls (Phase 0 + Phase 6 controls) | `validate_for_mogrt_export`, `inspect_essential_graphics_panel`, `add_property_to_essential_graphics`, `add_mogrt_dropdown/slider/color/checkbox`, `group_mogrt_properties`, `apply_color_scopes_check` |
 | `keyframeGenerators.ts` | 36KB | Keyframe ops | `set_keyframe`, `set_keyframe_advanced`, `apply_easy_ease`, `set_temporal_ease`, `offset_keyframes`, `scale_keyframe_timing`, `reverse_keyframes`, `copy_keyframes`, `get_keyframes`, `add_speed_ramp`, `animate_along_path` |
-| `exportGenerators.ts` | 24KB | Render + MOGRT export (Phase 1 + 5c) | `export_as_mogrt`, `render_composition`, `list_render_presets`, `get_output_folder`, `render_queue_batch` |
+| `exportGenerators.ts` *(barrel)* | — | Render + MOGRT export (Phase 1 + 5c) | `export_as_mogrt`, `render_composition`, `list_render_presets`, `get_output_folder`, `render_queue_batch` |
 | `templateGenerators.ts` | 23KB | Template v1 (legacy, pre-brand) | `create_lower_third`, `create_title_card`, `create_transition`, `create_logo_reveal`, `create_text_animator` |
 | `expressionGenerators.ts` | 20KB | Expression ops | `set_expression`, `get_expression`, `remove_expression`, `enable_expression`, `add_expression_control`, `apply_expression_template`, `link_properties` |
 | `trackingGenerators.ts` | 18KB | Tracking + 3D camera (Phase 7) | `add_motion_tracker`, `analyze_motion_track`, `apply_tracker_to_layer`, `add_3d_camera_tracker_effect` |
@@ -29,6 +31,28 @@
 | `libraryGenerators.ts` | — | Library MOGRT (Phase 2) | `mogrtify_existing_aep` (cộng helper cho catalogQuery.ts) |
 | `helpers.ts` | — | Shared helpers | `wrapInUndoGroup`, `normalizeMacPath`, `aemcpEnsureFolder`, `escapeES3String`, common error wrappers |
 | `scriptGenerator.ts` | — (top folder) | Khung tổng (đứng riêng) | `buildScript()` lắp generator + error handler |
+
+## 🪓 Barrel split (Phase 9)
+
+4 file lớn nhất được tách thành file con cho dễ bảo trì. File gốc giữ tên cũ nhưng
+chỉ còn `export * from ...` → `scriptGenerator.ts` và registry **không phải đổi gì**,
+public surface giữ nguyên byte-for-byte.
+
+| Barrel | File con | Nội dung |
+|---|---|---|
+| `effectsGenerators.ts` | `effectsCoreGenerators.ts` | apply/modify/remove/reorder/copy/list + preset templates (8 fn) |
+| | `effectsVfxGenerators.ts` | Lumetri, Keylight, Warp Stabilizer, LUT, Time Remap, Set Matte, Color Finesse, particle systems, Light Wrap, Auto Color Match, Content-Aware Fill (12 fn) |
+| `layerGenerators.ts` | `layerCreateGenerators.ts` | solid/text/shape/null/adjustment/camera/light/AV/precompose (10 fn) |
+| | `layerOpsGenerators.ts` | modify/delete/list/info/3D/cameraDoF/replaceWithComp/textOnPath (10 fn) |
+| `validationGenerators.ts` | `validationCoreGenerators.ts` | validate_for_mogrt_export, EG panel, MOGRT controls (8 fn) |
+| | `validationAuditGenerators.ts` | color_scopes_check (P7) + audit_missing_fonts/effects/health (P8) (4 fn) |
+| `exportGenerators.ts` | `exportRenderGenerators.ts` | export_as_mogrt, render_composition, list_render_presets, get_output_folder, render_queue_batch (5 fn) |
+| | `exportAdvancedGenerators.ts` | render_h264_advanced, render_png_sequence_alpha, render_prores, render_dpx_exr, send_to_ame (5 fn) |
+| | `exportConstants.ts` | Hằng số output-folder dùng chung (DEFAULT_OUTPUT_ROOT / MOGRT / RENDER) |
+
+> Khi thêm tool mới: viết vào file con tương ứng (không viết vào barrel), rồi thêm
+> tên function vào dòng `export *` đã có sẵn nếu cần — thường không cần vì `export *`
+> tự gom hết.
 
 ## 🧬 Quy tắc viết generator (đúc rút Phase 0–7)
 
