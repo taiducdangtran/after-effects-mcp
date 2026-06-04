@@ -2503,6 +2503,38 @@ const TOOLS = [
     generator: generators.generateApplyMotionRecipe
   },
   {
+    name: 'generate_subtitles_from_transcript',
+    description: 'Turn a transcript into time-synced subtitle text layers in a comp. Speech-to-text is NOT done here (do it in Premiere via transcribe_sequence, or pass segments directly) — this renders the subtitles: one text layer per segment, trimmed to [start,end], opacity fade in/out, centered near the bottom, with optional size/color/font. Returns the created subtitle list. For guaranteed Vietnamese glyphs, follow up with set_vietnamese_font_safe. Point text does not wrap — keep each segment short.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        segments: {
+          type: 'array',
+          description: 'Transcript segments in order.',
+          items: {
+            type: 'object',
+            properties: {
+              text: { type: 'string', description: 'Subtitle line text.' },
+              start: { type: 'number', description: 'Start time in seconds (comp time).' },
+              end: { type: 'number', description: 'End time in seconds (comp time).' }
+            },
+            required: ['text', 'start', 'end']
+          }
+        },
+        fontSize: { type: 'number', description: 'Font size in px. Default 60.' },
+        fontFamily: { type: 'string', description: 'Font postScriptName (best-effort). Omit to use the comp default; fix later with set_vietnamese_font_safe.' },
+        color: { type: 'object', description: 'Text color in 0-1 RGB, e.g. {"r":1,"g":1,"b":1}. Default white.', properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } } },
+        bottomMarginPercent: { type: 'number', description: 'Vertical position: percent of comp height up from the bottom. Default 12.' },
+        fade: { type: 'number', description: 'Fade in/out duration in seconds (0 = no fade). Default 0.15.' },
+        namePrefix: { type: 'string', description: 'Layer name prefix. Default "Sub".' }
+      },
+      required: ['segments']
+    },
+    generator: generators.generateSubtitlesFromTranscript
+  },
+  {
     name: 'list_render_presets',
     description: 'List the render-settings and output-module template names available on this machine. Template names must match LOCAL presets exactly — render_composition will silently skip an apply if the name does not exist, so always call this first to discover what is installed.',
     inputSchema: {

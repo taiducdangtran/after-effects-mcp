@@ -217,6 +217,11 @@ export {
   generateApplyMotionRecipe
 } from './generators/motionRecipeGenerators.js';
 
+// Subtitle generators (Phase 9 — transcript -> time-synced subtitle layers)
+export {
+  generateSubtitlesFromTranscript
+} from './generators/subtitleGenerators.js';
+
 // Library/mogrtify generators (Phase 2 of TGLT pipeline)
 export {
   generateMogrtifyExistingAep
