@@ -6,7 +6,7 @@ Phạm vi (đợt smoke gốc 2026-05-22): **68 tool** (3 Phase 0 + 65 tool cũ)
 
 ---
 
-## 📑 MỤC LỤC BUG (#1–#11) — trạng thái hiện tại
+## 📑 MỤC LỤC BUG (#1–#13, #12 bỏ trống) — trạng thái hiện tại
 
 > Bảng tra nhanh. Chi tiết từng bug ở các mục bên dưới (sắp theo thứ tự **phát hiện**, không theo số). **Số hiệu bug được code trích dẫn ~20 chỗ — KHÔNG đổi, KHÔNG tái dùng số cũ.**
 
@@ -23,12 +23,13 @@ Phạm vi (đợt smoke gốc 2026-05-22): **68 tool** (3 Phase 0 + 65 tool cũ)
 | #9 | `link_properties` (expression hỏng) | Med | ✅ FIXED + verify live | `EXPRESSION_ACCESSORS` |
 | #10 | `close_project(save)` Untitled treo | High | ✅ FIXED (code) — chờ re-test giấy * | guard `app.project.file` |
 | #11 | `apply_lut(standalone)` treo bridge | High | ✅ FIXED (code) — chờ re-test giấy * | retire param `standalone` |
+| #13 | `create_infographic_bar` / `lower_third_v2` (scale pop) | Low | ✅ Convention (Phase 2.6) | linear keyframe cho Scale đa-chiều (cùng họ #8) |
 
 \* #10/#11: đã sửa code 2026-05-24; chưa có bản ghi re-test riêng, nhưng Phase 6–9 chạy đè lên đã ổn định. Re-test chính thức khi rảnh.
 
 ### 🔢 Quy tắc đánh số
-- Bug đánh số tăng dần liên tục. **Bug mới tiếp theo = #12.** Không đổi / không tái dùng số cũ.
-- ⚠️ Dangling ref: code `templateCardsGenerators.ts` nhắc **"bug #13"** (quy ước dùng linear keyframe cho property spatial đa-chiều — cùng họ Bug #8) nhưng log CHƯA có mục #13 chính thức → đối chiếu/bổ sung trước khi cấp số mới.
+- Bug đánh số tăng dần. **Bug mới tiếp theo = #14** (#12 là số bỏ trống — chưa từng được cấp; #13 dùng từ Phase 2.6). Không đổi / không tái dùng số cũ.
+- ✅ _(Đã xử 2026-06-04)_ "bug #13" mà code trích nay có **mục #13 chính thức** ở cuối file.
 
 ### ⚙️ Lưu ý vận hành (cập nhật 2026-06-04)
 - Các link `[file:line]` trong từng bug bên dưới là vị trí **lúc phát hiện** (trước refactor barrel 2026-06-04). Tên file/dòng có thể đã đổi: `effectsGenerators.ts` → `effectsCoreGenerators.ts` / `effectsVfxGenerators.ts`; `stdio-server.ts` → `src/tools/*`. **Số hiệu bug giữ nguyên.**
@@ -348,6 +349,25 @@ if (params.save) {
 - (c) Giữ nguyên — chấp nhận risk (option hiện tại).
 
 **Tôi recommend (a)**: tool đã best-effort cho default Lumetri; nhánh standalone không thật sự thêm value vì cả 2 đều yêu cầu manual load. Bỏ option = hết bug.
+
+---
+
+## Bug #13 — ✅ CONVENTION (Phase 2.6): eased keyframe trên Scale đa-chiều → dùng linear
+
+**Mức độ**: Low (quy ước / giới hạn đã biết, không phải crash). **Nguồn**: code
+`templateCardsGenerators.ts` (`create_infographic_bar`, `create_lower_third_v2` pop-in)
+trích "bug #13" ở 3 chỗ; commit gốc `cb7b1ea` (Phase 2.4–2.6). Mục này ghi **hồi cố**
+(2026-06-04) để 3 trích dẫn đó resolve về 1 entry chính thức.
+
+**Quan sát**: animate **Scale** (property đa-chiều) bằng keyframe có ease/Bezier dễ sinh
+lỗi/giật — cùng họ với Bug #8 (AE khó tính với ease trên property đa-chiều/spatial; mảng
+KeyframeEase không khớp số chiều).
+
+**Convention đã chốt**: với pop-in scale ngắn (vd Scale 0→100% trong 0.3–1s), **chỉ dùng
+linear keyframe** cho Scale, KHÔNG ease. Đủ mượt cho pop ngắn và tránh hẳn lỗi.
+
+**Lưu ý số hiệu**: `#12` là số **bỏ trống** (chưa từng được cấp — tác giả nhảy thẳng sang
+`#13` ở Phase 2.6). Bug mới tiếp theo = **#14**.
 
 ---
 
