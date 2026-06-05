@@ -64,6 +64,27 @@ export const aiPremiumTools: ToolDef[] = [
     generator: generators.generateSubtitlesFromTranscript
   },
   {
+    name: 'import_srt_as_text_layers',
+    description: 'Read an .srt/.vtt subtitle FILE and render it as time-synced subtitle text layers in a comp — one trimmed+faded text layer per cue. Convenience over generate_subtitles_from_transcript: pass a file path instead of a segments[] array (the tool parses the cues for you). Optional timeOffset shifts all cues (seconds) to align the SRT with comp time. Returns the created subtitle list. For guaranteed Vietnamese glyphs, follow up with set_vietnamese_font_safe. Point text does not wrap — keep cue lines short.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        compId: { type: 'number', description: 'Composition ID' },
+        compName: { type: 'string', description: 'Composition name (alternative to ID)' },
+        srtPath: { type: 'string', description: 'Absolute path to a .srt or .vtt subtitle file (e.g. exported from the Premiere Transcript panel).' },
+        timeOffset: { type: 'number', description: 'Shift every cue by this many seconds (align an SRT starting at 0 with a clip that starts later). Default 0.' },
+        fontSize: { type: 'number', description: 'Font size in px. Default 60.' },
+        fontFamily: { type: 'string', description: 'Font postScriptName (best-effort). Omit for comp default; fix later with set_vietnamese_font_safe.' },
+        color: { type: 'object', description: 'Text color in 0-1 RGB, e.g. {"r":1,"g":1,"b":1}. Default white.', properties: { r: { type: 'number' }, g: { type: 'number' }, b: { type: 'number' } } },
+        bottomMarginPercent: { type: 'number', description: 'Vertical position: percent of comp height up from the bottom. Default 12.' },
+        fade: { type: 'number', description: 'Fade in/out duration in seconds (0 = no fade). Default 0.15.' },
+        namePrefix: { type: 'string', description: 'Layer name prefix. Default "Sub".' }
+      },
+      required: ['srtPath']
+    },
+    generator: generators.generateImportSrtAsTextLayers
+  },
+  {
     name: 'suggest_color_grade',
     description: 'Set up an AI color-grade suggestion (Claude-in-the-loop). This does NOT grade by itself — it exports a reference frame to PNG so Claude can Read/SEE the actual image, plus lists the TGLT LUT catalog + comp info. WORKFLOW: 1) call this, 2) Read the returned framePath to view the frame, 3) judge exposure/white-balance/mood and apply a grade via apply_lumetri (+ optionally recommend a listed LUT; apply_lut is best-effort). Frame export prefers CompItem.saveFrameToPng, falling back to a single-frame render. Returns framePath, method, sampleTime, comp info, and luts[].',
     inputSchema: {

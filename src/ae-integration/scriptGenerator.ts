@@ -219,7 +219,9 @@ export {
 
 // Subtitle generators (Phase 9 — transcript -> time-synced subtitle layers)
 export {
-  generateSubtitlesFromTranscript
+  generateSubtitlesFromTranscript,
+  // Phase 9.1b — read an .srt/.vtt file directly
+  generateImportSrtAsTextLayers
 } from './generators/subtitleGenerators.js';
 
 // Color suggestion generators (Phase 9 — export reference frame for Claude to grade)

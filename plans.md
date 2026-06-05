@@ -12,8 +12,8 @@
 
 ## 📍 TRẠNG THÁI HIỆN TẠI (cập nhật 2026-06-04)
 
-- **Tất cả Phase 0–9 ĐÃ XONG.** Tool MCP đang sống: **140**.
-  - Nguồn đếm chuẩn DUY NHẤT: chạy `npm run smoke` → `tools/list`. **Đừng hard-code số tool ở nơi khác** — các số rải rác trong file này (132/16/4/~144/~148) là ước tính lịch sử, đã chốt 140.
+- **Tất cả Phase 0–9 ĐÃ XONG.** Tool MCP đang sống: **141** (+`import_srt_as_text_layers` Phase 9.1b).
+  - Nguồn đếm chuẩn DUY NHẤT: chạy `npm run smoke` → `tools/list`. **Đừng hard-code số tool ở nơi khác** — các số rải rác trong file này (132/16/4/~144/~148) là ước tính lịch sử, nay chốt 141.
 - Sức khoẻ repo: `npm audit` = **0 lỗ hổng**; SDK `@modelcontextprotocol/sdk` 1.29.0; có test Jest (`npm test`) + smoke.
 - Tác giả chính: Trần Đăng Đức Tài (fork dual-copyright của ishu86, MIT).
 - Repo Premiere bên cạnh: `~/premiere-pro-mcp/` v1.2.75 (470 tool).
@@ -23,6 +23,7 @@
 - **Phase 8 + Phase 9 (AE) ship** — 140 tool live (smoke pass AE 26.2.1).
 - **Phase 9.2 primitives** `ripple_delete_range` + `analyze_transcript_gaps` ship ở premiere-pro-mcp v1.2.70 (live-verify + review đối kháng 3 agent).
 - **Phase 9.2 recipe XONG** — wire vào skill `tglt-cut-rhythm` v1.1.0 + executor `batch_ripple_delete` (v1.2.76); e2e đo khoảng lặng **+ acceptance cắt PASS live** trên sequence nháp (29.83→22.82s, cắt 2 range 7s, V/A sync giữ, marker xoá đúng) — `c332f5d`.
+- **Tool mới `import_srt_as_text_layers`** (Phase 9.1b) — đọc file .srt/.vtt → subtitle text layers (parser ở Node, tái dùng generate_subtitles). Registry **140→141**, jest 26/26 + smoke pass.
 - **Refactor generators**: tách 4 file monolith → barrel + file con (`8c33a9b`).
 - **Hạ tầng**: thêm Jest suite (`2976637`); `npm audit` 7→0, nâng SDK 1.29.0 (`02ea2a3`).
 - **Tác giả**: set Trần Đăng Đức Tài làm primary author (package.json + LICENSE dual-copyright + README).
@@ -55,7 +56,7 @@
 
 | Tổng tool MCP | | |
 |---|---|---|
-| **Hiện tại** (Phase 0-8 DONE + Phase 9 AE) | **140** (số chuẩn qua `npm run smoke` / `tools/list`) | ✅ smoke pass live AE 26.2.1. Lưu ý: `grep "name: '"` đếm dư (=145) vì lẫn `name:` trong schema con — luôn dùng `tools/list` |
+| **Hiện tại** (Phase 0–9 DONE + import_srt) | **141** (số chuẩn qua `npm run smoke` / `tools/list`) | ✅ smoke pass live AE 26.2.1. Lưu ý: `grep "name: '"` đếm dư (=146) vì lẫn `name:` trong schema con — luôn dùng `tools/list` |
 | **Phase 9 chi tiết** | 3 tool AE ship (apply_motion_recipe, generate_subtitles_from_transcript, suggest_color_grade). 9.2 auto rough-cut: 2 primitive đã ship ở premiere-pro-mcp v1.2.70, còn recipe skill `tglt-cut-rhythm` + e2e test (việc bên Premiere, không phải tool AE) | xem [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
 | **Phase 8 chi tiết** | 10 ship (3 audit + 4 render + 3 VFX/delivery wrapper), 2 dropped (Roto Brush — AE 26 không cho add qua script) | xem [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
 
@@ -136,7 +137,7 @@ Phase 8 rủi ro khác Phase 5-6: **nhiều tool bị giới hạn bởi AE UI**
 | F4 | `queueInAME` broken trên macOS AE 2025 | Dùng `renderQueue.render()` native, không hứa AME bridge |
 | F5 | MOGRT có 6 limitation cứng (plugin, font, expression cross-comp, v.v.) | **Thêm Phase 0:** validator pre-export bắt buộc |
 
-→ **Plan revised: 4 phase nguyên gốc → đã extend thành 10 phase (Phase 0–9), tất cả ĐÃ XONG** — **140 tool** live (các số 132 / 16 / 4 dưới đây là ước tính lịch sử lúc lập kế hoạch, đã chốt 140).
+→ **Plan revised: 4 phase nguyên gốc → đã extend thành 10 phase (Phase 0–9), tất cả ĐÃ XONG** — **141 tool** live (các số 132 / 16 / 4 dưới đây là ước tính lịch sử lúc lập kế hoạch, nay chốt 141).
 
 ---
 
@@ -164,7 +165,7 @@ User: "Kiểm tra project trước khi giao khách"
 
 ### Định nghĩa "xong" toàn bộ kế hoạch 6-8
 - 5 kịch bản trên chạy được không cần user biết AE
-- AE-MCP đạt **140 tool** (thực tế cuối), 5 skill TGLT mới cho AE, 8 docs reference tiếng Việt đời thường
+- AE-MCP đạt **141 tool** (thực tế cuối), 5 skill TGLT mới cho AE, 8 docs reference tiếng Việt đời thường
 - README + memory `ae-mcp-pipeline-status.md` cập nhật
 
 ---
@@ -211,7 +212,7 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 | Phase 9 — AI Premium | ~4 tuần (spike + build) | +6 tuần |
 
 **Tổng đã ship: 11.5 ngày** (Phase 0–7) đạt 132 tool *(số lịch sử)*.
-**Thực tế cuối:** Phase 0–9 đều xong, **140 tool** live + non-editor accessible với hệ skill TGLT dedicated cho AE.
+**Thực tế cuối:** Phase 0–9 đều xong, **141 tool** live + non-editor accessible với hệ skill TGLT dedicated cho AE.
 
 ---
 
@@ -258,7 +259,7 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 - `~/premiere-pro-mcp/src/tools/advanced.ts:1135` — `get_mogrt_component`
 - `~/premiere-pro-mcp/src/bridge/file-bridge.ts:5` — bridge folder `tmpdir()/premiere-mcp-bridge/`
 - `~/after-effects-mcp/src/ae-integration/file-communicator.ts:44` — bridge folder `~/after-effects-mcp/ae-mcp-commands/`
-- `~/after-effects-mcp/src/tools/` — tool definitions/registrations (140 hiện tại, mỗi nhóm 1 file, gộp qua `tools/index.ts`); `src/stdio-server.ts` chỉ còn wiring
+- `~/after-effects-mcp/src/tools/` — tool definitions/registrations (141 hiện tại, mỗi nhóm 1 file, gộp qua `tools/index.ts`); `src/stdio-server.ts` chỉ còn wiring
 - `/Volumes/Hi/EDITOR/Premiere Pro/Premiere MCP Video Editor/1- MOGRT and Library/library/` — MOGRT catalog (393 .mogrt thực tế, 13 danh mục đánh số)
 
 ---
@@ -267,6 +268,8 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 
 | Date | Change | By |
 |---|---|---|
+| 2026-06-04 | **Tool mới `import_srt_as_text_layers`** (Phase 9.1b) — đọc .srt/.vtt → subtitle text layers. Registry 140→**141** (jest+smoke pass). | Claude (Opus 4.8) |
+| 2026-06-04 | **Doc polish:** tách `bugs-history.md` (bugs.md → ledger gọn); banner lịch sử phase-0..8; nhãn SUPERSEDED archive; bỏ cột Size generators README. | Claude (Opus 4.8) |
 | 2026-06-04 | **Dọn tài liệu:** chuẩn hoá số tool về 140 (nguồn chuẩn = `npm run smoke`); thêm khối Trạng thái+Backlog đầu plans.md; bugs.md thêm bảng mục lục #1–#11 + quy tắc đánh số; sửa số liệu cũ ở README/MAP/phase-9. | Claude (Opus 4.8) |
 | 2026-06-04 | **Tác giả chính = Trần Đăng Đức Tài** (package.json + LICENSE dual-copyright + README author section). | Claude (Opus 4.8) |
 | 2026-06-04 | **Refactor generators:** tách 4 file monolith (effects/layer/export/validation) thành barrel + file con (`8c33a9b`); thêm Jest suite (`2976637`); npm audit 7→0, SDK 1.29.0 (`02ea2a3`). | Claude (Opus 4.8) |

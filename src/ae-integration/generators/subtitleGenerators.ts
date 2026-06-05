@@ -16,6 +16,7 @@
  * ES3-compatible (no const/let/arrow/template literals).
  */
 
+import { readFileSync } from 'fs';
 import {
   escapeString,
   generateProjectCheck,
@@ -135,4 +136,92 @@ export function generateSubtitlesFromTranscript(params: {
   ].join('\n');
 
   return wrapInUndoGroup(script, 'Generate Subtitles');
+}
+
+/**
+ * Parse an .srt/.vtt subtitle file's text into ordered cues.
+ * Runs in Node (the generator layer), so regex parsing is fine. Handles:
+ * HH:MM:SS,mmm and MM:SS.mmm forms, optional ms, optional WEBVTT header, BOM,
+ * CRLF, multi-line cue text, and strips simple <tags>.
+ */
+function parseSrtCues(content: string): Array<{ text: string; start: number; end: number }> {
+  const text = content.replace(/^﻿/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const cues: Array<{ text: string; start: number; end: number }> = [];
+  const reTime = /(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?/;
+  const tc = (h: string | undefined, m: string, s: string, ms: string | undefined): number => {
+    const hh = h ? parseInt(h, 10) : 0;
+    const frac = ms ? parseInt(ms, 10) / Math.pow(10, ms.length) : 0;
+    return hh * 3600 + parseInt(m, 10) * 60 + parseInt(s, 10) + frac;
+  };
+  const blocks = text.split(/\n\s*\n/);
+  for (let b = 0; b < blocks.length; b++) {
+    const lines = blocks[b].split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    if (!lines.length) continue;
+    let timeIdx = -1;
+    let m: RegExpMatchArray | null = null;
+    for (let i = 0; i < lines.length; i++) {
+      const mm = lines[i].match(reTime);
+      if (mm) { timeIdx = i; m = mm; break; }
+    }
+    if (!m || timeIdx < 0) continue;
+    const start = tc(m[1], m[2], m[3], m[4]);
+    const end = tc(m[5], m[6], m[7], m[8]);
+    const cueText = lines.slice(timeIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+    if (cueText && end > start) cues.push({ text: cueText, start, end });
+  }
+  return cues;
+}
+
+/**
+ * import_srt_as_text_layers — read an .srt/.vtt file, parse its cues, and render
+ * one trimmed+faded text layer per cue. Convenience wrapper over
+ * generate_subtitles_from_transcript: same rendering, but the caller passes a
+ * FILE PATH instead of a segments[] array (so Claude doesn't have to parse it).
+ * File read + parse happen in Node; on failure it returns an ES3 throw so the
+ * error surfaces through the normal tool path.
+ */
+export function generateImportSrtAsTextLayers(params: {
+  compId?: number;
+  compName?: string;
+  srtPath: string;
+  fontSize?: number;
+  fontFamily?: string;
+  color?: { r: number; g: number; b: number };
+  bottomMarginPercent?: number;
+  fade?: number;
+  namePrefix?: string;
+  timeOffset?: number;
+}): string {
+  if (!params.srtPath || typeof params.srtPath !== 'string') {
+    return 'throw new Error("srtPath required (path to a .srt or .vtt file)");\n';
+  }
+  let content: string;
+  try {
+    content = readFileSync(params.srtPath, 'utf8');
+  } catch (e: any) {
+    const msg = e && e.message ? String(e.message) : String(e);
+    return 'throw new Error("import_srt: cannot read file: ' + escapeString(params.srtPath) +
+      ' (' + escapeString(msg) + ')");\n';
+  }
+  const cues = parseSrtCues(content);
+  if (!cues.length) {
+    return 'throw new Error("import_srt: no cues parsed from ' + escapeString(params.srtPath) +
+      ' — is it a valid .srt/.vtt file?");\n';
+  }
+  const offset = typeof params.timeOffset === 'number' ? params.timeOffset : 0;
+  const segments = offset
+    ? cues.map(c => ({ text: c.text, start: c.start + offset, end: c.end + offset }))
+    : cues;
+
+  return generateSubtitlesFromTranscript({
+    compId: params.compId,
+    compName: params.compName,
+    segments,
+    fontSize: params.fontSize,
+    fontFamily: params.fontFamily,
+    color: params.color,
+    bottomMarginPercent: params.bottomMarginPercent,
+    fade: params.fade,
+    namePrefix: params.namePrefix || 'Sub'
+  });
 }

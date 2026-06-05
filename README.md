@@ -7,21 +7,21 @@
 
 <h1 align="center">AE-MCP</h1>
 <p align="center"><strong>After Effects Model Context Protocol Server</strong></p>
-<p align="center">Automate Adobe After Effects with AI through 140 MCP tools</p>
+<p align="center">Automate Adobe After Effects with AI through 141 MCP tools</p>
 
 ---
 
 ## Overview
 
-AE-MCP is a comprehensive MCP server that enables AI assistants like Claude to directly control Adobe After Effects. It provides **140 tools** covering the full motion graphics workflow — from creating compositions to applying professional effects and expressions.
+AE-MCP is a comprehensive MCP server that enables AI assistants like Claude to directly control Adobe After Effects. It provides **141 tools** covering the full motion graphics workflow — from creating compositions to applying professional effects and expressions.
 
-> 📊 **Project status & backlog:** see [plans.md](plans.md) — Phases 0–9 all done, 140 tools live (source of truth: `npm run smoke`).
+> 📊 **Project status & backlog:** see [plans.md](plans.md) — Phases 0–9 all done, 141 tools live (source of truth: `npm run smoke`).
 
 ### Key Features
 
 | Feature | Description |
 |---------|-------------|
-| **140 Tools** | Complete After Effects automation (140 as of Phase 9, Jun 2026) |
+| **141 Tools** | Complete After Effects automation (141 as of Phase 9, Jun 2026) |
 | **Animation Presets** | Spring physics, bounce, elastic, slide, fade |
 | **Expression Library** | 20+ pre-built expressions (wiggle, loop, physics) |
 | **Effect Templates** | One-click professional looks (cinematic, VHS, neon) |
@@ -247,7 +247,7 @@ ae-mcp/
 ├── src/                          # TypeScript source
 │   ├── index.ts                  # Entry point
 │   ├── stdio-server.ts           # MCP server wiring (imports TOOLS from tools/)
-│   ├── tools/                    # 140 tool definitions, one file per group
+│   ├── tools/                    # 141 tool definitions, one file per group
 │   ├── ae-integration/
 │   │   ├── file-communicator.ts  # File-based IPC
 │   │   └── generators/           # ES3 script generators
@@ -318,7 +318,7 @@ Contributions are welcome! Please read our contributing guidelines before submit
 
 **Trần Đăng Đức Tài** ([@taiducdangtran](https://github.com/taiducdangtran)) — primary author & maintainer.
 
-This project started as a fork of [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (~65 base tools) and has since been substantially rewritten and extended to **140 tools** through the TGLT pipeline (Phases 0–9) — including ~75 custom tools for brand-aware MOGRT, editor-grade VFX, finishing/audit, and AI-assisted workflows.
+This project started as a fork of [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (~65 base tools) and has since been substantially rewritten and extended to **141 tools** through the TGLT pipeline (Phases 0–9) — including ~75 custom tools for brand-aware MOGRT, editor-grade VFX, finishing/audit, and AI-assisted workflows.
 
 ## License
 

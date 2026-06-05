@@ -1,7 +1,7 @@
 /**
  * Regression guard for the src/tools/ split (refactor 2dc227c).
  *
- * The 140 tool definitions were extracted verbatim out of stdio-server.ts into
+ * The 141 tool definitions (140 + import_srt_as_text_layers, Phase 9.1b) were extracted out of stdio-server.ts into
  * src/tools/*.ts and aggregated by src/tools/index.ts. These tests pin the shape
  * and surface of that registry so a future edit can't silently drop a tool,
  * duplicate a name, break the generator/localHandler wiring, or reorder the list.
@@ -18,8 +18,8 @@ const LOCAL_HANDLER_TOOLS = [
 ].sort();
 
 describe('tool registry (src/tools)', () => {
-  test('registers exactly 140 tools', () => {
-    expect(TOOLS).toHaveLength(140);
+  test('registers exactly 141 tools', () => {
+    expect(TOOLS).toHaveLength(141);
   });
 
   test('every tool name is unique', () => {
@@ -57,7 +57,7 @@ describe('tool registry (src/tools)', () => {
 
   test('the other 135 tools are generator-bound', () => {
     const gen = TOOLS.filter((t) => typeof t.generator === 'function');
-    expect(gen).toHaveLength(140 - LOCAL_HANDLER_TOOLS.length);
+    expect(gen).toHaveLength(141 - LOCAL_HANDLER_TOOLS.length);
   });
 
   test('key tools across groups are present', () => {

@@ -1,9 +1,9 @@
 # Phase 9 — AI Premium (lean / Claude-as-the-model)
 
 > **Status:** ✅ **DONE (phần AE) 2026-06-04** — **3/3 tool AE** (9.3 + 9.1 + 9.4, smoke pass live AE 26.2.1). 9.2 auto rough-cut: 2 primitive đã ship ở premiere-pro-mcp v1.2.70, còn recipe skill `tglt-cut-rhythm` + e2e test (việc Premiere). Approach **Lean**.
-> **Tiền đề:** Phase 0–8 DONE. Tổng sau Phase 9 AE: **140 tool**. Scope chốt + 3 tool ship cùng ngày 2026-06-04.
+> **Tiền đề:** Phase 0–8 DONE. Tổng sau Phase 9 AE: **141 tool**. Scope chốt + 3 tool ship cùng ngày 2026-06-04.
 >
-> **Đã ship:** `apply_motion_recipe` (`0b410d5`) · `generate_subtitles_from_transcript` (`3b6f324`) · `suggest_color_grade` (`92e4097`). Phase 9 +3 tool AE → tổng **140 tool** (số chuẩn live `tools/list`; "145" cũ là grep đếm dư).
+> **Đã ship:** `apply_motion_recipe` (`0b410d5`) · `generate_subtitles_from_transcript` (`3b6f324`) · `suggest_color_grade` (`92e4097`). Phase 9 +3 tool AE → tổng **141 tool** (số chuẩn live `tools/list`; "145" cũ là grep đếm dư).
 
 ## Nguyên tắc kiến trúc (quyết định nền tảng)
 
@@ -108,9 +108,9 @@ Lý do (verify live 2026-06-04):
 | 9.1 | `generate_subtitles_from_transcript` | AE | ✅ DONE `3b6f324` — smoke PASS (3 segment, trim/fade/canh dưới, dấu VN OK) |
 | 9.4 | `suggest_color_grade` (Claude-in-loop) | AE | ✅ DONE `92e4097` — smoke PASS (export frame + Claude Read ảnh + 8 LUT) |
 | 9.2 | auto rough-cut | Premiere (recipe, ~0 tool AE) | 🟡 Premiere primitives DONE v1.2.70 (`ripple_delete_range` + `analyze_transcript_gaps`); còn recipe skill `tglt-cut-rhythm` + e2e test |
-| — | `import_srt_as_text_layers` (tùy chọn cho 9.1) | AE | ⏸ chưa làm (9.1 nhận segments[] là đủ) |
+| 9.1b | `import_srt_as_text_layers` | AE | ✅ DONE 2026-06-04 — đọc .srt/.vtt → subtitle layers (tái dùng generate_subtitles). Registry 141 tool. |
 
-**Phần AE của Phase 9 = DONE (3 tool AE; tổng live 140).** 9.2 thuộc Premiere — chủ yếu điều phối tool sẵn có (`transcribe_sequence` + `scene_edit_detection` + `cut_to_markers` + `ripple_delete`), để làm khi cần như 1 recipe/skill, không phải tool AE mới.
+**Phần AE của Phase 9 = DONE (3 tool AE; tổng live 141).** 9.2 thuộc Premiere — chủ yếu điều phối tool sẵn có (`transcribe_sequence` + `scene_edit_detection` + `cut_to_markers` + `ripple_delete`), để làm khi cần như 1 recipe/skill, không phải tool AE mới.
 
 ## Kết quả thực tế / phát hiện khi build (2026-06-04)
 

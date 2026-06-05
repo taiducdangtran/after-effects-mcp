@@ -2,13 +2,13 @@
 
 > **File này dành cho ai?** Dev tương lai hoặc Claude session sau muốn nhanh chóng định vị tài nguyên trong repo. Đây là **bản đồ kỹ thuật**, không phải doc hướng dẫn sử dụng (xem `README.md` cho phần đó).
 >
-> **Last updated:** 2026-06-04 — Phase 0–9 DONE (140 tool live, smoke pass AE 26.2.1). Tác giả chính: Trần Đăng Đức Tài (fork ishu86, MIT dual-copyright). Trạng thái + Backlog sống ở [`plans.md`](./plans.md).
+> **Last updated:** 2026-06-04 — Phase 0–9 DONE (141 tool live, smoke pass AE 26.2.1). Tác giả chính: Trần Đăng Đức Tài (fork ishu86, MIT dual-copyright). Trạng thái + Backlog sống ở [`plans.md`](./plans.md).
 
 ---
 
 ## 🎯 TL;DR
 
-AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **140 tool MCP** (số chuẩn lấy live qua `tools/list` / `npm run smoke` — KHÔNG dùng grep, vốn đếm dư), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (~65 tool base) + **~75 tool TGLT custom** qua các phase 0–8 + Phase 9 AE (đã ship).
+AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **141 tool MCP** (số chuẩn lấy live qua `tools/list` / `npm run smoke` — KHÔNG dùng grep, vốn đếm dư), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (~65 tool base) + **~75 tool TGLT custom** qua các phase 0–8 + Phase 9 AE (đã ship).
 
 ---
 
@@ -28,7 +28,7 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 ├── 📁 src/ .................. Source code TypeScript
 │   ├── index.ts ............. Entry point (151 bytes — chỉ load stdio-server)
 │   ├── stdio-server.ts ...... Server wiring (~259 dòng) — import TOOLS từ ./tools/, KHÔNG còn chứa tool
-│   ├── tools/ ............... 140 định nghĩa tool, mỗi nhóm 1 file (index.ts gộp theo thứ tự, types.ts kiểu chung)
+│   ├── tools/ ............... 141 định nghĩa tool, mỗi nhóm 1 file (index.ts gộp theo thứ tự, types.ts kiểu chung)
 │   ├── ae-integration/
 │   │   ├── file-communicator.ts ........ IPC qua file (ghi command, đọc response)
 │   │   ├── scriptGenerator.ts .......... Khung tổng generator ES3 cho ExtendScript
@@ -78,7 +78,7 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 
 ---
 
-## 🔧 140 tool — phân theo phase build
+## 🔧 141 tool — phân theo phase build
 
 | Phase | Tool count | Nhóm | Generator file chính |
 |---|---:|---|---|
@@ -97,7 +97,7 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 | **Phase 7** VFX Practical | 14 | motion tracking, particle CC PSysII, voice cleanup chain, auto color match, scopes check, text animator per character, freeze frame, speed ramp, animate along path, etc. | `trackingGenerators`, `effectsGenerators`, `audioGenerators` |
 | **Phase 8** Finishing + Audit + render formats + VFX wrapper | 10 | `validationGenerators` (audit ×3), `exportGenerators` (render ×4 + send_to_ame), `effectsGenerators` (CA fill), `trackingGenerators` (mocha) |
 | **Phase 9** AI Premium (lean) | 3 | `motionRecipeGenerators` (apply_motion_recipe), `subtitleGenerators` (generate_subtitles_from_transcript), `colorSuggestGenerators` (suggest_color_grade) |
-| **Total** | **140** (verified live: `npm run smoke` → `tools/list`. `grep "name: '"` đếm dư =145 — đừng dùng) | | |
+| **Total** | **141** (verified live: `npm run smoke` → `tools/list`. `grep "name: '"` đếm dư =145 — đừng dùng) | | |
 
 | Phase | Tool count | Status |
 |---|---:|---|
@@ -198,7 +198,7 @@ Asset thực tế lưu ở ổ ngoài `/Volumes/Hi/`:
 
 ## 📋 Roadmap & known issues
 
-- **Trạng thái + Backlog**: [`plans.md`](./plans.md) — Phase 0–9 đều DONE (140 tool). Việc kế tiếp: 9.2 auto rough-cut (việc Premiere), Roto Brush (chờ Adobe), Phase 10 (cần điền)
+- **Trạng thái + Backlog**: [`plans.md`](./plans.md) — Phase 0–9 đều DONE (141 tool). Việc kế tiếp: 9.2 auto rough-cut (việc Premiere), Roto Brush (chờ Adobe), Phase 10 (cần điền)
 - **Bug log**: [`bugs.md`](./bugs.md) — 40KB, log bug từ Phase 0 đến nay, kèm fix commit hash
 - **Retest protocol**: [`RETEST.md`](./RETEST.md) — khi nào cần retest, list smoke call
 
@@ -208,7 +208,7 @@ Asset thực tế lưu ở ổ ngoài `/Volumes/Hi/`:
 
 | Smell | Mức độ | Đề xuất |
 |---|---|---|
-| ~~`stdio-server.ts` = 134KB monolith~~ ✅ ĐÃ TÁCH (2026-06-04) | — | Done: tách thành `src/tools/` (20 file nhóm + index.ts + types.ts); `stdio-server.ts` còn ~259 dòng wiring. `tools/list` verify giống hệt 140 tool. |
+| ~~`stdio-server.ts` = 134KB monolith~~ ✅ ĐÃ TÁCH (2026-06-04) | — | Done: tách thành `src/tools/` (20 file nhóm + index.ts + types.ts); `stdio-server.ts` còn ~259 dòng wiring. `tools/list` verify giống hệt 141 tool. |
 | ~~`plans.md` 80KB + `bugs.md` 40KB~~ ✅ phần lớn đã dọn | Thấp | plans.md tách phase → ~21KB + có Dashboard/Backlog; bugs.md có bảng mục lục. (Có thể tách `bugs-history.md` sau nếu muốn) |
 | ~~`ae-mcp-commands/` chưa gitignore~~ ✅ ĐÃ XONG | — | Đã ignore; cleanup `npm run clean:queue` |
 | ~~Không có smoke test script~~ ✅ ĐÃ XONG | — | `scripts/smoke-test.mjs` (`npm run smoke`) + Jest (`npm test`) |
