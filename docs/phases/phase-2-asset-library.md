@@ -1,5 +1,7 @@
 # Phase 2 — Asset Library Integration (gồm 2.5 + 2.6)
 
+> 📜 Bản ghi lịch sử giai đoạn (đã xong). Trạng thái sống + backlog của repo: xem [plans.md](../../plans.md).
+
 > **Status:** ✅ DONE 2026-05-23 · 6 + 2 + 3 tool · Phase 2 (folded into branch), Phase 2.5 commits `586f823`+`8b2edc0`, Phase 2.6 commit `cb7b1ea`
 
 **Mục tiêu:** Tận dụng 5.302 MOGRT + 1.694 .aep TGLT đã có. Build mới chỉ khi library không có.

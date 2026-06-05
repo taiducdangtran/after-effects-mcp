@@ -1,5 +1,7 @@
 # Phase 8 — Finishing + Audit + VFX nặng
 
+> 📜 Bản ghi lịch sử giai đoạn (đã xong). Trạng thái sống + backlog của repo: xem [plans.md](../../plans.md).
+
 > **Status:** ✅ DONE 2026-06-04 · 10/10 tool ship (2 dropped — bất khả thi, xem dưới) · smoke pass live AE 26.2.1 · commits `5312cc7` (Batch A+B) + `4e2c170` (Batch C)
 
 **Mục tiêu:** Hoàn thiện toàn bộ pipeline: render preset đầy đủ (H.264 bitrate, ProRes, PNG/DPX/EXR), audit project health pre-delivery, và wrapper cho VFX nặng (Content-Aware Fill, Mocha). Phase rủi ro cao nhất — nhiều tool là wrapper best-effort vì Adobe không expose API.

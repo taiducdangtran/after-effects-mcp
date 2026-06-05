@@ -1,5 +1,7 @@
 # Phase 5 — Editor-grade core (5a + 5b + 5c)
 
+> 📜 Bản ghi lịch sử giai đoạn (đã xong). Trạng thái sống + backlog của repo: xem [plans.md](../../plans.md).
+
 > **Status:** ✅ DONE 2026-05-23 → 2026-05-24 · Commits `1102c72`, `ab01397`+`caee42d`+`5b01604`, `58ba092`+`f05959d` · 12/12 tool verified live
 
 **Mục tiêu:** Đóng 4 gap blocker production từ audit "đủ chưa cho editor pro" (2026-05-23). Sau Phase 5, AE-MCP cover ~95% việc editor TGLT làm tay hằng ngày cho cả 3 style (A showcase / B presenter / C TVC).

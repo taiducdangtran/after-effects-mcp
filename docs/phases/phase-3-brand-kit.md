@@ -1,5 +1,7 @@
 # Phase 3 — Brand Kit + Premiere-aware
 
+> 📜 Bản ghi lịch sử giai đoạn (đã xong). Trạng thái sống + backlog của repo: xem [plans.md](../../plans.md).
+
 > **Status:** ✅ DONE 2026-05-23 · Commits `b88e4ed` + `90c7bc3` · 4/4 (+1 utility) tool verified live
 
 **Mục tiêu:** AE comp tự động match brand TGLT + sequence settings của Premiere.

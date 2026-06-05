@@ -1,5 +1,7 @@
 # Phase 4 — Skill TGLT integration
 
+> 📜 Bản ghi lịch sử giai đoạn (đã xong). Trạng thái sống + backlog của repo: xem [plans.md](../../plans.md).
+
 > **Status:** ✅ DONE 2026-05-23 · Commits `a001b16` + premiere `0620a86` · 3/3 tasks done
 
 **Mục tiêu:** Tích hợp với hệ skill TGLT có sẵn, để user nói tiếng Việt thường → ra MOGRT.

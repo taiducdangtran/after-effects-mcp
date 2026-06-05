@@ -1,5 +1,7 @@
 # Phase 6 — Motion Graphics Pro + Premiere bridge
 
+> 📜 Bản ghi lịch sử giai đoạn (đã xong). Trạng thái sống + backlog của repo: xem [plans.md](../../plans.md).
+
 > **Status:** ✅ DONE 2026-05-25 · Commits ngày 1: `cb15be6`→`e6fdee5`; ngày 2: `7f168a5` · 16/16 tool · 36/36 smoke pass
 
 **Mục tiêu:** Đóng các gap motion graphics nâng cao (time remap, 3D, path animation) + MOGRT controls đầy đủ (dropdown/slider/color picker/checkbox) + cầu nối ngược Premiere → AE. Sau Phase 6, Style C (PVH workflow) TVC + branding có thể dựng full-auto qua đối thoại đời thường.

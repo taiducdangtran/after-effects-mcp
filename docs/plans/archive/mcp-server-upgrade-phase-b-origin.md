@@ -1,5 +1,7 @@
 # Kế hoạch nâng cấp MCP Server lên bản cao cấp nhất cho Premiere Pro + After Effects
 
+> ⚠️ **SUPERSEDED — kế hoạch cũ, giữ làm provenance.** Đã bị thay thế bởi pipeline Phase 0–9 ([../../../plans.md](../../../plans.md)). Không còn là nguồn chuẩn.
+
 ## Context
 
 Repo `/Users/tai.ddtran/Desktop/Premiere Pro MCP Server` hiện là MCP server v2.0.0 chỉ hỗ trợ Adobe Premiere Pro qua kiến trúc 3 tầng: **MCP server (Node/TS) ↔ WebSocket ↔ CEP panel ↔ ExtendScript ↔ Premiere**. Codebase đang ở giữa "Phase 1 & 2 upgrade" dở dang:

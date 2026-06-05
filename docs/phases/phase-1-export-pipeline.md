@@ -1,5 +1,7 @@
 # Phase 1 — Core Export Pipeline
 
+> 📜 Bản ghi lịch sử giai đoạn (đã xong). Trạng thái sống + backlog của repo: xem [plans.md](../../plans.md).
+
 > **Status:** ✅ DONE 2026-05-23 · Commit `c28d5b0` · 4/4 verified live (AE 26.2.1x2)
 
 **Mục tiêu:** AE dựng xong → ra file `.mogrt` hoặc MP4 đúng chuẩn, đặt vào folder shared cho Premiere MCP đọc.

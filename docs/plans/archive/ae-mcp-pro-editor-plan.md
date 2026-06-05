@@ -1,5 +1,7 @@
 # Kế hoạch: Đưa AE-MCP lên tầm "editor chuyên nghiệp" cho user TGLT (non-editor)
 
+> ⚠️ **SUPERSEDED — kế hoạch cũ, giữ làm provenance.** Đã bị thay thế bởi pipeline Phase 0–9 ([../../../plans.md](../../../plans.md)). Không còn là nguồn chuẩn.
+
 ## Context — Vì sao làm
 
 Hiện tại AE-MCP (cầu nối Claude ↔ After Effects qua MCP) đã có **102 tool** sau Phase 5c (5/2026), đủ vững cho motion graphics tầm trung + pipeline MOGRT đưa qua Premiere. Nhưng:

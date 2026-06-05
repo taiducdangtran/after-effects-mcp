@@ -1,5 +1,7 @@
 # Phase 0 — Validator + Foundation
 
+> 📜 Bản ghi lịch sử giai đoạn (đã xong). Trạng thái sống + backlog của repo: xem [plans.md](../../plans.md).
+
 > **Status:** ✅ DONE 2026-05-22 · Commit `6362d2b` · 3/3 tool verified E2E trên AE 26.2.1x2
 
 **Mục tiêu:** Đảm bảo MOGRT export ra không bị broken khi mở trong Premiere.
