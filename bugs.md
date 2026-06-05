@@ -21,11 +21,12 @@ Phạm vi (đợt smoke gốc 2026-05-22): **68 tool** (3 Phase 0 + 65 tool cũ)
 | #7 | `collect_files` (không tạo folder) | Med | ✅ FIXED + verify live | `aemcpEnsureFolder` + `normalizeMacPath` |
 | #8 | temporal ease trên spatial property | Med | ✅ FIXED + verify live | đọc length từ `keyInTemporalEase` |
 | #9 | `link_properties` (expression hỏng) | Med | ✅ FIXED + verify live | `EXPRESSION_ACCESSORS` |
-| #10 | `close_project(save)` Untitled treo | High | ✅ FIXED (code) — chờ re-test giấy * | guard `app.project.file` |
-| #11 | `apply_lut(standalone)` treo bridge | High | ✅ FIXED (code) — chờ re-test giấy * | retire param `standalone` |
+| #10 | `close_project(save)` Untitled treo | High | ✅ FIXED — generator-verify; live hoãn ✝ | guard `app.project.file` |
+| #11 | `apply_lut(standalone)` treo bridge | High | ✅ FIXED + **live-verify 2026-06-04** (116ms throw, no hang) | retire param `standalone` |
 | #13 | `create_infographic_bar` / `lower_third_v2` (scale pop) | Low | ✅ Convention (Phase 2.6) | linear keyframe cho Scale đa-chiều (cùng họ #8) |
 
-\* #10/#11: đã sửa code 2026-05-24; chưa có bản ghi re-test riêng, nhưng Phase 6–9 chạy đè lên đã ổn định. Re-test chính thức khi rảnh.
+\* (cũ) #10/#11 sửa code 2026-05-24.
+✝ **#10 re-test 2026-06-04:** guard verify ở generator (`if (!app.project.file) throw` đứng TRƯỚC `close(SAVE_CHANGES)`). Live test cần project **Untitled** → hoãn để tránh đóng project thật đang mở; cùng pattern với #1 (đã verify live). **#11 re-test 2026-06-04:** live PASS — `apply_lut(standalone:true)` ném lỗi "disabled (bug #11)" trong 116ms, bridge sống, không file-picker (xưa treo 60s).
 
 ### 🔢 Quy tắc đánh số
 - Bug đánh số tăng dần. **Bug mới tiếp theo = #14** (#12 là số bỏ trống — chưa từng được cấp; #13 dùng từ Phase 2.6). Không đổi / không tái dùng số cũ.
