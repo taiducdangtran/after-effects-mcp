@@ -108,7 +108,7 @@ Lý do (verify live 2026-06-04):
 | 9.1 | `generate_subtitles_from_transcript` | AE | ✅ DONE `3b6f324` — smoke PASS (3 segment, trim/fade/canh dưới, dấu VN OK) |
 | 9.4 | `suggest_color_grade` (Claude-in-loop) | AE | ✅ DONE `92e4097` — smoke PASS (export frame + Claude Read ảnh + 8 LUT) |
 | 9.2 | auto rough-cut | Premiere (recipe, ~0 tool AE) | 🟡 Premiere primitives DONE v1.2.70 (`ripple_delete_range` + `analyze_transcript_gaps`); còn recipe skill `tglt-cut-rhythm` + e2e test |
-| 9.1b | `import_srt_as_text_layers` | AE | ✅ DONE 2026-06-04 — đọc .srt/.vtt → subtitle layers (tái dùng generate_subtitles). Registry 141 tool. |
+| 9.1b | `import_srt_as_text_layers` | AE | ✅ DONE 2026-06-04 — đọc .srt/.vtt → subtitle layers (tái dùng generate_subtitles). Registry 141 tool. **Live verify:** comp nháp + .srt 2 cue → 2 text layer trim đúng (1–3.5s / 5–7s), dấu VN OK. |
 
 **Phần AE của Phase 9 = DONE (3 tool AE; tổng live 141).** 9.2 thuộc Premiere — chủ yếu điều phối tool sẵn có (`transcribe_sequence` + `scene_edit_detection` + `cut_to_markers` + `ripple_delete`), để làm khi cần như 1 recipe/skill, không phải tool AE mới.
 
