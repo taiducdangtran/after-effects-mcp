@@ -1,5 +1,7 @@
 # Hướng dẫn re-test sau khi fix 6 bug — AE-MCP
 
+> 📜 **Tài liệu lịch sử** — protocol re-test đợt bug #1–#7 (2026-05-22), giữ làm tham chiếu. Trạng thái bug hiện tại: xem [bugs.md](bugs.md) (bảng mục lục #1–#11). Quy trình test sống nay: `npm test` (Jest) + `npm run smoke`.
+
 Ngày: 2026-05-22 · Môi trường gốc: AE 26.2.1x2 / macOS
 
 Mục tiêu: xác nhận **9 tool** từng lỗi nay đã chạy sạch. Mỗi case có **input mẫu**, **kết quả mong đợi (PASS)** và **dấu hiệu vẫn lỗi (FAIL)**.

@@ -1,7 +1,7 @@
 # Phase 9 — AI Premium (lean / Claude-as-the-model)
 
-> **Status:** 🟢 IN PROGRESS 2026-06-04 — **3/3 tool AE DONE** (9.3 + 9.1 + 9.4, smoke pass live AE 26.2.1); còn 9.2 (Premiere recipe). Approach **Lean**.
-> **Tiền đề:** Phase 0–8 DONE (142 tool). Scope chốt + 3 tool ship cùng ngày 2026-06-04.
+> **Status:** ✅ **DONE (phần AE) 2026-06-04** — **3/3 tool AE** (9.3 + 9.1 + 9.4, smoke pass live AE 26.2.1). 9.2 auto rough-cut: 2 primitive đã ship ở premiere-pro-mcp v1.2.70, còn recipe skill `tglt-cut-rhythm` + e2e test (việc Premiere). Approach **Lean**.
+> **Tiền đề:** Phase 0–8 DONE. Tổng sau Phase 9 AE: **140 tool**. Scope chốt + 3 tool ship cùng ngày 2026-06-04.
 >
 > **Đã ship:** `apply_motion_recipe` (`0b410d5`) · `generate_subtitles_from_transcript` (`3b6f324`) · `suggest_color_grade` (`92e4097`). Phase 9 +3 tool AE → tổng **140 tool** (số chuẩn live `tools/list`; "145" cũ là grep đếm dư).
 

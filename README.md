@@ -7,19 +7,21 @@
 
 <h1 align="center">AE-MCP</h1>
 <p align="center"><strong>After Effects Model Context Protocol Server</strong></p>
-<p align="center">Automate Adobe After Effects with AI through 100+ MCP tools</p>
+<p align="center">Automate Adobe After Effects with AI through 140 MCP tools</p>
 
 ---
 
 ## Overview
 
-AE-MCP is a comprehensive MCP server that enables AI assistants like Claude to directly control Adobe After Effects. It provides **100+ tools** covering the full motion graphics workflow — from creating compositions to applying professional effects and expressions.
+AE-MCP is a comprehensive MCP server that enables AI assistants like Claude to directly control Adobe After Effects. It provides **140 tools** covering the full motion graphics workflow — from creating compositions to applying professional effects and expressions.
+
+> 📊 **Project status & backlog:** see [plans.md](plans.md) — Phases 0–9 all done, 140 tools live (source of truth: `npm run smoke`).
 
 ### Key Features
 
 | Feature | Description |
 |---------|-------------|
-| **100+ Tools** | Complete After Effects automation (102 as of Phase 5c, May 2026) |
+| **140 Tools** | Complete After Effects automation (140 as of Phase 9, Jun 2026) |
 | **Animation Presets** | Spring physics, bounce, elastic, slide, fade |
 | **Expression Library** | 20+ pre-built expressions (wiggle, loop, physics) |
 | **Effect Templates** | One-click professional looks (cinematic, VHS, neon) |
@@ -41,8 +43,8 @@ AE-MCP is a comprehensive MCP server that enables AI assistants like Claude to d
 ### Step 1: Install the MCP Server
 
 ```bash
-git clone https://github.com/anthropics/ae-mcp.git
-cd ae-mcp
+git clone https://github.com/taiducdangtran/after-effects-mcp.git
+cd after-effects-mcp
 npm install
 npm run build
 ```
@@ -286,8 +288,8 @@ AI Assistant (Claude)
 1. Verify debug mode is enabled (the install script does this automatically)
 2. Restart After Effects completely
 3. Check extension location:
-   - **macOS:** `~/Library/Application Support/Adobe/CEP/extensions/ae-mcp`
-   - **Windows:** `%APPDATA%\Adobe\CEP\extensions\ae-mcp`
+   - **macOS:** `~/Library/Application Support/Adobe/CEP/extensions/com.aemcp.panel`
+   - **Windows:** `%APPDATA%\Adobe\CEP\extensions\com.aemcp.panel`
 </details>
 
 <details>

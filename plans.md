@@ -2,11 +2,36 @@
 
 > **Mục tiêu:** Biến AE-MCP thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AE dựng comp → export `.mogrt` → Premiere MCP import + đặt vào timeline.
 >
-> **Owner:** Trần Đức Tài (tranminhnhanchinh@gmail.com)
+> **Owner:** Trần Đăng Đức Tài (taiducdangtran@gmail.com)
 > **Started:** 2026-05-22
-> **Repo:** [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) — fork local at `~/after-effects-mcp/`
-> **Premiere MCP bridge:** `~/premiere-pro-mcp/` v1.2.35 (443 tools — đã có 5 MOGRT tool sẵn)
+> **Repo:** [taiducdangtran/after-effects-mcp](https://github.com/taiducdangtran/after-effects-mcp) — fork (đã viết lại phần lớn) của [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp), MIT dual-copyright. Tác giả chính: Trần Đăng Đức Tài.
+> **Premiere MCP bridge:** `~/premiere-pro-mcp/` v1.2.75 (470 tools — đã có 5 MOGRT tool sẵn)
 > **Asset library:** `/Volumes/Hi/EDITOR/.../MOGRT and Library/library/` (393 .mogrt + 65 .aep verified live; tổng asset catalog ghi nhận 144k entries gồm raw graphic + project file)
+
+---
+
+## 📍 TRẠNG THÁI HIỆN TẠI (cập nhật 2026-06-04)
+
+- **Tất cả Phase 0–9 ĐÃ XONG.** Tool MCP đang sống: **140**.
+  - Nguồn đếm chuẩn DUY NHẤT: chạy `npm run smoke` → `tools/list`. **Đừng hard-code số tool ở nơi khác** — các số rải rác trong file này (132/16/4/~144/~148) là ước tính lịch sử, đã chốt 140.
+- Sức khoẻ repo: `npm audit` = **0 lỗ hổng**; SDK `@modelcontextprotocol/sdk` 1.29.0; có test Jest (`npm test`) + smoke.
+- Tác giả chính: Trần Đăng Đức Tài (fork dual-copyright của ishu86, MIT).
+- Repo Premiere bên cạnh: `~/premiere-pro-mcp/` v1.2.75 (470 tool).
+
+## ✅ ĐÃ XONG GẦN ĐÂY (chu kỳ 2026-06-04)
+
+- **Phase 8 + Phase 9 (AE) ship** — 140 tool live (smoke pass AE 26.2.1).
+- **Phase 9.2 primitives** `ripple_delete_range` + `analyze_transcript_gaps` ship ở premiere-pro-mcp v1.2.70 (live-verify + review đối kháng 3 agent).
+- **Refactor generators**: tách 4 file monolith → barrel + file con (`8c33a9b`).
+- **Hạ tầng**: thêm Jest suite (`2976637`); `npm audit` 7→0, nâng SDK 1.29.0 (`02ea2a3`).
+- **Tác giả**: set Trần Đăng Đức Tài làm primary author (package.json + LICENSE dual-copyright + README).
+- **Dọn tài liệu**: chuẩn hoá số tool về 140, thêm khối Trạng thái/Backlog, bugs.md có bảng mục lục #1–#11.
+- **Đã quyết bỏ**: 2 tool Roto Brush (AE 26 không cho add layer qua script) — chờ Adobe mở API.
+
+## 🔜 CÒN LẠI / VIỆC KẾ TIẾP (mở chu kỳ nâng cấp sau từ đây)
+
+1. **Phase 9.2 — auto rough-cut**, phần CÒN LẠI (việc Premiere, KHÔNG phải AE): viết recipe vào skill `tglt-cut-rhythm` + test e2e. _(2 primitive đã xong — xem mục Đã xong.)_ Spec: `~/premiere-pro-mcp/docs/plans/auto-rough-cut-spec.md`.
+2. **Phase 10 / tool tương lai**: _cần điền khi mở chu kỳ mới._
 
 ---
 
@@ -23,12 +48,12 @@
 | **Phase 6** — Motion Graphics Pro + Premiere bridge | ✅ DONE 2026-05-25 | 16/16 | ngày 1: `cb15be6`→`e6fdee5`; ngày 2: `7f168a5` | [docs/phases/phase-6-motion-graphics-pro.md](docs/phases/phase-6-motion-graphics-pro.md) |
 | **Phase 7** — VFX Practical + Docs Recipe | ✅ DONE 2026-05-25 | 14/14 | `98d2b5f` | [docs/phases/phase-7-vfx-practical.md](docs/phases/phase-7-vfx-practical.md) |
 | **Phase 8** — Finishing + Audit + VFX nặng (audit/render formats/CA fill/Mocha) | ✅ DONE 2026-06-04 | 10/10 (2 dropped) | `5312cc7`, `4e2c170` | [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
-| **Phase 9** — AI Premium (lean / Claude-as-model: motion recipe, subtitles, color suggest, auto rough-cut) | 🟢 IN PROGRESS 2026-06-04 | 3/3 tool AE | `0b410d5`, `3b6f324`, `92e4097` | [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
+| **Phase 9** — AI Premium (lean / Claude-as-model: motion recipe, subtitles, color suggest, auto rough-cut) | ✅ DONE (phần AE) 2026-06-04 | 3/3 tool AE | `0b410d5`, `3b6f324`, `92e4097` | [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
 
 | Tổng tool MCP | | |
 |---|---|---|
 | **Hiện tại** (Phase 0-8 DONE + Phase 9 AE) | **140** (số chuẩn qua `npm run smoke` / `tools/list`) | ✅ smoke pass live AE 26.2.1. Lưu ý: `grep "name: '"` đếm dư (=145) vì lẫn `name:` trong schema con — luôn dùng `tools/list` |
-| **Phase 9 chi tiết** | 3 tool AE ship (apply_motion_recipe, generate_subtitles_from_transcript, suggest_color_grade). Còn 9.2 auto rough-cut = Premiere recipe (không phải tool AE mới) | xem [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
+| **Phase 9 chi tiết** | 3 tool AE ship (apply_motion_recipe, generate_subtitles_from_transcript, suggest_color_grade). 9.2 auto rough-cut: 2 primitive đã ship ở premiere-pro-mcp v1.2.70, còn recipe skill `tglt-cut-rhythm` + e2e test (việc bên Premiere, không phải tool AE) | xem [docs/phases/phase-9-ai-premium.md](docs/phases/phase-9-ai-premium.md) |
 | **Phase 8 chi tiết** | 10 ship (3 audit + 4 render + 3 VFX/delivery wrapper), 2 dropped (Roto Brush — AE 26 không cho add qua script) | xem [docs/phases/phase-8-finishing-audit.md](docs/phases/phase-8-finishing-audit.md) |
 
 **Đã verify trên AE thật:** comp `Thế Giới Lọc Tổng` ở `~/Desktop/ae-mcp-test.aep` có 5 properties đã expose ra Essential Graphics panel — sẵn sàng làm test case cho mọi phase tiếp theo.
@@ -108,7 +133,7 @@ Phase 8 rủi ro khác Phase 5-6: **nhiều tool bị giới hạn bởi AE UI**
 | F4 | `queueInAME` broken trên macOS AE 2025 | Dùng `renderQueue.render()` native, không hứa AME bridge |
 | F5 | MOGRT có 6 limitation cứng (plugin, font, expression cross-comp, v.v.) | **Thêm Phase 0:** validator pre-export bắt buộc |
 
-→ **Plan revised: 4 phase nguyên gốc → đã extend thành 9 phase (Phase 0-9)** với 132 tool đã ship + 16 tool planned + 4 future.
+→ **Plan revised: 4 phase nguyên gốc → đã extend thành 10 phase (Phase 0–9), tất cả ĐÃ XONG** — **140 tool** live (các số 132 / 16 / 4 dưới đây là ước tính lịch sử lúc lập kế hoạch, đã chốt 140).
 
 ---
 
@@ -136,7 +161,7 @@ User: "Kiểm tra project trước khi giao khách"
 
 ### Định nghĩa "xong" toàn bộ kế hoạch 6-8
 - 5 kịch bản trên chạy được không cần user biết AE
-- AE-MCP đạt ~144 tool, 5 skill TGLT mới cho AE, 8 docs reference tiếng Việt đời thường
+- AE-MCP đạt **140 tool** (thực tế cuối), 5 skill TGLT mới cho AE, 8 docs reference tiếng Việt đời thường
 - README + memory `ae-mcp-pipeline-status.md` cập nhật
 
 ---
@@ -182,8 +207,8 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 | Phase 8 — Finishing + Audit + VFX nặng | ~2 tuần (planned) | +2 tuần |
 | Phase 9 — AI Premium | ~4 tuần (spike + build) | +6 tuần |
 
-**Tổng đã ship: 11.5 ngày** (Phase 0–7) đạt 132 tool.
-**Tổng dự kiến: +6 tuần** (Phase 8-9) đạt ~148 tool + non-editor accessible với hệ skill TGLT dedicated cho AE.
+**Tổng đã ship: 11.5 ngày** (Phase 0–7) đạt 132 tool *(số lịch sử)*.
+**Thực tế cuối:** Phase 0–9 đều xong, **140 tool** live + non-editor accessible với hệ skill TGLT dedicated cho AE.
 
 ---
 
@@ -239,6 +264,10 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 
 | Date | Change | By |
 |---|---|---|
+| 2026-06-04 | **Dọn tài liệu:** chuẩn hoá số tool về 140 (nguồn chuẩn = `npm run smoke`); thêm khối Trạng thái+Backlog đầu plans.md; bugs.md thêm bảng mục lục #1–#11 + quy tắc đánh số; sửa số liệu cũ ở README/MAP/phase-9. | Claude (Opus 4.8) |
+| 2026-06-04 | **Tác giả chính = Trần Đăng Đức Tài** (package.json + LICENSE dual-copyright + README author section). | Claude (Opus 4.8) |
+| 2026-06-04 | **Refactor generators:** tách 4 file monolith (effects/layer/export/validation) thành barrel + file con (`8c33a9b`); thêm Jest suite (`2976637`); npm audit 7→0, SDK 1.29.0 (`02ea2a3`). | Claude (Opus 4.8) |
+| 2026-06-04 | **Phase 8 + Phase 9 (AE) DONE** — 140 tool live (smoke pass AE 26.2.1). Phase 9.2 auto rough-cut primitives shipped bên premiere-pro-mcp v1.2.70. | Claude (Opus 4.8) |
 | 2026-05-25 | **Refactor plans.md:** tách Phase 0-9 thành docs/phases/phase-N-*.md riêng. plans.md giờ chỉ giữ Progress Dashboard + Mindset + Executive + Verification + Plugin Policy + Risks + Timeline + Decisions cross-phase + References + Change Log. Mỗi phase file chứa task list + tiêu chí xong + lessons learned + production test record + decision log riêng. | Claude (Opus 4.7 1M) |
 | 2026-05-25 | Phase 9 AI Premium PLANNED — Whisper, auto-edit, AI keyframes, auto color grading. Nguồn gốc từ `mcp-server-upgrade-plan.md` Phase C. Archive ref: `docs/plans/archive/mcp-server-upgrade-phase-b-origin.md` | Claude (Sonnet 4.6) |
 | 2026-05-22 | Plan v1 created from deep research findings | Claude (Opus 4.7) |

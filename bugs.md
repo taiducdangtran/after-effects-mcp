@@ -2,7 +2,37 @@
 
 Ngày: 2026-05-22
 Môi trường: AE 26.2.1x2 trên macOS
-Phạm vi: smoke test toàn bộ **68 tool** (3 Phase 0 + 65 tool cũ), chạy live trong project throwaway `smoke-test` để cô lập.
+Phạm vi (đợt smoke gốc 2026-05-22): **68 tool** (3 Phase 0 + 65 tool cũ), chạy live trong project throwaway `smoke-test` để cô lập. _Nay repo có **140 tool** — Phase 6–9 KHÔNG nằm trong log smoke này; lesson/bug Phase 6+ ghi rải trong `docs/phases/`._
+
+---
+
+## 📑 MỤC LỤC BUG (#1–#11) — trạng thái hiện tại
+
+> Bảng tra nhanh. Chi tiết từng bug ở các mục bên dưới (sắp theo thứ tự **phát hiện**, không theo số). **Số hiệu bug được code trích dẫn ~20 chỗ — KHÔNG đổi, KHÔNG tái dùng số cũ.**
+
+| ID | Tool | Mức độ | Trạng thái | Cách fix |
+|---|---|---|---|---|
+| #1 | `save_project` (modal treo) | High | ✅ FIXED + verify live | suppress dialog ở host.jsx |
+| #2 | `add_shape_layer` star | Med | ✅ FIXED + verify live | baked path (`computeStarVertices`) |
+| #3 | `precompose_layers` (báo lỗi sai) | Med | ✅ FIXED + verify live | guard `.source.id` |
+| #4 | `set_keyframe` (giá trị mảng) | Med-High | ✅ FIXED + verify live | schema `value` cho phép array |
+| #5 | object literal trần → SyntaxError | High | ✅ FIXED + verify live | dùng `generateResultObject()` |
+| #6 | `reorder_effects` (invalid ref) | Med | ✅ FIXED + verify live | thao tác theo index |
+| #7 | `collect_files` (không tạo folder) | Med | ✅ FIXED + verify live | `aemcpEnsureFolder` + `normalizeMacPath` |
+| #8 | temporal ease trên spatial property | Med | ✅ FIXED + verify live | đọc length từ `keyInTemporalEase` |
+| #9 | `link_properties` (expression hỏng) | Med | ✅ FIXED + verify live | `EXPRESSION_ACCESSORS` |
+| #10 | `close_project(save)` Untitled treo | High | ✅ FIXED (code) — chờ re-test giấy * | guard `app.project.file` |
+| #11 | `apply_lut(standalone)` treo bridge | High | ✅ FIXED (code) — chờ re-test giấy * | retire param `standalone` |
+
+\* #10/#11: đã sửa code 2026-05-24; chưa có bản ghi re-test riêng, nhưng Phase 6–9 chạy đè lên đã ổn định. Re-test chính thức khi rảnh.
+
+### 🔢 Quy tắc đánh số
+- Bug đánh số tăng dần liên tục. **Bug mới tiếp theo = #12.** Không đổi / không tái dùng số cũ.
+- ⚠️ Dangling ref: code `templateCardsGenerators.ts` nhắc **"bug #13"** (quy ước dùng linear keyframe cho property spatial đa-chiều — cùng họ Bug #8) nhưng log CHƯA có mục #13 chính thức → đối chiếu/bổ sung trước khi cấp số mới.
+
+### ⚙️ Lưu ý vận hành (cập nhật 2026-06-04)
+- Các link `[file:line]` trong từng bug bên dưới là vị trí **lúc phát hiện** (trước refactor barrel 2026-06-04). Tên file/dòng có thể đã đổi: `effectsGenerators.ts` → `effectsCoreGenerators.ts` / `effectsVfxGenerators.ts`; `stdio-server.ts` → `src/tools/*`. **Số hiệu bug giữ nguyên.**
+- Nạp dist mới: `pkill node` nay **bị hook chặn** → dùng **/restart Claude Code** (các mục cũ còn ghi `pkill` là lịch sử).
 
 ---
 
@@ -169,9 +199,11 @@ Không có `type`, mảng `[100,100]` không round-trip đúng qua tầng MCP/va
 
 ---
 
-## Bug #2 — ❌ CHƯA FIX ĐƯỢC: `add_shape_layer` shape="star"
+## Bug #2 — ✅ FIXED (phân tích gốc bên dưới): `add_shape_layer` shape="star"
 
-**Re-test 2026-05-22**: VẪN lỗi `"Can not set value with this property, because the property or a parent property is hidden."`, tạo ra shape layer RỖNG (`StarTest`). Server đã chạy code mới (các bug khác đã PASS) → fix star hiện tại không hiệu quả.
+> **TRẠNG THÁI CUỐI: ✅ FIXED + verify live.** Phần dưới là phân tích gốc lúc còn lỗi (giữ làm lịch sử). Giải pháp cuối = **baked path** (`computeStarVertices`, 1 pass, không polystar sống) — xem chi tiết ở mục "Vòng re-test thứ 2 → FIX vòng 8" phía trên.
+
+**Re-test 2026-05-22 (lúc còn lỗi)**: VẪN lỗi `"Can not set value with this property, because the property or a parent property is hidden."`, tạo ra shape layer RỖNG (`StarTest`). Server đã chạy code mới (các bug khác đã PASS) → fix star *hồi đó* không hiệu quả.
 
 **Code fix hiện tại** ([layerGenerators.ts:255-266](src/ae-integration/generators/layerGenerators.ts#L255-L266)): add `ADBE Vector Shape - Star` → set `ADBE Vector Star Type`=2 → Points → Outer Radius → set Inner Radius có guard `if (innerRadiusProp && !innerRadiusProp.elided)`.
 
@@ -239,7 +271,9 @@ Không có `type`, mảng `[100,100]` không round-trip đúng qua tầng MCP/va
 
 ---
 
-## Bug #10 (gốc) — HIGH: `close_project(save: true)` trên Untitled → native Save As dialog treo CEP bridge
+## Bug #10 — phân tích gốc (HIGH): `close_project(save: true)` trên Untitled → native Save As dialog treo CEP bridge
+
+> _(Cùng Bug #10 ở trên — đây là phần phân tích gốc, đã FIXED. Không phải bug riêng.)_
 
 **Phát hiện**: 2026-05-24, audit modal-dialog coverage sau Phase 5b.
 
@@ -289,7 +323,9 @@ if (params.save) {
 
 ---
 
-## Bug #11 (gốc) — HIGH (sau live verify): `apply_lut(standalone:true)` treo bridge VĨNH VIỄN cho đến khi user Cancel tay
+## Bug #11 — phân tích gốc (HIGH, sau live verify): `apply_lut(standalone:true)` treo bridge VĨNH VIỄN cho đến khi user Cancel tay
+
+> _(Cùng Bug #11 ở trên — đây là phần phân tích gốc, đã FIXED. Không phải bug riêng.)_
 
 **Phát hiện**: 2026-05-24, static code review Phase 5c. **Verify LIVE 2026-05-24**: nặng hơn dự đoán (xem Live Repro Evidence bên dưới).
 
@@ -379,4 +415,4 @@ Vì native macOS file picker KHÔNG suppress được, dialog mới phát sinh t
   - Quan sát (không phải bug): `create_lower_third`/`create_title_card` để `compName` optional trong schema nhưng thực tế bắt buộc khi không có active comp (error rõ ràng) → cân nhắc siết schema sau.
 - **Smoke #3c — footage (2026-05-22, media thật từ `/Volumes/Hi/#EDITOR/After Effects`)**: quét `import_footage`, `add_av_layer`, `replace_footage`, `find_missing_footage`, `import_folder`, `create_logo_reveal` → **không bug mới**. Ground-truth: import_footage trả metadata khớp file thật (4637×3592 still dur=0; video 1920×1080 dur=30s @24.03fps); import_folder gom đúng 2 PNG; find_missing_footage báo đúng 0 missing sau replace (path mới hợp lệ); create_logo_reveal (scale) chạy với logo item thật.
 - **Smoke #3d — link_properties + expression controls (2026-05-22)**: `link_properties` lộ **Bug #9** (expression hỏng, false-positive) → đã fix + verify. 4 kiểu `add_expression_control` (slider/color/point/dropdown) PASS.
-- **Tổng cuối**: **9/9 bug fix + verify live.** Đã phủ toàn bộ nhóm chính: layer / modify / effect / expression / keyframe / marker / template / footage / link + expression-control. Không còn nhóm tool nào chưa soi.
+- **Tổng cuối (tới 2026-05-22)**: **9/9 bug fix + verify live.** Sau đó (2026-05-24) phát hiện thêm #10, #11 → **tổng 11 bug; trạng thái hiện tại xem bảng mục lục đầu file.** Đã phủ nhóm chính: layer / modify / effect / expression / keyframe / marker / template / footage / link + expression-control.

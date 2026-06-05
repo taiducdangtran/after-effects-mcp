@@ -29,6 +29,9 @@
 | `audioGenerators.ts` | — | Audio (Phase 5b + 7) | `set_audio_levels_keyframes`, `apply_audio_ducking`, `apply_voice_cleanup_chain` |
 | `shapeFilterGenerators.ts` | — | Shape filters (Phase 5c) | `add_shape_trim_paths`, `add_shape_repeater` |
 | `libraryGenerators.ts` | — | Library MOGRT (Phase 2) | `mogrtify_existing_aep` (cộng helper cho catalogQuery.ts) |
+| `motionRecipeGenerators.ts` | — | Motion recipe (Phase 9 LEAN AE) | `apply_motion_recipe` (8 recipe: slide/pop/fade/wiggle/breathe…) |
+| `subtitleGenerators.ts` | — | Subtitle (Phase 9 LEAN AE) | `generate_subtitles_from_transcript` |
+| `colorSuggestGenerators.ts` | — | Color suggest (Phase 9 LEAN AE) | `suggest_color_grade` (Claude đọc frame + 8 LUT) |
 | `helpers.ts` | — | Shared helpers | `wrapInUndoGroup`, `normalizeMacPath`, `aemcpEnsureFolder`, `escapeES3String`, common error wrappers |
 | `scriptGenerator.ts` | — (top folder) | Khung tổng (đứng riêng) | `buildScript()` lắp generator + error handler |
 

@@ -2,7 +2,7 @@
 
 > **File này dành cho ai?** Dev tương lai hoặc Claude session sau muốn nhanh chóng định vị tài nguyên trong repo. Đây là **bản đồ kỹ thuật**, không phải doc hướng dẫn sử dụng (xem `README.md` cho phần đó).
 >
-> **Last updated:** 2026-06-04 — Phase 0–8 DONE + Phase 9 AE (140 tool live, smoke pass AE 26.2.1)
+> **Last updated:** 2026-06-04 — Phase 0–9 DONE (140 tool live, smoke pass AE 26.2.1). Tác giả chính: Trần Đăng Đức Tài (fork ishu86, MIT dual-copyright). Trạng thái + Backlog sống ở [`plans.md`](./plans.md).
 
 ---
 
@@ -19,8 +19,8 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 │
 ├── 📄 README.md ............. Doc public (10KB) — usage cho người dùng
 ├── 📄 RETEST.md ............. Retest protocol (12KB) — quy trình verify sau khi sửa
-├── 📄 bugs.md ............... Bug log (40KB ⚠️ to) — toàn bộ bug đã phát hiện + fix
-├── 📄 plans.md .............. Roadmap + Phase Dashboard (80KB ⚠️ to)
+├── 📄 bugs.md ............... Bug log (~42KB) — bug #1–#11 + fix (có bảng mục lục ở đầu)
+├── 📄 plans.md .............. Roadmap + Trạng thái/Backlog + Dashboard (~21KB)
 ├── 📄 MAP.md ................ File này
 ├── 📄 package.json .......... npm config
 ├── 📄 tsconfig.json ......... TypeScript config
@@ -33,18 +33,16 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 │   │   ├── file-communicator.ts ........ IPC qua file (ghi command, đọc response)
 │   │   ├── scriptGenerator.ts .......... Khung tổng generator ES3 cho ExtendScript
 │   │   ├── errorHandler.ts ............. Error wrapper
-│   │   └── generators/ ................. ⭐ 20 file generator chia theo nhóm
-│   │       ├── effectsGenerators.ts ........ (70KB) effect chính
-│   │       ├── layerGenerators.ts .......... (60KB) layer ops
-│   │       ├── templateCardsGenerators.ts .. (47KB) MOGRT brand-aware
-│   │       ├── validationGenerators.ts ..... (42KB) MOGRT validator
-│   │       ├── keyframeGenerators.ts ....... (36KB)
-│   │       ├── exportGenerators.ts ......... (24KB) render + .mogrt export
-│   │       ├── templateGenerators.ts ....... (23KB) lower-third / title / logo reveal v1
-│   │       ├── expressionGenerators.ts ..... (20KB)
-│   │       ├── trackingGenerators.ts ....... (18KB) motion track / 3D camera (Phase 7)
-│   │       ├── brandGenerators.ts .......... (15KB) TGLT brand kit
-│   │       └── ... (10 file khác, mỗi file <15KB)
+│   │   └── generators/ ................. ⭐ 32 file generator (4 file lớn nhất đã tách barrel 2026-06-04; xem generators/README.md)
+│   │       ├── effectsGenerators.ts ........ barrel → effectsCore + effectsVfx
+│   │       ├── layerGenerators.ts .......... barrel → layerCreate + layerOps
+│   │       ├── validationGenerators.ts ..... barrel → validationCore + validationAudit
+│   │       ├── exportGenerators.ts ......... barrel → exportRender + exportAdvanced (+ exportConstants)
+│   │       ├── templateCardsGenerators.ts .. MOGRT brand-aware
+│   │       ├── keyframeGenerators.ts ....... keyframe ops
+│   │       ├── brandGenerators.ts .......... TGLT brand kit
+│   │       ├── motionRecipe/subtitle/colorSuggestGenerators.ts .. Phase 9 LEAN AE
+│   │       └── ... (nhiều file khác, mỗi nhóm 1 file)
 │   ├── library/ ............. Tra cứu catalog asset
 │   │   ├── brandKit.ts ...... Đọc ~/tglt-brand-kit.json
 │   │   └── catalogQuery.ts .. Query /Volumes/Hi MOGRT library
@@ -59,8 +57,7 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 │   ├── css/ ................. Panel styling
 │   └── lib/ ................. CSInterface lib
 │
-├── 📁 ae-mcp-commands/ ...... ⚠️ Runtime IPC cache (148 file .processed, 616KB)
-│                              Cần gitignore. Cleanup script chưa có.
+├── 📁 ae-mcp-commands/ ...... Runtime IPC cache (đã gitignore; cleanup: `npm run clean:queue` → scripts/clean-command-queue.sh)
 │
 ├── 📁 scripts/ .............. Install scripts (CEP debug mode + extension symlink)
 │   ├── install-cep.sh ....... macOS
@@ -105,7 +102,7 @@ AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeli
 | Phase | Tool count | Status |
 |---|---:|---|
 | **Phase 8** Finishing + Audit + VFX nặng | 10/12 ship | ✅ **DONE 2026-06-04** — 2 tool Roto Brush dropped (AE 26 không add được qua script). Commits `5312cc7` + `4e2c170` |
-| **Phase 9** AI Premium (lean: motion recipe / subtitles / color suggest / auto rough-cut) | 3/3 AE | 🟢 **IN PROGRESS 2026-06-04** — 3 tool AE DONE (`0b410d5`,`3b6f324`,`92e4097`). Còn 9.2 auto rough-cut = Premiere recipe. Xem [phase-9 doc](docs/phases/phase-9-ai-premium.md) |
+| **Phase 9** AI Premium (lean: motion recipe / subtitles / color suggest / auto rough-cut) | 3/3 AE | ✅ **DONE (phần AE) 2026-06-04** — 3 tool AE (`0b410d5`,`3b6f324`,`92e4097`). 9.2 auto rough-cut: 2 primitive đã ship ở premiere-pro-mcp v1.2.70, còn recipe skill + e2e (việc Premiere). Xem [phase-9 doc](docs/phases/phase-9-ai-premium.md) |
 
 Chi tiết từng phase: xem [`plans.md`](./plans.md) (PROGRESS DASHBOARD ở đầu file).
 
@@ -150,16 +147,16 @@ Chi tiết từng phase: xem [`plans.md`](./plans.md) (PROGRESS DASHBOARD ở đ
 # Sửa code TypeScript hoặc generators
 npm run build              # tsc → dist/
 
-# Reload CEP panel (BẮT BUỘC sau khi sửa host.jsx hoặc generators)
-pkill -f node              # kill MCP server
-# Đóng panel trong AE → mở lại Window > Extensions > AE-MCP
+# Nạp dist mới (BẮT BUỘC sau khi sửa generators).
+# pkill node nay BỊ HOOK CHẶN → dùng /restart Claude Code.
+# Chỉ reload panel AE (Window > Extensions > AE-MCP) khi sửa host.jsx.
 
-# Smoke test
-# Hiện chưa có script tự động — gọi tool MCP qua Claude session
-# Pattern: 1 phase = N tool, mỗi tool 1 smoke call live AE
+# Test
+npm test                   # Jest suite (registry regression guard + unit)
+npm run smoke              # build + scripts/smoke-test.mjs (đếm tool chuẩn = tools/list)
 ```
 
-⚠️ **Không có folder `tests/` hoặc smoke script tự động.** Smoke 50/50 trong commit `98d2b5f` (Phase 7) là gọi tool MCP thủ công qua Claude Code session.
+✅ Có **Jest suite** (`npm test` — registry regression guard + unit) + **smoke script** (`npm run smoke` → `scripts/smoke-test.mjs`). Smoke live AE vẫn gọi tool MCP qua Claude Code session (checklist `scripts/smoke-test.md`).
 
 📌 **Memory liên quan:** `~/.claude/projects/-Users-tai-ddtran-after-effects-mcp/memory/ae-mcp-reload-workflow.md` ghi rõ workflow reload mà reconnect client không đủ (Claude session sau sẽ tự load qua MEMORY.md index).
 
@@ -201,7 +198,7 @@ Asset thực tế lưu ở ổ ngoài `/Volumes/Hi/`:
 
 ## 📋 Roadmap & known issues
 
-- **Roadmap Phase 8+**: [`plans.md`](./plans.md) §Phase 8 (12 tool roto/CA fill/audit/Mocha wrapper) + §Phase 9 (4 AI tool: Whisper, auto-edit, AI keyframe, color suggestion)
+- **Trạng thái + Backlog**: [`plans.md`](./plans.md) — Phase 0–9 đều DONE (140 tool). Việc kế tiếp: 9.2 auto rough-cut (việc Premiere), Roto Brush (chờ Adobe), Phase 10 (cần điền)
 - **Bug log**: [`bugs.md`](./bugs.md) — 40KB, log bug từ Phase 0 đến nay, kèm fix commit hash
 - **Retest protocol**: [`RETEST.md`](./RETEST.md) — khi nào cần retest, list smoke call
 
@@ -212,9 +209,9 @@ Asset thực tế lưu ở ổ ngoài `/Volumes/Hi/`:
 | Smell | Mức độ | Đề xuất |
 |---|---|---|
 | ~~`stdio-server.ts` = 134KB monolith~~ ✅ ĐÃ TÁCH (2026-06-04) | — | Done: tách thành `src/tools/` (20 file nhóm + index.ts + types.ts); `stdio-server.ts` còn ~259 dòng wiring. `tools/list` verify giống hệt 140 tool. |
-| `plans.md` 80KB + `bugs.md` 40KB ở root | Cao | Tách theo phase: `docs/phases/phase-N.md` + giữ `plans.md` làm INDEX |
-| `ae-mcp-commands/` 148 file legacy chưa gitignore | Trung bình | Thêm vào `.gitignore` + script cleanup |
-| Không có smoke test script | Trung bình | Tạo `scripts/smoke-test.md` checklist thủ công (Phase 8 dùng) |
+| ~~`plans.md` 80KB + `bugs.md` 40KB~~ ✅ phần lớn đã dọn | Thấp | plans.md tách phase → ~21KB + có Dashboard/Backlog; bugs.md có bảng mục lục. (Có thể tách `bugs-history.md` sau nếu muốn) |
+| ~~`ae-mcp-commands/` chưa gitignore~~ ✅ ĐÃ XONG | — | Đã ignore; cleanup `npm run clean:queue` |
+| ~~Không có smoke test script~~ ✅ ĐÃ XONG | — | `scripts/smoke-test.mjs` (`npm run smoke`) + Jest (`npm test`) |
 | `docs/` gần như rỗng (chỉ 2 file plan archived) | Thấp | Là chỗ để chuyển plans.md/bugs.md modular vào |
 | Lệch số liệu library (5302 vs 393 MOGRT) trong plans.md | Thấp | Verify lại, update plans.md hoặc ghi rõ cách count |
 
