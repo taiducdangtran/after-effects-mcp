@@ -31,7 +31,10 @@
 ## 🔜 CÒN LẠI / VIỆC KẾ TIẾP (mở chu kỳ nâng cấp sau từ đây)
 
 1. **Phase 9.2 — auto rough-cut**, phần CÒN LẠI (việc Premiere, KHÔNG phải AE): viết recipe vào skill `tglt-cut-rhythm` + test e2e. _(2 primitive đã xong — xem mục Đã xong.)_ Spec: `~/premiere-pro-mcp/docs/plans/auto-rough-cut-spec.md`.
-2. **Phase 10 / tool tương lai**: _cần điền khi mở chu kỳ mới._
+2. **Phase 10 — _(placeholder, điền khi mở chu kỳ mới)_**
+   - _Ứng viên tool / hướng: …_ (chưa chốt)
+   - _Tiêu chí "xong": …_
+   - _Khi bắt đầu: tạo `docs/phases/phase-10-*.md` theo mẫu phase trước → thêm 1 dòng vào PROGRESS DASHBOARD → cập nhật mục "Đã xong / Còn lại" ở đầu file này._
 
 ---
 
