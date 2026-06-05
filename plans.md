@@ -22,7 +22,7 @@
 
 - **Phase 8 + Phase 9 (AE) ship** — 140 tool live (smoke pass AE 26.2.1).
 - **Phase 9.2 primitives** `ripple_delete_range` + `analyze_transcript_gaps` ship ở premiere-pro-mcp v1.2.70 (live-verify + review đối kháng 3 agent).
-- **Phase 9.2 recipe** wire vào skill `tglt-cut-rhythm` v1.1.0 + executor `batch_ripple_delete` (v1.2.76); e2e đo khoảng lặng PASS live (premiere `c332f5d`).
+- **Phase 9.2 recipe XONG** — wire vào skill `tglt-cut-rhythm` v1.1.0 + executor `batch_ripple_delete` (v1.2.76); e2e đo khoảng lặng **+ acceptance cắt PASS live** trên sequence nháp (29.83→22.82s, cắt 2 range 7s, V/A sync giữ, marker xoá đúng) — `c332f5d`.
 - **Refactor generators**: tách 4 file monolith → barrel + file con (`8c33a9b`).
 - **Hạ tầng**: thêm Jest suite (`2976637`); `npm audit` 7→0, nâng SDK 1.29.0 (`02ea2a3`).
 - **Tác giả**: set Trần Đăng Đức Tài làm primary author (package.json + LICENSE dual-copyright + README).
@@ -31,8 +31,7 @@
 
 ## 🔜 CÒN LẠI / VIỆC KẾ TIẾP (mở chu kỳ nâng cấp sau từ đây)
 
-1. **Phase 9.2 — auto rough-cut**: còn DUY NHẤT **acceptance test cắt** trên sequence nháp (việc Premiere; primitive + recipe + e2e đo khoảng lặng đã xong — xem mục Đã xong). Spec: `~/premiere-pro-mcp/docs/plans/auto-rough-cut-spec.md`.
-2. **Phase 10 — _(placeholder, điền khi mở chu kỳ mới)_**
+1. **Phase 10 — _(placeholder, điền khi mở chu kỳ mới)_**
    - _Ứng viên tool / hướng: …_ (chưa chốt)
    - _Tiêu chí "xong": …_
    - _Khi bắt đầu: tạo `docs/phases/phase-10-*.md` theo mẫu phase trước → thêm 1 dòng vào PROGRESS DASHBOARD → cập nhật mục "Đã xong / Còn lại" ở đầu file này._
