@@ -1,10 +1,10 @@
-# Kế hoạch: Đưa AE-MCP lên tầm "editor chuyên nghiệp" cho user TGLT (non-editor)
+# Kế hoạch: Đưa After Effects MCP lên tầm "editor chuyên nghiệp" cho user TGLT (non-editor)
 
 > ⚠️ **SUPERSEDED — kế hoạch cũ, giữ làm provenance.** Đã bị thay thế bởi pipeline Phase 0–9 ([../../../plans.md](../../../plans.md)). Không còn là nguồn chuẩn.
 
 ## Context — Vì sao làm
 
-Hiện tại AE-MCP (cầu nối Claude ↔ After Effects qua MCP) đã có **102 tool** sau Phase 5c (5/2026), đủ vững cho motion graphics tầm trung + pipeline MOGRT đưa qua Premiere. Nhưng:
+Hiện tại After Effects MCP (cầu nối Claude ↔ After Effects qua MCP) đã có **102 tool** sau Phase 5c (5/2026), đủ vững cho motion graphics tầm trung + pipeline MOGRT đưa qua Premiere. Nhưng:
 
 - **Bạn không phải editor**, muốn dựng được video chuyên nghiệp qua đối thoại đời thường — hiện skill AE chỉ có 1 file kỹ thuật `SKILL.md` viết cho người đã biết AE, đọc xong vẫn không tự làm được.
 - **Phạm vi tool còn lỗ hổng cho "editor pro"**: chưa có time remap (tua nhanh/chậm clip), motion tracking (bám theo vật chuyển động), rotoscoping (cắt người khỏi nền từng frame), particle (hạt bụi/tuyết/lửa), 3D camera tracker, render preset đầy đủ (H.264, ProRes 4444, PNG sequence alpha), MOGRT control nâng cao (dropdown, color picker), color scope verification, voice cleanup chain.
@@ -210,7 +210,7 @@ Lý do: TGLT không bắt mọi máy editor cài plugin trả phí. Built-in dù
 
 ### Định nghĩa "xong" toàn bộ kế hoạch
 - 5 kịch bản trên chạy được không cần bạn biết AE.
-- AE-MCP có ~144 tool, 5 skill TGLT mới cho AE, 8 file docs reference tiếng Việt đời thường.
+- After Effects MCP có ~144 tool, 5 skill TGLT mới cho AE, 8 file docs reference tiếng Việt đời thường.
 - README, memory `ae-mcp-pipeline-status.md` cập nhật đúng số tool.
 
 ---

@@ -1,4 +1,4 @@
-# Bugs & Notes — AE-MCP smoke test
+# Bugs & Notes — After Effects MCP smoke test
 
 Ngày: 2026-05-22
 Môi trường: AE 26.2.1x2 trên macOS

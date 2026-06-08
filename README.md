@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License"/>
 </p>
 
-<h1 align="center">AE-MCP</h1>
+<h1 align="center">After Effects MCP</h1>
 <p align="center"><strong>After Effects Model Context Protocol Server</strong></p>
 <p align="center">Automate Adobe After Effects with AI through 141 MCP tools</p>
 
@@ -13,7 +13,7 @@
 
 ## Overview
 
-AE-MCP is a comprehensive MCP server that enables AI assistants like Claude to directly control Adobe After Effects. It provides **141 tools** covering the full motion graphics workflow — from creating compositions to applying professional effects and expressions.
+After Effects MCP is a comprehensive MCP server that enables AI assistants like Claude to directly control Adobe After Effects. It provides **141 tools** covering the full motion graphics workflow — from creating compositions to applying professional effects and expressions.
 
 > 📊 **Project status & backlog:** see [plans.md](plans.md) — Phases 0–9 all done, 141 tools live (source of truth: `npm run smoke`).
 
@@ -110,7 +110,7 @@ The Claude Code skill provides specialized knowledge about After Effects workflo
 ### Step 4: Launch After Effects
 
 1. Start **After Effects 2024+**
-2. Open **Window > Extensions > AE-MCP**
+2. Open **Window > Extensions > After Effects MCP**
 3. The panel will auto-start and begin listening for commands
 
 ---
@@ -295,7 +295,7 @@ AI Assistant (Claude)
 <details>
 <summary><strong>Commands timing out</strong></summary>
 
-1. Ensure the AE-MCP panel is **visible** in After Effects
+1. Ensure the After Effects MCP panel is **visible** in After Effects
 2. Check `~/after-effects-mcp/ae-mcp-commands/` for command files
 3. Look at the panel's log for errors
 </details>

@@ -1,4 +1,4 @@
-# AE-MCP — Bản đồ tài nguyên dự án
+# After Effects MCP — Bản đồ tài nguyên dự án
 
 > **File này dành cho ai?** Dev tương lai hoặc Claude session sau muốn nhanh chóng định vị tài nguyên trong repo. Đây là **bản đồ kỹ thuật**, không phải doc hướng dẫn sử dụng (xem `README.md` cho phần đó).
 >
@@ -8,7 +8,7 @@
 
 ## 🎯 TL;DR
 
-AE-MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **141 tool MCP** (số chuẩn lấy live qua `tools/list` / `npm run smoke` — KHÔNG dùng grep, vốn đếm dư), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (~65 tool base) + **~75 tool TGLT custom** qua các phase 0–8 + Phase 9 AE (đã ship).
+After Effects MCP biến Adobe After Effects thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AI Claude → MCP server (Node.js) → IPC file → CEP panel (Adobe extension) → ExtendScript → After Effects DOM. **141 tool MCP** (số chuẩn lấy live qua `tools/list` / `npm run smoke` — KHÔNG dùng grep, vốn đếm dư), build từ fork [ishu86/after-effects-mcp](https://github.com/ishu86/after-effects-mcp) (~65 tool base) + **~75 tool TGLT custom** qua các phase 0–8 + Phase 9 AE (đã ship).
 
 ---
 
@@ -149,7 +149,7 @@ npm run build              # tsc → dist/
 
 # Nạp dist mới (BẮT BUỘC sau khi sửa generators).
 # pkill node nay BỊ HOOK CHẶN → dùng /restart Claude Code.
-# Chỉ reload panel AE (Window > Extensions > AE-MCP) khi sửa host.jsx.
+# Chỉ reload panel AE (Window > Extensions > After Effects MCP) khi sửa host.jsx.
 
 # Test
 npm test                   # Jest suite (registry regression guard + unit)
@@ -164,11 +164,11 @@ npm run smoke              # build + scripts/smoke-test.mjs (đếm tool chuẩn
 
 ## 🔗 Skill integration (TGLT workflow)
 
-AE-MCP **không phải skill độc lập**. Nó được điều phối bởi 2 skill chính trong workflow TGLT:
+After Effects MCP **không phải skill độc lập**. Nó được điều phối bởi 2 skill chính trong workflow TGLT:
 
 | Skill | Đường dẫn | Vai trò |
 |---|---|---|
-| `tglt-ae-from-idea` | `~/premiere-pro-mcp/.claude/skills/tglt-ae-from-idea/SKILL.md` | Nhận ý tưởng tiếng Việt → 5 câu phỏng vấn → build pipeline AE-MCP cụ thể → export `.mogrt` |
+| `tglt-ae-from-idea` | `~/premiere-pro-mcp/.claude/skills/tglt-ae-from-idea/SKILL.md` | Nhận ý tưởng tiếng Việt → 5 câu phỏng vấn → build pipeline After Effects MCP cụ thể → export `.mogrt` |
 | `tglt-graphics-mogrt` | `~/premiere-pro-mcp/.claude/skills/tglt-graphics-mogrt/SKILL.md` | Đặt MOGRT (đã export từ AE) lên timeline Premiere |
 | `tglt-style-tvc` | `~/premiere-pro-mcp/.claude/skills/tglt-style-tvc/SKILL.md` | Style C (TVC/branding) — "dựng đồ hoạ trong AE trước" → trỏ sang `tglt-ae-from-idea` |
 | `tglt-asset-library` | `~/premiere-pro-mcp/.claude/skills/tglt-asset-library/SKILL.md` | Tra cứu catalog MOGRT sẵn có trước khi build mới |

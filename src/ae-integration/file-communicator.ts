@@ -152,7 +152,7 @@ export class FileCommunicator {
           `Command timed out waiting for After Effects response ` +
           `(Command timeout after ${this.commandTimeout}ms. ` +
           'Make sure After Effects is running and the CEP extension is loaded. ' +
-          'The extension panel should be visible in Window > Extensions > AE-MCP.)\n\n' +
+          'The extension panel should be visible in Window > Extensions > After Effects MCP.)\n\n' +
           '⚠️ COMMON CAUSE: AE may be blocked by a native modal dialog ' +
           '(Save As, Open File, missing font/footage warning, Choose LUT, etc.). ' +
           'These dialogs are NOT suppressed by app.beginSuppressDialogs() and ' +

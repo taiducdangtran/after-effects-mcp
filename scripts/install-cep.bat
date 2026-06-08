@@ -1,5 +1,5 @@
 @echo off
-REM AE-MCP CEP Extension Installer for Windows
+REM After Effects MCP CEP Extension Installer for Windows
 setlocal enabledelayedexpansion
 
 set EXTENSION_NAME=com.aemcp.panel
@@ -7,7 +7,7 @@ set SCRIPT_DIR=%~dp0
 set EXTENSION_DIR=%SCRIPT_DIR%..\cep-extension
 set INSTALL_DIR=%APPDATA%\Adobe\CEP\extensions\%EXTENSION_NAME%
 
-echo AE-MCP CEP Extension Installer
+echo After Effects MCP CEP Extension Installer
 echo ===============================
 echo.
 
@@ -53,7 +53,7 @@ echo   %INSTALL_DIR%
 echo.
 echo To use the extension:
 echo 1. Start After Effects 2024 or later
-echo 2. Go to Window ^> Extensions ^> AE-MCP
+echo 2. Go to Window ^> Extensions ^> After Effects MCP
 echo 3. The panel will auto-start and begin listening for commands
 echo.
 echo Note: If After Effects is running, you may need to restart it.

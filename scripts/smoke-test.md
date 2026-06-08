@@ -1,4 +1,4 @@
-# AE-MCP — Smoke Test Checklist
+# After Effects MCP — Smoke Test Checklist
 
 > Quy trình smoke test thủ công khi ship tool MCP mới hoặc sau khi sửa generator. Phase 8+ sẽ tham chiếu file này. Hiện tại **chưa có script tự động** — mọi smoke gọi tool qua Claude Code session.
 
@@ -19,7 +19,7 @@
    ⚠️ KHÔNG dùng `pkill -f "stdio-server"` — pattern không match.
 
 3. **Reload CEP panel trong After Effects:**
-   - Window → Extensions → AE-MCP (nếu đã mở: đóng panel rồi mở lại)
+   - Window → Extensions → After Effects MCP (nếu đã mở: đóng panel rồi mở lại)
    - Reconnect button KHÔNG đủ — phải reload toàn bộ panel để re-load `cep-extension/jsx/host.jsx`
 
 4. **Restart Claude Code** (nếu vừa thêm tool MCP mới):

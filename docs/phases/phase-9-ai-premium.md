@@ -10,9 +10,9 @@
 Phase 9 đi hướng **LEAN — Claude chính là "AI model", KHÔNG xây hạ tầng AI mới trong server.**
 
 Lý do (verify live 2026-06-04):
-- Server AE-MCP hiện **thuần IPC file** — không subprocess, không gọi API, dep chỉ `@modelcontextprotocol/sdk` + `winston` + `zod`. Thêm Whisper/image-classifier = hạ tầng mới + dep + chi phí + bảo trì.
+- Server After Effects MCP hiện **thuần IPC file** — không subprocess, không gọi API, dep chỉ `@modelcontextprotocol/sdk` + `winston` + `zod`. Thêm Whisper/image-classifier = hạ tầng mới + dep + chi phí + bảo trì.
 - **Claude đã trong vòng lặp** và **đọc được ảnh PNG** (tool Read xem ảnh trực quan) → phần "suy nghĩ" (chọn easing, đọc mood màu, viết phụ đề) là việc của Claude, không cần model riêng.
-- **Speech-to-text đã có ở Premiere** (`mcp__premiere-pro__transcribe_sequence`) → không xây Whisper trong AE-MCP.
+- **Speech-to-text đã có ở Premiere** (`mcp__premiere-pro__transcribe_sequence`) → không xây Whisper trong After Effects MCP.
 - AE có **`CompItem.saveFrameToPng(time, file)`** → export 1 frame để Claude xem, không cần render queue nặng.
 
 **Hệ quả:** tool Phase 9 phần lớn là (a) cầu nối đưa dữ liệu cho Claude xem/quyết, (b) thực thi quyết định của Claude một cách xác định. KHÔNG có model nhúng, KHÔNG phí API bắt buộc.
@@ -21,7 +21,7 @@ Lý do (verify live 2026-06-04):
 
 ---
 
-## 9.1 — Phụ đề động từ transcript (AE-MCP)
+## 9.1 — Phụ đề động từ transcript (After Effects MCP)
 
 **Làm gì:** Biến một transcript (đoạn lời + mốc thời gian) thành lớp chữ phụ đề đồng bộ thời gian / MOGRT kinetic-typography trong AE, có style thương hiệu TGLT.
 
@@ -41,7 +41,7 @@ Lý do (verify live 2026-06-04):
 
 ---
 
-## 9.3 — Thư viện công thức motion (AE-MCP)
+## 9.3 — Thư viện công thức motion (After Effects MCP)
 
 **Làm gì:** Người dùng tả chuyển động bằng lời ("bay vào từ trái, bounce nhẹ rồi đứng") → Claude map sang một **recipe** đặt tên → tool áp keyframe + easing chuẩn một cách xác định.
 
@@ -62,7 +62,7 @@ Lý do (verify live 2026-06-04):
 
 ---
 
-## 9.4 — Gợi ý color grade + LUT (AE-MCP, Claude-in-loop)
+## 9.4 — Gợi ý color grade + LUT (After Effects MCP, Claude-in-loop)
 
 **Làm gì:** Export 1 frame tham chiếu → **Claude XEM ảnh thật** (Read PNG) → suy luận mood/phơi sáng/cân bằng trắng → áp Lumetri + gợi ý LUT từ catalog TGLT.
 
@@ -124,7 +124,7 @@ Lý do (verify live 2026-06-04):
 
 - **Không hứa auto-LUT** (ExtendScript không load .cube) — chỉ Lumetri auto + khuyến nghị LUT.
 - **Chất lượng gợi ý** phụ thuộc Claude + frame/transcript đại diện → luôn cho người dùng override dễ.
-- **Auto-edit là Premiere** — đừng nhồi vào AE-MCP.
+- **Auto-edit là Premiere** — đừng nhồi vào After Effects MCP.
 - **Không scope-creep sang Heavy** (Whisper/classifier nhúng) trừ khi có nhu cầu chạy độc lập rõ ràng.
 
 ## Reference

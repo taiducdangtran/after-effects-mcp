@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * smoke-test.mjs — kiểm tra nhanh AE-MCP server khởi động + liệt kê tool đúng.
+ * smoke-test.mjs — kiểm tra nhanh After Effects MCP server khởi động + liệt kê tool đúng.
  *
  * KHÔNG cần After Effects chạy. Chỉ kiểm phần MCP (stdio JSON-RPC):
  *   1. Spawn `node dist/index.js`

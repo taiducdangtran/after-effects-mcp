@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * dump-tools.mjs — chụp ảnh `tools/list` của AE-MCP ra JSON để đối chiếu.
+ * dump-tools.mjs — chụp ảnh `tools/list` của After Effects MCP ra JSON để đối chiếu.
  *
  * Dùng để chứng minh việc tách file KHÔNG đổi bề mặt tool: chạy trước khi tách
  * (lưu baseline) và sau khi tách, rồi `diff` hai file. Giống hệt = an toàn.

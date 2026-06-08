@@ -31,7 +31,7 @@
         </Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>AE-MCP</Menu>
+          <Menu>After Effects MCP</Menu>
           <Geometry>
             <Size>
               <Height>200</Height>

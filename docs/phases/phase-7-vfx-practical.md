@@ -4,7 +4,7 @@
 
 > **Status:** ✅ DONE 2026-05-25 · Commit `98d2b5f` · 14/14 tool · 14/14 smoke OK
 
-**Mục tiêu:** Mang VFX practical (tracking 2D, particle built-in, voice cleanup, color match shot-to-shot, scope check) vào AE-MCP. Tránh món AE block scripting (Roto Brush stroke, 3D camera tracker analyze — defer Phase 8 best-effort).
+**Mục tiêu:** Mang VFX practical (tracking 2D, particle built-in, voice cleanup, color match shot-to-shot, scope check) vào After Effects MCP. Tránh món AE block scripting (Roto Brush stroke, 3D camera tracker analyze — defer Phase 8 best-effort).
 
 ## Tool — 14 món (ES3 mid-high, rủi ro mid)
 

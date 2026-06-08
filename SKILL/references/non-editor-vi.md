@@ -1,17 +1,17 @@
-# AE-MCP cho người không phải editor — bản tiếng Việt đời thường
+# After Effects MCP cho người không phải editor — bản tiếng Việt đời thường
 
 > **Tài liệu này là gì?** Bản "dịch" của `SKILL/SKILL.md` (vốn viết bằng tiếng Anh
 > kỹ thuật cho dev) sang tiếng Việt đời thường, cho người **không rành dựng phim**.
-> Mục tiêu: anh/chị hiểu AE-MCP làm được gì và **diễn đạt mong muốn thế nào** để
+> Mục tiêu: anh/chị hiểu After Effects MCP làm được gì và **diễn đạt mong muốn thế nào** để
 > Claude tự dựng — không cần biết After Effects.
 >
 > Cần tra 1 từ khó? → skill `tglt-ae-glossary`. Muốn dựng đồ hoạ/MOGRT thật? →
 > skill `tglt-ae-from-idea` (hỏi 5 câu rồi tự dựng).
 
-## AE-MCP làm được gì? (nói cho dễ hiểu)
+## After Effects MCP làm được gì? (nói cho dễ hiểu)
 
 After Effects là phần mềm dựng đồ hoạ chuyển động (chữ chạy, logo bay, khung
-chú thích, hiệu ứng…). AE-MCP cho phép **Claude điều khiển After Effects giúp
+chú thích, hiệu ứng…). After Effects MCP cho phép **Claude điều khiển After Effects giúp
 anh/chị** — anh/chị mô tả bằng lời, Claude bấm máy.
 
 Anh/chị **không cần** mở After Effects hay biết thao tác. Chỉ cần nói mong muốn

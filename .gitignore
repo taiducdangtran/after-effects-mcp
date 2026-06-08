@@ -34,5 +34,5 @@ Thumbs.db
 *.tmp
 .cache/
 
-# AE-MCP file-bridge command queue (runtime IPC, co-located with the server)
+# After Effects MCP file-bridge command queue (runtime IPC, co-located with the server)
 ae-mcp-commands/

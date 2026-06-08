@@ -1,6 +1,6 @@
 /**
  * CSInterface.js - Adobe CEP Interface Library
- * Simplified version for AE-MCP
+ * Simplified version for After Effects MCP
  */
 
 function CSInterface() {}

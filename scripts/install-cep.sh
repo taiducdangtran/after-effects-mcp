@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# AE-MCP CEP Extension Installer for macOS
+# After Effects MCP CEP Extension Installer for macOS
 #
 
 set -e
@@ -9,7 +9,7 @@ EXTENSION_NAME="com.aemcp.panel"
 EXTENSION_DIR="$(cd "$(dirname "$0")/.." && pwd)/cep-extension"
 INSTALL_DIR="$HOME/Library/Application Support/Adobe/CEP/extensions/$EXTENSION_NAME"
 
-echo "AE-MCP CEP Extension Installer"
+echo "After Effects MCP CEP Extension Installer"
 echo "==============================="
 echo ""
 
@@ -51,7 +51,7 @@ echo "  $INSTALL_DIR"
 echo ""
 echo "To use the extension:"
 echo "1. Start After Effects 2024 or later"
-echo "2. Go to Window > Extensions > AE-MCP"
+echo "2. Go to Window > Extensions > After Effects MCP"
 echo "3. The panel will auto-start and begin listening for commands"
 echo ""
 echo "Note: If After Effects is running, you may need to restart it."

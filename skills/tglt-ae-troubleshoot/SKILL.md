@@ -2,7 +2,7 @@
 version: 1.0.0
 name: tglt-ae-troubleshoot
 description: |
-  Xử lý sự cố thường gặp khi dùng AE-MCP (Claude điều khiển After Effects), giải
+  Xử lý sự cố thường gặp khi dùng After Effects MCP (Claude điều khiển After Effects), giải
   thích tiếng Việt đời thường cho người KHÔNG phải editor. Dùng khi: "tool không
   chạy", "không kết nối được AE", "bị treo/đứng", "vừa thêm tool mà gọi không
   được", "chữ tiếng Việt mất dấu", "render lỗi", "catalog không tìm thấy",
@@ -13,17 +13,17 @@ description: |
 allowed-tools: Read, mcp__ae-mcp__get_project_info
 ---
 
-# tglt-ae-troubleshoot — Gỡ rối AE-MCP (cho người ngoài ngành)
+# tglt-ae-troubleshoot — Gỡ rối After Effects MCP (cho người ngoài ngành)
 
 > Cách dùng (cho Claude): tìm triệu chứng khớp → đưa **cách xử lý ngắn**, giọng
 > đời thường. Nếu cần, gọi `get_project_info` để kiểm tra AE còn kết nối không.
-> Tất cả lỗi dưới đây đúc từ sự cố thật của dự án AE-MCP.
+> Tất cả lỗi dưới đây đúc từ sự cố thật của dự án After Effects MCP.
 
 ## A. Kết nối / khởi động
 
 | Triệu chứng | Cách xử lý |
 |---|---|
-| **"Make sure After Effects is running" / tool không phản hồi** | (1) After Effects đã mở chưa? (2) Panel AE-MCP đã mở chưa: `Window > Extensions > AE-MCP`. (3) Nếu vừa mở panel, thử lại sau 2–3 giây. |
+| **"Make sure After Effects is running" / tool không phản hồi** | (1) After Effects đã mở chưa? (2) Panel After Effects MCP đã mở chưa: `Window > Extensions > After Effects MCP`. (3) Nếu vừa mở panel, thử lại sau 2–3 giây. |
 | **Vừa kiểm tra kết nối thì chậm ~20–30s rồi mới trả lời** | Bình thường lần gọi ĐẦU sau khi panel "ngủ" — panel thức dậy mất vài giây. Lần sau sẽ nhanh. |
 | **Tool MỚI vừa build xong nhưng Claude báo không có tool đó** | Cần `/restart` Claude Code **một lần** để nhận diện tool mới (đừng `pkill` — bị chặn). Sửa generator/tool xong: build → `/restart`. Chỉ cần reload panel AE khi sửa phần chạy trong AE (host.jsx). |
 

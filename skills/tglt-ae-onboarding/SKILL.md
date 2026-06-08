@@ -2,24 +2,24 @@
 version: 1.0.0
 name: tglt-ae-onboarding
 description: |
-  Hướng dẫn LẦN ĐẦU dùng AE-MCP (điều khiển After Effects qua Claude) cho người
+  Hướng dẫn LẦN ĐẦU dùng After Effects MCP (điều khiển After Effects qua Claude) cho người
   KHÔNG phải editor. Dùng khi người dùng mới bắt đầu / hỏi "bắt đầu từ đâu",
-  "AE-MCP là gì", "làm sao để Claude dựng trong After Effects", "cần chuẩn bị
+  "After Effects MCP là gì", "làm sao để Claude dựng trong After Effects", "cần chuẩn bị
   gì", "sao nó không chạy lần đầu". Giải thích bằng tiếng Việt đời thường: nó
   làm được gì, cách diễn đạt yêu cầu, cần mở sẵn gì trong AE, và đi tiếp đâu.
-  Triggers: "bắt đầu", "lần đầu", "onboarding", "AE-MCP là gì", "hướng dẫn dùng",
+  Triggers: "bắt đầu", "lần đầu", "onboarding", "After Effects MCP là gì", "hướng dẫn dùng",
   "chuẩn bị gì", "setup AE". Một phần thư viện dựng video TGLT.
   Lỗi/sự cố → tglt-ae-troubleshoot. Thuật ngữ khó → tglt-ae-glossary.
   Dựng đồ hoạ/MOGRT thật → tglt-ae-from-idea.
 allowed-tools: Read, mcp__ae-mcp__get_project_info, mcp__ae-mcp__list_compositions
 ---
 
-# tglt-ae-onboarding — Bắt đầu với AE-MCP (cho người ngoài ngành)
+# tglt-ae-onboarding — Bắt đầu với After Effects MCP (cho người ngoài ngành)
 
-> Skill này để **dẫn người mới**: AE-MCP là gì, làm được gì, nói thế nào để
+> Skill này để **dẫn người mới**: After Effects MCP là gì, làm được gì, nói thế nào để
 > Claude tự dựng. **Không dựng gì** — chỉ hướng dẫn + (tuỳ chọn) kiểm tra kết nối.
 
-## 1. AE-MCP là gì? (1 câu)
+## 1. After Effects MCP là gì? (1 câu)
 
 Là cây cầu cho **Claude điều khiển After Effects giúp bạn**: bạn mô tả bằng lời,
 Claude bấm máy dựng chữ chạy, logo bay, khung chú thích, phụ đề, đổi màu… **Bạn
@@ -28,7 +28,7 @@ không cần biết After Effects.**
 ## 2. Cần chuẩn bị gì (1 lần)
 
 1. **Mở After Effects** trên máy.
-2. **Mở panel AE-MCP**: trong AE vào `Window > Extensions > AE-MCP` (panel phải đang mở thì Claude mới "nói chuyện" được với AE).
+2. **Mở panel After Effects MCP**: trong AE vào `Window > Extensions > After Effects MCP` (panel phải đang mở thì Claude mới "nói chuyện" được với AE).
 3. Xong. Giờ chỉ cần nói yêu cầu.
 
 > Muốn chắc đã kết nối? Bảo Claude "kiểm tra kết nối AE" → nó gọi `get_project_info`, trả về tên project là OK.

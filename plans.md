@@ -1,6 +1,6 @@
-# AE-MCP Build Plan — TGLT Motion Graphics Pipeline
+# After Effects MCP Build Plan — TGLT Motion Graphics Pipeline
 
-> **Mục tiêu:** Biến AE-MCP thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AE dựng comp → export `.mogrt` → Premiere MCP import + đặt vào timeline.
+> **Mục tiêu:** Biến After Effects MCP thành "MOGRT factory" tự động cho pipeline dựng video TGLT/Thế Giới Điện Giải. AE dựng comp → export `.mogrt` → Premiere MCP import + đặt vào timeline.
 >
 > **Owner:** Trần Đăng Đức Tài (taiducdangtran@gmail.com)
 > **Started:** 2026-05-22
@@ -165,7 +165,7 @@ User: "Kiểm tra project trước khi giao khách"
 
 ### Định nghĩa "xong" toàn bộ kế hoạch 6-8
 - 5 kịch bản trên chạy được không cần user biết AE
-- AE-MCP đạt **141 tool** (thực tế cuối), 5 skill TGLT mới cho AE, 8 docs reference tiếng Việt đời thường
+- After Effects MCP đạt **141 tool** (thực tế cuối), 5 skill TGLT mới cho AE, 8 docs reference tiếng Việt đời thường
 - README + memory `ae-mcp-pipeline-status.md` cập nhật
 
 ---

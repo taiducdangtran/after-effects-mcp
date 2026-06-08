@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# clean-command-queue.sh — dọn hàng đợi IPC file-bridge của AE-MCP.
+# clean-command-queue.sh — dọn hàng đợi IPC file-bridge của After Effects MCP.
 #
-# AE-MCP nói chuyện với After Effects qua các file lệnh đặt trong
+# After Effects MCP nói chuyện với After Effects qua các file lệnh đặt trong
 #   ~/after-effects-mcp/ae-mcp-commands/
 # Mỗi lệnh để lại file rác: *.json (lệnh), *.response (phản hồi), *.processed
 # (đã xử lý). Thư mục này đã được .gitignore nên không vào git, nhưng file rác

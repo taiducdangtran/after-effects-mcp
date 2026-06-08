@@ -1,5 +1,5 @@
 /**
- * AE-MCP CEP Panel JavaScript
+ * After Effects MCP CEP Panel JavaScript
  *
  * Manages the CEP panel UI and communication with the host script.
  */
@@ -45,7 +45,7 @@ function init() {
   setInterval(updateStatus, 5000);
   updateStatus();
 
-  log('AE-MCP Panel loaded');
+  log('After Effects MCP Panel loaded');
 }
 
 /**

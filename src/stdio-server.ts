@@ -1,5 +1,5 @@
 /**
- * AE-MCP Stdio Server
+ * After Effects MCP Stdio Server
  *
  * MCP server implementation using stdio transport.
  * Server wiring only — tool definitions live in ./tools/ (one file per group),
@@ -43,7 +43,7 @@ const communicator = new FileCommunicator({ logger });
 // Create MCP server
 const server = new Server(
   {
-    name: 'ae-mcp',
+    name: 'after-effects-mcp',
     version: '1.0.0'
   },
   {
@@ -244,13 +244,13 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 
 // Main entry point
 async function main() {
-  logger.info('Starting AE-MCP server...');
+  logger.info('Starting After Effects MCP server...');
 
   const transport = new StdioServerTransport();
 
   await server.connect(transport);
 
-  logger.info('AE-MCP server running');
+  logger.info('After Effects MCP server running');
 }
 
 main().catch((error) => {

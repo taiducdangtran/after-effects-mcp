@@ -1,4 +1,4 @@
-# Bugs — Lịch sử & phân tích chi tiết (AE-MCP)
+# Bugs — Lịch sử & phân tích chi tiết (After Effects MCP)
 
 > Tách từ `bugs.md` (2026-06-04) để giữ `bugs.md` gọn như sổ tra. Đây là forensics
 > đầy đủ: các vòng smoke/re-test + phân tích root-cause & fix từng bug #1–#13.

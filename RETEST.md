@@ -1,4 +1,4 @@
-# Hướng dẫn re-test sau khi fix 6 bug — AE-MCP
+# Hướng dẫn re-test sau khi fix 6 bug — After Effects MCP
 
 > 📜 **Tài liệu lịch sử** — protocol re-test đợt bug #1–#7 (2026-05-22), giữ làm tham chiếu. Trạng thái bug hiện tại: xem [bugs.md](bugs.md) (bảng mục lục #1–#11). Quy trình test sống nay: `npm test` (Jest) + `npm run smoke`.
 
@@ -23,7 +23,7 @@ Code đã sửa nhưng AE/server **chưa nạp**. Phải làm đủ:
    ```
    (hoặc thoát hẳn Claude Code rồi mở lại để nó spawn server mới từ dist mới)
 3. **Nạp lại host.jsx trong AE** — host.jsx chỉ nạp lúc panel mở:
-   - Đóng panel **AE-MCP** (`com.aemcp.panel`) rồi mở lại; không chắc thì **restart AE**.
+   - Đóng panel **After Effects MCP** (`com.aemcp.panel`) rồi mở lại; không chắc thì **restart AE**.
 4. Khởi động lại MCP client (Claude) để nạp schema mới (cần cho bug #4).
 
 > Nếu bỏ bước 2/3, tool vẫn lỗi y cũ — **không phải fix sai**. Vòng test trước đã dính đúng cái bẫy node cũ này.

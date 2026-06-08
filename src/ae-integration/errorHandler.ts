@@ -116,11 +116,11 @@ const ERROR_PATTERNS: Array<{ pattern: RegExp; code: AEErrorCode }> = [
 const ERROR_MESSAGES: Record<AEErrorCode, { message: string; suggestion: string }> = {
   [AEErrorCode.NOT_RUNNING]: {
     message: 'After Effects does not appear to be running',
-    suggestion: 'Please start After Effects and ensure the AE-MCP extension panel is visible.'
+    suggestion: 'Please start After Effects and ensure the After Effects MCP extension panel is visible.'
   },
   [AEErrorCode.EXTENSION_NOT_LOADED]: {
-    message: 'The AE-MCP CEP extension is not loaded',
-    suggestion: 'Open After Effects and go to Window > Extensions > AE-MCP to load the panel.'
+    message: 'The After Effects MCP CEP extension is not loaded',
+    suggestion: 'Open After Effects and go to Window > Extensions > After Effects MCP to load the panel.'
   },
   [AEErrorCode.TIMEOUT]: {
     message: 'Command timed out waiting for After Effects response',
