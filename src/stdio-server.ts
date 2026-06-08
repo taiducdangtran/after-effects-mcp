@@ -24,6 +24,7 @@ import { createErrorResponse } from './ae-integration/errorHandler.js';
 import { Logger } from './types/mcpTypes.js';
 import { TOOLS } from './tools/index.js';
 import type { ToolDef } from './tools/types.js';
+import { checkLicense } from './license.js';
 
 // Create logger
 const logger: Logger = {
@@ -245,6 +246,10 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 // Main entry point
 async function main() {
   logger.info('Starting After Effects MCP server...');
+
+  // Optional license gate — inert for internal builds (no key + enforcement off
+  // → returns instantly, no network). See src/license.ts.
+  await checkLicense();
 
   const transport = new StdioServerTransport();
 

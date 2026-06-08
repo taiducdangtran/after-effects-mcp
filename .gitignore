@@ -5,6 +5,9 @@ node_modules/
 dist/
 *.js.map
 
+# Closed-source distribution build (bun --compile output, see scripts/build-binary.sh)
+release/
+
 # Claude Code IDE settings & docs
 .claude/
 CLAUDE.md
