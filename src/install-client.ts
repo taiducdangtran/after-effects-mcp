@@ -2,7 +2,7 @@
 // entry into the client's JSON config. Runs inside the compiled binary's
 // embedded runtime, so the target machine needs neither Node nor Python.
 //
-// Invoked by `ae-mcp --install [--client claude|cursor|windsurf]`.
+// Invoked by `ae-mcp --install [--client claude|cursor|windsurf|antigravity]`.
 // See docs/plans/distribution-packaging.md.
 
 import {
@@ -15,7 +15,7 @@ import {
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
 
-export type McpClient = "claude" | "cursor" | "windsurf";
+export type McpClient = "claude" | "cursor" | "windsurf" | "antigravity";
 
 // MUST match the key the server is already registered under (tools appear as
 // mcp__ae-mcp__*). Changing it creates a duplicate entry and breaks every skill
@@ -47,6 +47,13 @@ export function clientConfigPath(client: McpClient): string {
       return join(home, ".cursor", "mcp.json");
     case "windsurf":
       return join(home, ".codeium", "windsurf", "mcp_config.json");
+    case "antigravity":
+      // Google's Antigravity IDE reads its MCP config from
+      // ~/.gemini/antigravity-ide/mcp_config.json on every platform (it keeps
+      // config under the home-dir .gemini folder, not Application Support /
+      // AppData). The sibling ~/.gemini/config/mcp_config.json is the Gemini
+      // CLI's own config — a different client — so we do NOT touch it here.
+      return join(home, ".gemini", "antigravity-ide", "mcp_config.json");
   }
 }
 

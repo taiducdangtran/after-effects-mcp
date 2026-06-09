@@ -27,7 +27,7 @@ ae-mcp — MCP server for Adobe After Effects (141 tools)
 Usage:
   ae-mcp                       Start the MCP server (stdio transport)
   ae-mcp --install             Install CEP extension + register with MCP client
-  ae-mcp --install --client cursor    (claude | cursor | windsurf)
+  ae-mcp --install --client cursor    (claude | cursor | windsurf | antigravity)
   ae-mcp --install --skip-cep  Register the client only (leave CEP install as-is)
   ae-mcp --install-cep         Install only the CEP extension into After Effects
   ae-mcp --version             Show version
@@ -58,8 +58,8 @@ if (args.includes('--install')) {
   // Step 2 — register this binary with the chosen MCP client.
   const ci = args.indexOf('--client');
   const client = (ci >= 0 ? args[ci + 1] : 'claude') as McpClient;
-  if (!['claude', 'cursor', 'windsurf'].includes(client)) {
-    console.error(`Unknown --client "${client}". Use: claude | cursor | windsurf.`);
+  if (!['claude', 'cursor', 'windsurf', 'antigravity'].includes(client)) {
+    console.error(`Unknown --client "${client}". Use: claude | cursor | windsurf | antigravity.`);
     process.exit(1);
   }
   console.log(`\n→ Registering with ${client}...`);

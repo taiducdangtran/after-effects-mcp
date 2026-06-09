@@ -1,6 +1,6 @@
 @echo off
 REM Internal installer for After Effects MCP (Windows).
-REM Double-click in Explorer, or run: install.bat [--client claude^|cursor^|windsurf]
+REM Double-click in Explorer, or run: install.bat [--client claude^|cursor^|windsurf^|antigravity]
 setlocal enabledelayedexpansion
 
 set "DIR=%~dp0"

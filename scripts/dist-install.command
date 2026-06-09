@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Internal installer for After Effects MCP (macOS).
-# Double-click in Finder, or run: ./install.command [--client claude|cursor|windsurf]
+# Double-click in Finder, or run: ./install.command [--client claude|cursor|windsurf|antigravity]
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
