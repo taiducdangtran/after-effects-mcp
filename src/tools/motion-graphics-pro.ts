@@ -5,6 +5,7 @@
  */
 import * as generators from '../ae-integration/scriptGenerator.js';
 import type { ToolDef } from './types.js';
+import { detectTargetFrame } from '../media/frameDetect.js';
 
 export const motionGraphicsProTools: ToolDef[] = [
   // ============================================
@@ -294,6 +295,167 @@ export const motionGraphicsProTools: ToolDef[] = [
       required: ['path']
     },
     generator: generators.generateImportPremiereSequence
+  },
+  {
+    name: 'roundtrip_from_premiere',
+    description: 'Premiere → AE round-trip, one call: imports a .prproj, picks the target sequence-as-comp (first match of sequenceName, else first imported comp), optionally forces its settings to match the Premiere sequence, and opens it in the viewer so masking/VFX can start immediately. This is the "into AE" half — the "back to Premiere" half stays file-based (render the comp with render_prores codec 4444 or render_png_sequence_alpha, then import_ae_comps on the premiere-pro MCP). NOT live Dynamic Link. SEMI-INTERACTIVE: when a .prproj contains sequences, AE pops a native "Import Premiere Pro Sequence" chooser that beginSuppressDialogs() CANNOT suppress (confirmed live AE 26.2) — the user must tick the wanted sequence(s) and click OK in AE for the import to proceed. This tool waits up to 5 minutes for that. IMPORTANT (confirmed live AE 26.2): AE imports a Premiere sequence as ONE linked footage clip (named "sequence/file.prproj"), NOT as an editable comp — even with ImportAsType.COMP attempted. So by default (wrapInComp=true) this tool auto-creates a fresh comp and drops that clip in, giving you a composition to mask/VFX. Comp size = width/height/frameRate if supplied (from premiere-pro-mcp get_sequence_settings), else the footage size, else a 1920x1080@30 fallback (flagged via wrapInfo.usedFallbackDims). Returns targetComp{id,name,...}, wrappedFromFootage, wrapInfo, matchedSequences[], imported[], opened, plus a Vietnamese huongDan (next steps).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path:             { type: 'string', description: 'Absolute path to the .prproj file.' },
+        mediaPath:        { type: 'string', description: 'Optional path to a source media file (mp4/mov) for exact rotation-aware frame detection via ffprobe. When set, its real display size overrides filename-note/.prproj guesses for the wrap comp.' },
+        sequenceName:     { type: 'string', description: 'Partial name match — picks which imported comp becomes the target.' },
+        folderName:       { type: 'string', description: 'Project bin to move imported items into (created if absent).' },
+        openComp:         { type: 'boolean', description: 'Open the target comp in the viewer and make it active. Default true.' },
+        wrapInComp:       { type: 'boolean', description: 'When AE imports the sequence as a single linked footage clip (its default — no editable comp), auto-create a new comp and drop the clip in so there is a composition to mask/VFX. Default true. Comp size = width/height/frameRate if given, else the footage size, else 1920x1080@30 fallback.' },
+        width:            { type: 'number', description: 'Force/wrap comp width (px). Match applies only if width + height + frameRate all set.' },
+        height:           { type: 'number', description: 'Force comp height (px).' },
+        frameRate:        { type: 'number', description: 'Force comp fps (e.g. 30, 29.97, 60).' },
+        pixelAspectRatio: { type: 'number', description: 'Force PAR. Default 1.0 when matching.' },
+        duration:         { type: 'number', description: 'Force comp duration (seconds). Applied only when matching.' }
+      },
+      required: ['path']
+    },
+    localHandler: async (args: any, ctx: any) => {
+      if (!args || !args.path) {
+        throw new Error('roundtrip_from_premiere: "path" (đường dẫn file .prproj) là bắt buộc.');
+      }
+
+      // Đọc "khung hình thực" KHÔNG cần render PNG: ffprobe media → .prproj → note tên
+      // file. Chỉ chạy khi user CHƯA tự truyền width+height (truyền tay luôn thắng).
+      let detW = args.width;
+      let detH = args.height;
+      let detFps = args.frameRate;
+      let detection: any = null;
+      if (!(detW && detH)) {
+        try {
+          detection = await detectTargetFrame({
+            prprojPath:      args.path,
+            mediaPath:       args.mediaPath,
+            filenameForNote: args.path
+          });
+          if (detection && detection.resolved) {
+            detW = detection.resolved.width;
+            detH = detection.resolved.height;
+            detFps = detFps || detection.resolved.frameRate || 30;
+          }
+        } catch (eDet) {
+          detection = { error: String(eDet) };
+        }
+      }
+
+      const script = generators.generateRoundtripFromPremiere({
+        path:             args.path,
+        sequenceName:     args.sequenceName,
+        folderName:       args.folderName,
+        openComp:         args.openComp,
+        wrapInComp:       args.wrapInComp,
+        width:            detW,
+        height:           detH,
+        frameRate:        detFps,
+        pixelAspectRatio: args.pixelAspectRatio,
+        duration:         args.duration
+      });
+      // 5-min timeout: a .prproj with sequences pops AE's non-suppressible
+      // "Import Premiere Pro Sequence" chooser; the user must pick + click OK in
+      // AE before the script can continue. Give them time instead of the 60s default.
+      const result: any = await ctx.communicator.executeScript(script, 300000);
+      if (!result || result.success === false) {
+        throw new Error(result && result.error ? result.error : 'Round-trip import thất bại trong After Effects (kiểm tra hộp "Import Premiere Pro Sequence" trong AE — phải tick sequence rồi bấm OK).');
+      }
+      const data: any = result.data || result;
+      const target = data.targetComp || null;
+      const wrapped = data.wrappedFromFootage === true;
+      const usedFallback = !!(data.wrapInfo && data.wrapInfo.usedFallbackDims);
+
+      let trangThai: string;
+      if (target && wrapped) {
+        trangThai = 'AE đưa sequence vào dạng clip liên kết → đã tự tạo comp bọc "' + target.name + '" (id ' + target.id + ', ' + target.width + 'x' + target.height + ' @ ' + target.frameRate + 'fps) và mở sẵn. Mask/VFX trực tiếp trên comp này.'
+          + (usedFallback ? ' ⚠ Kích thước đang là MẶC ĐỊNH 1920x1080@30 vì media offline nên AE chưa đọc được kích thước thật — chạy lại kèm width/height/frameRate (lấy từ Premiere get_sequence_settings) để đúng khung hình.' : '');
+      } else if (target) {
+        trangThai = 'Đã import + mở comp "' + target.name + '" (id ' + target.id + ', ' + target.width + 'x' + target.height + ' @ ' + target.frameRate + 'fps). Giờ làm mask/VFX trực tiếp trên comp này.';
+      } else {
+        trangThai = 'Đã import nhưng không có comp/footage nào để bọc (file .prproj rỗng, sequenceName không khớp, hoặc wrapInComp=false).';
+      }
+
+      let khungHinh: string;
+      if (args.width && args.height) {
+        khungHinh = 'Kích thước comp lấy từ tham số bạn truyền: ' + args.width + 'x' + args.height + '.';
+      } else if (detection && detection.resolved) {
+        const r = detection.resolved;
+        const nguon = r.source === 'ffprobe' ? 'ffprobe (đọc media thật, có tính xoay)'
+          : r.source === 'prproj' ? 'parse .prproj'
+          : 'note trong tên file';
+        khungHinh = 'Khung ' + r.width + 'x' + r.height + ' — nguồn: ' + nguon + (r.note ? ' (' + r.note + ')' : '') + '.'
+          + (r.source === 'filename' ? ' ⚠ Đây là mặc định theo định hướng, không phải số đo từ pixel — media offline nên chưa ffprobe được; truyền width/height nếu cần chính xác.' : '');
+      } else {
+        khungHinh = 'Không dò được khung từ ffprobe/.prproj/tên file — dùng kích thước footage hoặc fallback 1920x1080.';
+      }
+
+      const huongDan = {
+        trangThai,
+        khungHinh,
+        buocTiepTheo: target
+          ? [
+              '1) Làm mask/VFX: add_mask, apply_mocha_workflow (bám mặt phẳng), apply_keylight (tách phông xanh), apply_content_aware_fill_workflow (xoá vật thể), set_track_matte... — nhắm compId=' + target.id + '.',
+              '2) Render đem về Premiere: render_prores codec 4444 (giữ alpha) hoặc render_png_sequence_alpha (nền trong).',
+              '3) Bên Premiere: import_ae_comps (MCP premiere-pro) để kéo comp đã render về timeline.'
+            ]
+          : [
+              '1) Kiểm tra lại file .prproj — không có sequence nào, hoặc đổi/bỏ sequenceName.',
+              '2) Có thể dùng import_premiere_sequence để xem danh sách item import được.'
+            ],
+        luuYImport: 'File .prproj có nhiều sequence → AE bật hộp "Import Premiere Pro Sequence" (không tắt tự động được). Phải tick sequence cần dùng rồi bấm OK trong AE; tool chờ tối đa 5 phút.',
+        luuY: 'Round-trip kiểu import file 2 chiều, KHÔNG phải Dynamic Link sống — sửa trong AE xong phải render lại rồi import qua Premiere thì timeline mới cập nhật.'
+      };
+
+      return Object.assign({}, data, { frameDetection: detection, huongDan });
+    }
+  },
+  {
+    name: 'probe_video_frame',
+    description: 'Read the REAL display frame of a media file or .prproj WITHOUT rendering a PNG and WITHOUT opening After Effects. Combines three no-render sources: (1) ffprobe on a media file (mp4/mov) — rotation-aware, so a 1920x1080 clip flagged rotate=90 reports its true 1080x1920 display size; (2) .prproj parse (gunzip XML) — reads <FrameSize> sequence frames (skips the 720x480 default placeholder) and lists referenced media paths, ffprobing the first that exists locally; (3) filename note — "(Dọc)"→1080x1920, "(Ngang)"→1920x1080, "(Vuông)"→1080x1080, or an explicit WxH token. Priority ffprobe > .prproj > filename. Needs media ONLINE for the pixel-accurate ffprobe path; otherwise falls back to .prproj/filename. Returns resolved{width,height,frameRate,rotation,source}, all candidates, ffprobeAvailable, mediaOnline.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Absolute path to a media file (mp4/mov/...) OR a .prproj.' }
+      },
+      required: ['path']
+    },
+    localHandler: async (args: any) => {
+      if (!args || !args.path) {
+        throw new Error('probe_video_frame: "path" là bắt buộc.');
+      }
+      const isPrproj = /\.prproj$/i.test(args.path);
+      const det = await detectTargetFrame(
+        isPrproj
+          ? { prprojPath: args.path, filenameForNote: args.path }
+          : { mediaPath: args.path, filenameForNote: args.path }
+      );
+
+      let trangThai: string;
+      if (det.resolved) {
+        const r = det.resolved;
+        const nguon = r.source === 'ffprobe' ? 'ffprobe (pixel thật, có tính xoay)'
+          : r.source === 'prproj' ? 'parse .prproj'
+          : 'note tên file (mặc định theo định hướng)';
+        trangThai = 'Khung thật: ' + r.width + 'x' + r.height
+          + (r.frameRate ? ' @ ' + (Math.round(r.frameRate * 1000) / 1000) + 'fps' : '')
+          + ' — nguồn: ' + nguon + (r.note ? ' (' + r.note + ')' : '') + '.';
+      } else {
+        trangThai = 'Không xác định được khung — '
+          + (det.mediaOnline === false ? 'media offline nên không ffprobe được; ' : '')
+          + (det.ffprobeAvailable ? '' : 'ffprobe không chạy được; ')
+          + 'tên file cũng không có note (Dọc/Ngang/Vuông).';
+      }
+
+      return Object.assign({}, det, {
+        huongDan: {
+          trangThai,
+          luuY: 'Đọc trực tiếp, KHÔNG render PNG, KHÔNG cần After Effects. ffprobe cho số đo pixel chính xác (cả cờ xoay) khi media online; offline thì dựa .prproj/tên file.'
+        }
+      });
+    }
   },
   {
     name: 'replace_layer_with_comp',
