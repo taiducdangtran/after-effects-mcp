@@ -49,11 +49,16 @@ export function clientConfigPath(client: McpClient): string {
       return join(home, ".codeium", "windsurf", "mcp_config.json");
     case "antigravity":
       // Google's Antigravity IDE reads its MCP config from
-      // ~/.gemini/antigravity-ide/mcp_config.json on every platform (it keeps
-      // config under the home-dir .gemini folder, not Application Support /
-      // AppData). The sibling ~/.gemini/config/mcp_config.json is the Gemini
-      // CLI's own config — a different client — so we do NOT touch it here.
-      return join(home, ".gemini", "antigravity-ide", "mcp_config.json");
+      // ~/.gemini/antigravity/mcp_config.json on every platform (config lives
+      // under the home-dir .gemini folder, not Application Support / AppData).
+      // On real installs that path is a symlink to ~/.gemini/config/mcp_config.json
+      // — writeFileSync follows the symlink and lands on the real target, which
+      // is exactly what the IDE's "Installed MCP Servers" panel reads.
+      //
+      // NOTE: do NOT use ~/.gemini/antigravity-ide/mcp_config.json. It exists but
+      // the IDE panel does not read it — an earlier version of this installer
+      // targeted it and the server silently never appeared. Verified June 2026.
+      return join(home, ".gemini", "antigravity", "mcp_config.json");
   }
 }
 
