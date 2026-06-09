@@ -105,14 +105,17 @@ cp scripts/install-cep.sh "$OUT/scripts/install-cep.sh"
 case "$OSLABEL" in
   windows)
     cp scripts/dist-install.bat "$OUT/install.bat"
+    cp scripts/dist-HUONG-DAN-windows.txt "$OUT/HUONG-DAN-CAI-DAT.txt"
     INSTALLER="install.bat (double-click in Explorer)" ;;
   macos)
     cp scripts/dist-install.command "$OUT/install.command"
     chmod +x "$OUT/install.command"
+    cp scripts/dist-HUONG-DAN-macos.txt "$OUT/HUONG-DAN-CAI-DAT.txt"
     INSTALLER="./install.command (double-click in Finder or run in Terminal)" ;;
-  *)  # linux / other — reuse the bash installer
+  *)  # linux / other — reuse the bash installer + macOS guide
     cp scripts/dist-install.command "$OUT/install.sh"
     chmod +x "$OUT/install.sh"
+    cp scripts/dist-HUONG-DAN-macos.txt "$OUT/HUONG-DAN-CAI-DAT.txt"
     INSTALLER="./install.sh" ;;
 esac
 
@@ -125,7 +128,7 @@ Install:
 What it does:
   - Installs the CEP bridge extension into After Effects (enables debug mode).
   - Registers this binary with your MCP client (Claude Desktop by default).
-    Pick another client: append  --client cursor   or  --client windsurf.
+    Pick another client: append  --client cursor  ,  --client windsurf  or  --client antigravity.
 
 After install:
   1. Restart After Effects > Window > Extensions > After Effects MCP.

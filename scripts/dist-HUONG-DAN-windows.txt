@@ -1,0 +1,41 @@
+==================================================
+  After Effects MCP - Huong dan cai dat (Windows)
+==================================================
+
+Yeu cau: May Windows da cai san Adobe After Effects 2024 tro len.
+
+
+CAI DAT (chi lam 1 lan):
+
+1. Giai nen file .zip nay ra mot thu muc (vi du: Desktop).
+   /!\ GIU NGUYEN ca thu muc - dung tach rieng file "ae-mcp.exe" ra ngoai.
+
+2. Mo thu muc vua giai nen. Bam DUP (double-click) vao file "install.bat".
+   (Windows co the hien canh bao "Windows protected your PC" vi file chua ky
+    -> bam "More info" -> "Run anyway". Day la buoc binh thuong, an toan.)
+
+3. Cua so mau den hien ra va tu cai. Khi thay dong "Next steps" la xong,
+   bam phim bat ky de dong.
+
+   (Muon cai cho Antigravity / Cursor / Windsurf: mo Command Prompt trong thu
+    muc nay roi go, vi du:
+      install.bat --client antigravity   (hoac  --client cursor / windsurf )  )
+
+
+SU DUNG:
+
+4. Mo (hoac khoi dong lai) After Effects.
+
+5. Vao menu:  Window > Extensions > After Effects MCP
+   -> mot bang nho hien ra va tu chay (de yen, dung dong bang nay).
+
+6. Khoi dong lai Claude Desktop / Antigravity (hoac app MCP ban dung).
+   Server se xuat hien voi ten "ae-mcp".
+
+Xong! Gio Claude dieu khien duoc After Effects.
+
+
+GAP TRUC TRAC?
+- Khong thay menu "After Effects MCP": khoi dong lai After Effects.
+- Tool khong phan hoi: kiem tra bang "After Effects MCP" trong AE da mo chua;
+  vua mo thi doi 2-3 giay roi thu lai.
