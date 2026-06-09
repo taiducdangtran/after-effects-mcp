@@ -13,7 +13,8 @@ export {
   generateGetProjectInfo,
   generateImportFootage,
   generateListProjectItems,
-  generateImportPremiereSequence
+  generateImportPremiereSequence,
+  generateRoundtripFromPremiere
 } from './generators/projectGenerators.js';
 
 // Composition generators

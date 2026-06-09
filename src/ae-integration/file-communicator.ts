@@ -108,10 +108,18 @@ export class FileCommunicator {
   /**
    * Execute a script in After Effects and return the result
    */
-  async executeScript(script: string): Promise<MCPResponse> {
+  async executeScript(script: string, timeoutMs?: number): Promise<MCPResponse> {
     if (!this.isConnected) {
       await this.connect();
     }
+
+    // Per-call timeout override. Interactive tools — e.g. roundtrip_from_premiere,
+    // which triggers AE's non-suppressible "Import Premiere Pro Sequence" chooser
+    // (beginSuppressDialogs() cannot hide it; confirmed live AE 26.2) — pass a
+    // longer value so the human has time to complete the dialog before the bridge
+    // gives up. Falls back to the instance default (60s).
+    const hardTimeoutMs = timeoutMs && timeoutMs > 0 ? timeoutMs : this.commandTimeout;
+    const slowWarningMs = timeoutMs && timeoutMs > 0 ? Math.floor(timeoutMs / 2) : this.slowWarningMs;
 
     const commandId = this.generateCommandId();
     const commandFile: CommandFile = {
@@ -132,15 +140,15 @@ export class FileCommunicator {
       // BEFORE the hard 60s timeout reject.
       const slowWarning = setTimeout(() => {
         this.logger.warn(
-          `Command slow: no response from After Effects after ${this.slowWarningMs}ms. ` +
+          `Command slow: no response from After Effects after ${slowWarningMs}ms. ` +
           'Likely causes: (1) a native modal dialog is blocking AE — Save As, Open File, ' +
-          'font/footage missing, Choose LUT, etc. (app.beginSuppressDialogs() cannot suppress ' +
-          'these); (2) a heavy task is running (render, analyze). ' +
-          'CHECK AE NOW: look for any pop-up window and click Cancel/Close to free the bridge. ' +
-          'If no dialog is visible, the task may still be running — wait or raise the timeout.',
-          { commandId, slowWarningMs: this.slowWarningMs, hardTimeoutMs: this.commandTimeout }
+          'font/footage missing, Choose LUT, Import Premiere Pro Sequence chooser, etc. ' +
+          '(app.beginSuppressDialogs() cannot suppress these); (2) a heavy task is running ' +
+          '(render, analyze). CHECK AE NOW: look for any pop-up window and complete or cancel ' +
+          'it to free the bridge. If no dialog is visible, the task may still be running.',
+          { commandId, slowWarningMs, hardTimeoutMs }
         );
-      }, this.slowWarningMs);
+      }, slowWarningMs);
 
       // Set up hard timeout
       const timeout = setTimeout(() => {
@@ -150,7 +158,7 @@ export class FileCommunicator {
         this.logger.error('Command timeout', { commandId });
         reject(new Error(
           `Command timed out waiting for After Effects response ` +
-          `(Command timeout after ${this.commandTimeout}ms. ` +
+          `(Command timeout after ${hardTimeoutMs}ms. ` +
           'Make sure After Effects is running and the CEP extension is loaded. ' +
           'The extension panel should be visible in Window > Extensions > After Effects MCP.)\n\n' +
           '⚠️ COMMON CAUSE: AE may be blocked by a native modal dialog ' +
@@ -167,7 +175,7 @@ export class FileCommunicator {
           '  4. If no dialog is visible: AE may be running a heavy task (render, analyze) — ' +
           'retry with a longer timeout, or split the task.'
         ));
-      }, this.commandTimeout);
+      }, hardTimeoutMs);
 
       // Store pending command (track both timers so we can cancel both on response)
       this.pendingCommands.set(commandId, {

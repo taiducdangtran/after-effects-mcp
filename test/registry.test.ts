@@ -1,7 +1,7 @@
 /**
  * Regression guard for the src/tools/ split (refactor 2dc227c).
  *
- * The 141 tool definitions (140 + import_srt_as_text_layers, Phase 9.1b) were extracted out of stdio-server.ts into
+ * The 143 tool definitions (140 + import_srt_as_text_layers Phase 9.1b + roundtrip_from_premiere + probe_video_frame Phase 9) were extracted out of stdio-server.ts into
  * src/tools/*.ts and aggregated by src/tools/index.ts. These tests pin the shape
  * and surface of that registry so a future edit can't silently drop a tool,
  * duplicate a name, break the generator/localHandler wiring, or reorder the list.
@@ -13,13 +13,15 @@ const LOCAL_HANDLER_TOOLS = [
   'apply_brand_kit_tglt',
   'audit_library_coverage',
   'get_brand_kit',
+  'probe_video_frame',
   'query_tglt_asset_library',
+  'roundtrip_from_premiere',
   'set_default_font_tglt',
 ].sort();
 
 describe('tool registry (src/tools)', () => {
-  test('registers exactly 141 tools', () => {
-    expect(TOOLS).toHaveLength(141);
+  test('registers exactly 143 tools', () => {
+    expect(TOOLS).toHaveLength(143);
   });
 
   test('every tool name is unique', () => {
@@ -55,9 +57,9 @@ describe('tool registry (src/tools)', () => {
     expect(local).toEqual(LOCAL_HANDLER_TOOLS);
   });
 
-  test('the other 135 tools are generator-bound', () => {
+  test('the remaining tools are generator-bound', () => {
     const gen = TOOLS.filter((t) => typeof t.generator === 'function');
-    expect(gen).toHaveLength(141 - LOCAL_HANDLER_TOOLS.length);
+    expect(gen).toHaveLength(143 - LOCAL_HANDLER_TOOLS.length);
   });
 
   test('key tools across groups are present', () => {
