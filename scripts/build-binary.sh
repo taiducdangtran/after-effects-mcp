@@ -132,7 +132,7 @@ What it does:
 
 After install:
   1. Restart After Effects > Window > Extensions > After Effects MCP.
-  2. Restart your MCP client. The server appears as "ae-mcp" (141 tools).
+  2. Restart your MCP client. The server appears as "ae-mcp" (143 tools).
 
 The ${BIN} binary is self-contained (no Node needed). Do not move it out of
 this folder during install — it loads cep-extension/ and scripts/ from beside
