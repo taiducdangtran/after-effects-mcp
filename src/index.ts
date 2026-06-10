@@ -11,7 +11,7 @@
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ASSET_ROOT } from './runtime-paths.js';
-import { registerMcpClient, type McpClient } from './install-client.js';
+import { registerMcpClient, hasClaudeCode, hasAntigravity, type McpClient } from './install-client.js';
 
 // Injected at build time via `bun --define __APP_VERSION__`; falls back to the
 // package version when running under tsc/dev (no define).
@@ -26,8 +26,9 @@ ae-mcp — MCP server for Adobe After Effects (141 tools)
 
 Usage:
   ae-mcp                       Start the MCP server (stdio transport)
-  ae-mcp --install             Install CEP extension + register with MCP client
-  ae-mcp --install --client cursor    (claude | cursor | windsurf | antigravity)
+  ae-mcp --install             Install CEP extension + register with MCP client(s)
+                               (Claude Desktop + Claude Code + Antigravity auto-detected)
+  ae-mcp --install --client cursor    (claude | claude-code | cursor | windsurf | antigravity)
   ae-mcp --install --skip-cep  Register the client only (leave CEP install as-is)
   ae-mcp --install-cep         Install only the CEP extension into After Effects
   ae-mcp --version             Show version
@@ -55,21 +56,43 @@ if (args.includes('--install')) {
   // copied the extension, or a dev symlink should be left untouched).
   if (!args.includes('--skip-cep')) installCep();
 
-  // Step 2 — register this binary with the chosen MCP client.
+  // Step 2 — register this binary with the chosen MCP client(s).
   const ci = args.indexOf('--client');
-  const client = (ci >= 0 ? args[ci + 1] : 'claude') as McpClient;
-  if (!['claude', 'cursor', 'windsurf', 'antigravity'].includes(client)) {
-    console.error(`Unknown --client "${client}". Use: claude | cursor | windsurf | antigravity.`);
+  const explicit = ci >= 0 ? (args[ci + 1] as McpClient) : undefined;
+  if (
+    explicit &&
+    !['claude', 'claude-code', 'cursor', 'windsurf', 'antigravity'].includes(explicit)
+  ) {
+    console.error(
+      `Unknown --client "${explicit}". Use: claude | claude-code | cursor | windsurf | antigravity.`,
+    );
     process.exit(1);
   }
-  console.log(`\n→ Registering with ${client}...`);
-  try {
-    const r = registerMcpClient(client, process.execPath);
-    console.log(`  ${r.created ? 'Created' : 'Updated'} ${r.configPath}`);
-    if (r.backupPath) console.log(`  Backup of previous config: ${r.backupPath}`);
-  } catch (e) {
-    console.error(`  ${e instanceof Error ? e.message : String(e)}`);
-    process.exit(1);
+
+  // No --client given → register every client we can detect: Claude Desktop
+  // always, plus Claude Code (~/.claude.json) and Antigravity (~/.gemini) when
+  // their configs exist. This way one install covers teammates whatever they
+  // use, instead of silently configuring only Desktop. --client targets just one.
+  const clients: McpClient[] = explicit
+    ? [explicit]
+    : ([
+        'claude',
+        ...(hasClaudeCode() ? ['claude-code'] : []),
+        ...(hasAntigravity() ? ['antigravity'] : []),
+      ] as McpClient[]);
+
+  for (const client of clients) {
+    console.log(`\n→ Registering with ${client}...`);
+    try {
+      const results = registerMcpClient(client, process.execPath);
+      for (const r of results) {
+        console.log(`  ${r.created ? 'Created' : 'Updated'} ${r.configPath}`);
+        if (r.backupPath) console.log(`  Backup of previous config: ${r.backupPath}`);
+      }
+    } catch (e) {
+      console.error(`  ${e instanceof Error ? e.message : String(e)}`);
+      process.exit(1);
+    }
   }
 
   console.log(`
@@ -77,7 +100,10 @@ if (args.includes('--install')) {
 
 Next steps:
   1. Restart After Effects → Window > Extensions > After Effects MCP.
-  2. Restart ${client}. The server appears as "ae-mcp".
+  2. FULLY QUIT and reopen ${clients.join(' + ')} — don't just close the window;
+     quit from the system tray / menu so it reloads its config (the app rewrites
+     config on exit, so a half-closed app can clobber what was just installed).
+     The server appears as "ae-mcp".
 `);
   process.exit(0);
 }
