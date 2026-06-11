@@ -14,8 +14,12 @@
 # quarantine and runs the binary's own installer AS THE LOGGED-IN USER (pkg
 # scripts run as root; CEP + client config must land in the user's home).
 #
-# Unsigned (no Developer ID) → Gatekeeper shows "unidentified developer".
-# Install via right-click > Open, or: sudo installer -pkg <file> -target /
+# Unsigned (no Developer ID) → Gatekeeper blocks with "Apple cannot verify...".
+# On macOS 15 (Sequoia) / 26 (Tahoe) the old "right-click > Open" trick does NOT
+# work for .pkg files. Install via one of:
+#   • System Settings → Privacy & Security → "Open Anyway", or
+#   • xattr -dr com.apple.quarantine <file>.pkg   (then double-click), or
+#   • sudo installer -pkg <file> -target /        (CLI bypasses Gatekeeper)
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -91,4 +95,7 @@ productbuild \
 
 rm -rf "$WORK"
 echo "=== Done: ${PKG_OUT} ($(du -h "$PKG_OUT" | cut -f1)) ==="
-echo "Install: right-click > Open (unsigned), or: sudo installer -pkg \"${PKG_OUT}\" -target /"
+echo "NOTE: unsigned. On macOS 15/26 'right-click > Open' does NOT work for .pkg. Install via:"
+echo "  • System Settings → Privacy & Security → 'Open Anyway', or"
+echo "  • xattr -dr com.apple.quarantine \"${PKG_OUT}\"   (then double-click), or"
+echo "  • sudo installer -pkg \"${PKG_OUT}\" -target /    (CLI bypasses Gatekeeper)"
