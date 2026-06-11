@@ -31,6 +31,7 @@ Usage:
   ae-mcp --install --client cursor    (claude | claude-code | cursor | windsurf | antigravity)
   ae-mcp --install --skip-cep  Register the client only (leave CEP install as-is)
   ae-mcp --install-cep         Install only the CEP extension into After Effects
+  ae-mcp --activate KEY        Save + validate a license key (one time)
   ae-mcp --version             Show version
   ae-mcp --help                Show this help message
 
@@ -47,6 +48,12 @@ if (args.includes('--version') || args.includes('-v')) {
 if (args.includes('--install-cep')) {
   installCep();
   process.exit(0);
+}
+
+if (args.includes('--activate')) {
+  const ai = args.indexOf('--activate');
+  const { activateLicense } = await import('./license.js');
+  await activateLicense(args[ai + 1] || ''); // writes the key, validates, then exits
 }
 
 if (args.includes('--install')) {
@@ -108,8 +115,12 @@ Next steps:
   process.exit(0);
 }
 
-// No CLI flag → start the MCP server. Dynamic import so the heavy server module
-// (and its main() side-effect) loads only on this path, after flags are handled.
+// No CLI flag → validate license, then start the MCP server. Dynamic imports so
+// the heavy server module (and its main() side-effect) loads only on this path,
+// after flags + the license gate. checkLicense is inert for internal builds
+// (no key + enforcement off → returns instantly, no network).
+const { checkLicense } = await import('./license.js');
+await checkLicense();
 import('./stdio-server.js').catch((err) => {
   console.error('[ae-mcp] Fatal error:', err);
   process.exit(1);
