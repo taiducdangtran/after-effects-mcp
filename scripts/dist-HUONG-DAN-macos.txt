@@ -51,6 +51,21 @@ CAI DAT (chi lam 1 lan):
       --client antigravity     (hoac  --client cursor  /  --client windsurf )  )
 
 
+KICH HOAT LICENSE (chi lam 1 lan — can key ban quyen):
+
+Ban nay can KEY (dang AEMCP-XXXXX-...). Nguoi ban se gui key cho ban.
+Nhap 1 lan, sau do dung mai (KHONG can nhap lai moi lan mo, giong license
+plugin/theme WordPress). Mo Terminal, dan dong sau, thay KEY roi Enter:
+
+  • Mac:
+      "/Library/Application Support/AfterEffects-MCP/ae-mcp" --activate AEMCP-XXXXX-XXXXX-XXXXX-XXXXX
+  • Windows (CMD):
+      "%LOCALAPPDATA%\\Programs\\AfterEffects-MCP\\ae-mcp.exe" --activate AEMCP-XXXXX-XXXXX-XXXXX-XXXXX
+
+Thay dong "License activated" la xong (lan kich hoat can mang; sau do chay
+offline thoai mai). Chua kich hoat thi server "ae-mcp" se khong len.
+
+
 SU DUNG:
 
 4. Mo (hoac khoi dong lai) After Effects.
