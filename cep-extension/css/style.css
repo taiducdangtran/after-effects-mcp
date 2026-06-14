@@ -79,6 +79,51 @@ h2 {
   color: var(--success-color);
 }
 
+.license-section {
+  background: var(--panel-bg);
+  padding: 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+}
+
+.license-hint {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.license-hint code {
+  font-family: 'SF Mono', Consolas, monospace;
+  color: var(--text-color);
+}
+
+.license-input {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--text-color);
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  margin-bottom: 8px;
+  outline: none;
+}
+
+.license-input:focus {
+  border-color: var(--accent-color);
+}
+
+.license-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.license-state {
+  font-size: 11px;
+  color: var(--warning-color);
+}
+
 .controls {
   display: flex;
   gap: 8px;

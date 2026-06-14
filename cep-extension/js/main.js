@@ -25,6 +25,8 @@ function init() {
   document.getElementById('startBtn').addEventListener('click', startMCP);
   document.getElementById('stopBtn').addEventListener('click', stopMCP);
   document.getElementById('cleanupBtn').addEventListener('click', cleanup);
+  document.getElementById('activateBtn').addEventListener('click', activateLicense);
+  refreshLicenseState();
 
   // Initialize the host script
   evalScript('initMCP()', (result) => {
@@ -190,6 +192,76 @@ function log(message) {
  */
 function evalScript(script, callback) {
   csInterface.evalScript(script, callback || function() {});
+}
+
+// ---- License activation ----
+// Writes the key to ~/.ae-mcp/license.key — the same file the MCP server reads
+// on startup (see src/license.ts). Mirrors the offline part of `ae-mcp --activate`;
+// the server validates online itself on next start. CEP has Node enabled
+// (--enable-nodejs --mixed-context), so we use fs/os/path directly.
+var licFs = (typeof require === 'function') ? require('fs') : null;
+var licOs = (typeof require === 'function') ? require('os') : null;
+var licPath = (typeof require === 'function') ? require('path') : null;
+
+function licenseDir() { return licPath.join(licOs.homedir(), '.ae-mcp'); }
+function licenseKeyPath() { return licPath.join(licenseDir(), 'license.key'); }
+
+function maskKey(k) {
+  if (!k) return '';
+  return k.length <= 8 ? k : k.slice(0, 4) + '…' + k.slice(-4);
+}
+
+function setLicenseState(text, color) {
+  var el = document.getElementById('licenseState');
+  if (!el) return;
+  el.textContent = text;
+  if (color) el.style.color = color;
+}
+
+function refreshLicenseState() {
+  if (!licFs) { setLicenseState('File access unavailable', null); return; }
+  try {
+    var p = licenseKeyPath();
+    if (licFs.existsSync(p)) {
+      var key = licFs.readFileSync(p, 'utf-8').trim();
+      if (key) {
+        setLicenseState('Active · ' + maskKey(key), 'var(--success-color)');
+        var input = document.getElementById('licenseKey');
+        if (input && !input.value) input.value = key;
+        return;
+      }
+    }
+    setLicenseState('Not activated', 'var(--warning-color)');
+  } catch (e) {
+    setLicenseState('Unknown', null);
+  }
+}
+
+function saveKeyFile(key) {
+  var dir = licenseDir();
+  if (!licFs.existsSync(dir)) licFs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  licFs.writeFileSync(licenseKeyPath(), key + '\n', { mode: 0o600 });
+}
+
+function activateLicense() {
+  var input = document.getElementById('licenseKey');
+  var key = input ? input.value.trim() : '';
+  if (!key) {
+    log('Enter a license key first');
+    return;
+  }
+  if (!licFs) {
+    log('File access unavailable — cannot save key');
+    return;
+  }
+  try {
+    saveKeyFile(key);
+    log('License key saved to ' + licenseKeyPath());
+    log('Restart After Effects + the MCP client to apply.');
+    refreshLicenseState();
+  } catch (e) {
+    log('Could not save license key: ' + e);
+  }
 }
 
 /**

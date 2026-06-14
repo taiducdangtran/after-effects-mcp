@@ -13,6 +13,16 @@
       <p class="subtitle">After Effects MCP Bridge</p>
     </header>
 
+    <section class="license-section">
+      <h2>License</h2>
+      <p class="license-hint">Paste your key and click Activate. Saved to <code>~/.ae-mcp/license.key</code>; restart After Effects + the MCP client to apply.</p>
+      <input type="text" id="licenseKey" class="license-input" placeholder="AEMCP-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
+      <div class="license-row">
+        <button id="activateBtn" class="btn btn-primary">Activate License</button>
+        <span id="licenseState" class="license-state">Checking…</span>
+      </div>
+    </section>
+
     <section class="status-section">
       <h2>Status</h2>
       <pre id="status">Loading...</pre>
