@@ -11,7 +11,7 @@
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ASSET_ROOT } from './runtime-paths.js';
-import { registerMcpClient, hasClaudeCode, hasAntigravity, type McpClient } from './install-client.js';
+import { registerMcpClient, installSkills, hasClaudeCode, hasAntigravity, type McpClient } from './install-client.js';
 
 // Injected at build time via `bun --define __APP_VERSION__`; falls back to the
 // package version when running under tsc/dev (no define).
@@ -102,6 +102,19 @@ if (args.includes('--install')) {
     }
   }
 
+  // Step 3 — install the bundled AE skills into ~/.claude/skills so they're ready
+  // in Claude Code immediately. Best-effort: never fail install.
+  let skillsInstalled = 0;
+  try {
+    const { installed, skillsDir } = installSkills(ASSET_ROOT);
+    skillsInstalled = installed.length;
+    if (installed.length) {
+      console.log(`\n→ Installed ${installed.length} AE skills → ${skillsDir}`);
+    }
+  } catch (e) {
+    console.error(`  Skill install skipped: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
   console.log(`
 ✓ Install complete.
 
@@ -110,7 +123,9 @@ Next steps:
   2. FULLY QUIT and reopen ${clients.join(' + ')} — don't just close the window;
      quit from the system tray / menu so it reloads its config (the app rewrites
      config on exit, so a half-closed app can clobber what was just installed).
-     The server appears as "ae-mcp".
+     The server appears as "ae-mcp".${skillsInstalled ? `
+  3. ${skillsInstalled} AE skills are installed — in Claude Code type
+     /tglt-ae-onboarding to start.` : ""}
 `);
   process.exit(0);
 }

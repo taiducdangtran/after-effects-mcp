@@ -51,9 +51,26 @@ TARGET_ARG=()
 [ -n "${BUN_TARGET:-}" ] && TARGET_ARG=(--target "$BUN_TARGET")
 
 # Optional license gate baked at build time (see src/license.ts).
+# LICENSE_CACHE_SECRET signs the local activation cache so it can't be hand-edited
+# to forge a fresh timestamp. MUST stay stable across releases. Resolution order:
+# env var → committed .license-cache-secret file → auto-generate once (enforced
+# builds). The file is committed to this PRIVATE repo so git is the backup.
+SECRET_FILE="$REPO_ROOT/.license-cache-secret"
+if [ -z "${LICENSE_CACHE_SECRET:-}" ] && [ -f "$SECRET_FILE" ]; then
+  LICENSE_CACHE_SECRET="$(cat "$SECRET_FILE")"
+  echo "Using license cache secret from $SECRET_FILE"
+fi
+if [ -z "${LICENSE_CACHE_SECRET:-}" ] && [ "${LICENSE_ENFORCE:-0}" = "1" ]; then
+  command -v openssl >/dev/null || { echo "ERROR: openssl needed to generate a cache secret"; exit 1; }
+  LICENSE_CACHE_SECRET="$(openssl rand -hex 32)"
+  printf '%s' "$LICENSE_CACHE_SECRET" > "$SECRET_FILE"
+  chmod 600 "$SECRET_FILE"
+  echo "Generated a new license cache secret → $SECRET_FILE (KEEP it; reuse for all releases)."
+fi
 LIC_DEFINE=(
   --define "__LICENSE_URL__=\"${LICENSE_URL:-}\""
   --define "__LICENSE_ENFORCE__=\"${LICENSE_ENFORCE:-0}\""
+  --define "__LICENSE_CACHE_SECRET__=\"${LICENSE_CACHE_SECRET:-}\""
 )
 
 if [ "${SKIP_OBFUSCATE:-0}" = "1" ]; then
@@ -100,6 +117,15 @@ fi
 cp -R cep-extension "$OUT/cep-extension"
 mkdir -p "$OUT/scripts"
 cp scripts/install-cep.sh "$OUT/scripts/install-cep.sh"
+
+# AE skills → bundled so `--install` can drop them into ~/.claude/skills (see
+# installSkills() in src/install-client.ts). Drop .DS_Store + any symlinks so
+# only real skill folders travel; harmless if the source dir is absent.
+if [ -d skills ]; then
+  cp -R skills "$OUT/skills"
+  find "$OUT/skills" -name ".DS_Store" -delete 2>/dev/null || true
+  find "$OUT/skills" -type l -delete 2>/dev/null || true
+fi
 
 # User-facing installer — pick the script that matches the target OS.
 case "$OSLABEL" in
