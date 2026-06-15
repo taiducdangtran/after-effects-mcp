@@ -106,10 +106,10 @@ if (args.includes('--install')) {
   // in Claude Code immediately. Best-effort: never fail install.
   let skillsInstalled = 0;
   try {
-    const { installed, skillsDir } = installSkills(ASSET_ROOT);
+    const { installed, targets } = installSkills(ASSET_ROOT);
     skillsInstalled = installed.length;
     if (installed.length) {
-      console.log(`\n→ Installed ${installed.length} AE skills → ${skillsDir}`);
+      console.log(`\n→ Installed ${installed.length} AE skills → ${targets.join(", ")}`);
     }
   } catch (e) {
     console.error(`  Skill install skipped: ${e instanceof Error ? e.message : String(e)}`);
