@@ -47,6 +47,9 @@ UninstPage uninstConfirm
 UninstPage instfiles
 
 Section "Install"
+  ; Wipe any previous install so the new version fully replaces it (no stale
+  ; files). User data lives in ~/.ae-mcp, not here, so this is safe.
+  RMDir /r "\$INSTDIR"
   SetOutPath "\$INSTDIR"
   File /r "${PAYLOAD}/*"
 

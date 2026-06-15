@@ -66,6 +66,16 @@ exit 0
 POST
 chmod +x "$SCRIPTS/postinstall"
 
+# preinstall: wipe any previous install so the new version fully replaces it
+# (removes stale files). Fixed path; user data lives in ~/.ae-mcp (untouched).
+cat > "$SCRIPTS/preinstall" <<'PRE'
+#!/bin/bash
+DEST="/Library/Application Support/AfterEffects-MCP"
+[ -d "$DEST" ] && /bin/rm -rf "$DEST"
+exit 0
+PRE
+chmod +x "$SCRIPTS/preinstall"
+
 # Component package (payload + scripts).
 pkgbuild \
   --root "$PAYLOAD" \
