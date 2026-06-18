@@ -11,7 +11,7 @@
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ASSET_ROOT } from './runtime-paths.js';
-import { registerMcpClient, installSkills, hasClaudeCode, hasAntigravity, type McpClient } from './install-client.js';
+import { registerMcpClient, installSkills, type McpClient } from './install-client.js';
 
 // Injected at build time via `bun --define __APP_VERSION__`; falls back to the
 // package version when running under tsc/dev (no define).
@@ -76,17 +76,17 @@ if (args.includes('--install')) {
     process.exit(1);
   }
 
-  // No --client given → register every client we can detect: Claude Desktop
-  // always, plus Claude Code (~/.claude.json) and Antigravity (~/.gemini) when
-  // their configs exist. This way one install covers teammates whatever they
-  // use, instead of silently configuring only Desktop. --client targets just one.
+  // No --client given → register every agentic client this product targets,
+  // UNCONDITIONALLY, so a fresh machine works no matter the install ORDER.
+  // Gating on "the client's config already exists" silently skipped testers who
+  // installed before first-launching the client — Claude Code (~/.claude.json)
+  // and Claude Code running inside Google's Antigravity IDE (~/.gemini), both
+  // hit on Windows June 2026. registerOne only MERGES an mcpServers entry (and
+  // creates the file if absent); if a client isn't actually installed nothing
+  // reads its config, so writing it is harmless. --client targets just one.
   const clients: McpClient[] = explicit
     ? [explicit]
-    : ([
-        'claude',
-        ...(hasClaudeCode() ? ['claude-code'] : []),
-        ...(hasAntigravity() ? ['antigravity'] : []),
-      ] as McpClient[]);
+    : (['claude', 'claude-code', 'antigravity'] as McpClient[]);
 
   for (const client of clients) {
     console.log(`\n→ Registering with ${client}...`);
