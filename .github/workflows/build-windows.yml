@@ -1,0 +1,77 @@
+name: Build Windows installer
+
+# Cross-builds the After Effects MCP Windows .exe installer ON a macOS runner.
+# Unlike Premiere there is NO Python sidecar to freeze, so bun cross-compiles to
+# bun-windows-x64 and makensis wraps the payload — both run fine on macOS. This
+# mirrors the local `build-binary.sh` + `build-exe.sh` flow the maintainer runs
+# by hand (verified June 2026).
+#
+# Run it manually: Actions tab → "Build Windows installer" → Run workflow.
+# Output artifact:
+#   • AfterEffects-MCP-windows-x64-Setup → the .exe (+ HUONG-DAN) to hand to users.
+# Then create a release in after-effects-mcp-releases and upload the .exe.
+
+on:
+  workflow_dispatch:
+    inputs:
+      license_enforce:
+        description: "Bake license enforcement (1 = require a valid key, 0 = inert)"
+        type: choice
+        options: ["1", "0"]
+        default: "1"
+      license_url:
+        description: "License server URL baked into the binary"
+        default: "https://ppmcp-license.taiducdangtran.workers.dev"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install JS dependencies
+        run: npm ci
+        shell: bash
+
+      - name: Install NSIS (makensis)
+        run: brew install makensis
+
+      - name: Build binary + installer (cross-compile to Windows)
+        shell: bash
+        env:
+          BUN_TARGET: bun-windows-x64
+          LICENSE_ENFORCE: ${{ inputs.license_enforce }}
+          LICENSE_URL: ${{ inputs.license_url }}
+          # Optional override. Empty when the GH secret is unset → build-binary.sh
+          # falls back to the committed .license-cache-secret (the normal path).
+          LICENSE_CACHE_SECRET: ${{ secrets.LICENSE_CACHE_SECRET }}
+        run: |
+          set -euo pipefail
+          bash scripts/build-binary.sh
+          bash scripts/build-exe.sh
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: AfterEffects-MCP-windows-x64-Setup
+          path: |
+            release/AfterEffects-MCP-*-windows-x64-setup.exe
+            release/AfterEffects-MCP-windows-x64/HUONG-DAN-CAI-DAT.txt
+          if-no-files-found: error
