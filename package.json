@@ -1,6 +1,6 @@
 {
   "name": "ae-mcp",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Advanced After Effects MCP server for motion graphics productivity",
   "type": "module",
   "main": "dist/index.js",
