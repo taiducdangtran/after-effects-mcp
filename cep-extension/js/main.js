@@ -1,209 +1,50 @@
 /**
- * After Effects MCP CEP Panel JavaScript
- *
- * Manages the CEP panel UI and communication with the host script.
+ * After Effects MCP CEP Panel — main.js
  */
 
-// CSInterface instance
 let csInterface;
 let pollInterval = null;
 let isRunning = false;
-let statusElement;
-let logElement;
+let processedCount = 0;
 
-/**
- * Initialize the panel
- */
-function init() {
-  csInterface = new CSInterface();
+// ---- UI helpers ----
 
-  // Get DOM elements
-  statusElement = document.getElementById('status');
-  logElement = document.getElementById('log');
-
-  // Set up event listeners
-  document.getElementById('startBtn').addEventListener('click', startMCP);
-  document.getElementById('stopBtn').addEventListener('click', stopMCP);
-  document.getElementById('cleanupBtn').addEventListener('click', cleanup);
-  document.getElementById('activateBtn').addEventListener('click', activateLicense);
-  refreshLicenseState();
-
-  // Initialize the host script
-  evalScript('initMCP()', (result) => {
-    try {
-      const data = JSON.parse(result);
-      if (data.success) {
-        log('MCP initialized. Folder: ' + data.folder);
-        startPolling();
-      } else {
-        log('Failed to initialize MCP');
-      }
-    } catch (e) {
-      log('Error parsing init result: ' + e);
-    }
-  });
-
-  // Update status periodically
-  setInterval(updateStatus, 5000);
-  updateStatus();
-
-  log('After Effects MCP Panel loaded');
+function log(message, cls) {
+  const container = document.getElementById('log');
+  if (!container) return;
+  const entry = document.createElement('div');
+  entry.className = 'log-entry' + (cls ? ' ' + cls : '');
+  const ts = new Date().toLocaleTimeString();
+  entry.textContent = '[' + ts + '] ' + message;
+  container.appendChild(entry);
+  container.scrollTop = container.scrollHeight;
+  while (container.children.length > 120) container.removeChild(container.firstChild);
 }
 
-/**
- * Start the MCP bridge
- */
-function startMCP() {
-  if (isRunning) {
-    log('MCP is already running');
-    return;
-  }
-
-  evalScript('initMCP()', (result) => {
-    try {
-      const data = JSON.parse(result);
-      if (data.success) {
-        log('MCP started');
-        startPolling();
-      }
-    } catch (e) {
-      log('Error starting MCP: ' + e);
-    }
-  });
+function clearLog() {
+  const container = document.getElementById('log');
+  if (container) container.innerHTML = '';
 }
 
-/**
- * Stop the MCP bridge
- */
-function stopMCP() {
-  if (!isRunning) {
-    log('MCP is not running');
-    return;
-  }
-
-  stopPolling();
-
-  evalScript('stopMCP()', (result) => {
-    log('MCP stopped');
-    updateStatus();
-  });
+function setBridgeDot(cls) {
+  const dot = document.getElementById('bridgeDot');
+  if (dot) dot.className = 'status-dot ' + cls;
 }
 
-/**
- * Start polling for commands
- */
-function startPolling() {
-  if (pollInterval) {
-    return;
-  }
-
-  isRunning = true;
-  document.getElementById('startBtn').disabled = true;
-  document.getElementById('stopBtn').disabled = false;
-
-  pollInterval = setInterval(() => {
-    evalScript('processCommands()', (result) => {
-      try {
-        const data = JSON.parse(result);
-        if (data.processed > 0) {
-          log('Processed ' + data.processed + ' command(s)');
-        }
-      } catch (e) {
-        // Ignore parse errors during polling
-      }
-    });
-  }, 100);
-
-  log('Started polling for commands');
-  updateStatus();
+function setAeDot(cls, text) {
+  const dot = document.getElementById('aeDot');
+  if (dot) dot.className = 'status-dot ' + cls;
+  const el = document.getElementById('aeText');
+  if (el && text) el.textContent = text;
 }
 
-/**
- * Stop polling for commands
- */
-function stopPolling() {
-  if (pollInterval) {
-    clearInterval(pollInterval);
-    pollInterval = null;
-  }
+// ---- License ----
 
-  isRunning = false;
-  document.getElementById('startBtn').disabled = false;
-  document.getElementById('stopBtn').disabled = true;
-
-  log('Stopped polling');
-}
-
-/**
- * Clean up old files
- */
-function cleanup() {
-  evalScript('cleanupProcessedFiles()', (result) => {
-    try {
-      const data = JSON.parse(result);
-      log('Cleaned up ' + data.cleaned + ' old file(s)');
-    } catch (e) {
-      log('Error during cleanup: ' + e);
-    }
-  });
-}
-
-/**
- * Update status display
- */
-function updateStatus() {
-  evalScript('getMCPStatus()', (result) => {
-    try {
-      const data = JSON.parse(result);
-      let statusText = '';
-      statusText += 'Status: ' + (isRunning ? 'Running' : 'Stopped') + '\n';
-      statusText += 'AE Version: ' + data.aeVersion + '\n';
-      statusText += 'Project: ' + (data.project || 'None') + '\n';
-      statusText += 'Commands Processed: ' + data.processedCount;
-
-      statusElement.textContent = statusText;
-    } catch (e) {
-      statusElement.textContent = 'Error getting status';
-    }
-  });
-}
-
-/**
- * Add a log entry
- */
-function log(message) {
-  const timestamp = new Date().toLocaleTimeString();
-  const entry = '[' + timestamp + '] ' + message + '\n';
-
-  logElement.textContent += entry;
-
-  // Auto-scroll to bottom
-  logElement.scrollTop = logElement.scrollHeight;
-
-  // Limit log size
-  const lines = logElement.textContent.split('\n');
-  if (lines.length > 100) {
-    logElement.textContent = lines.slice(-100).join('\n');
-  }
-}
-
-/**
- * Evaluate a script in the host
- */
-function evalScript(script, callback) {
-  csInterface.evalScript(script, callback || function() {});
-}
-
-// ---- License activation ----
-// Writes the key to ~/.ae-mcp/license.key — the same file the MCP server reads
-// on startup (see src/license.ts). Mirrors the offline part of `ae-mcp --activate`;
-// the server validates online itself on next start. CEP has Node enabled
-// (--enable-nodejs --mixed-context), so we use fs/os/path directly.
-var licFs = (typeof require === 'function') ? require('fs') : null;
-var licOs = (typeof require === 'function') ? require('os') : null;
+var licFs   = (typeof require === 'function') ? require('fs')   : null;
+var licOs   = (typeof require === 'function') ? require('os')   : null;
 var licPath = (typeof require === 'function') ? require('path') : null;
 
-function licenseDir() { return licPath.join(licOs.homedir(), '.ae-mcp'); }
+function licenseDir()     { return licPath.join(licOs.homedir(), '.ae-mcp'); }
 function licenseKeyPath() { return licPath.join(licenseDir(), 'license.key'); }
 
 function maskKey(k) {
@@ -215,25 +56,45 @@ function setLicenseState(text, color) {
   var el = document.getElementById('licenseState');
   if (!el) return;
   el.textContent = text;
-  if (color) el.style.color = color;
+  el.style.color = color || '';
+}
+
+var licenseActive = false;
+
+function setActivateBtn(active) {
+  var btn = document.getElementById('btnActivate');
+  if (!btn) return;
+  if (active) {
+    btn.textContent = 'Deactivate License';
+    btn.className = 'danger';
+  } else {
+    btn.textContent = 'Activate License';
+    btn.className = 'primary';
+  }
 }
 
 function refreshLicenseState() {
-  if (!licFs) { setLicenseState('File access unavailable', null); return; }
+  if (!licFs) { setLicenseState('File access unavailable'); return; }
   try {
     var p = licenseKeyPath();
     if (licFs.existsSync(p)) {
       var key = licFs.readFileSync(p, 'utf-8').trim();
       if (key) {
-        setLicenseState('Active · ' + maskKey(key), 'var(--success-color)');
+        setLicenseState('Active · ' + maskKey(key), '#61e8a6');
+        licenseActive = true;
+        setActivateBtn(true);
         var input = document.getElementById('licenseKey');
-        if (input && !input.value) input.value = key;
+        if (input) { if (!input.value) input.value = key; input.disabled = true; }
         return;
       }
     }
-    setLicenseState('Not activated', 'var(--warning-color)');
+    setLicenseState('Not activated', '#ffd76b');
+    licenseActive = false;
+    setActivateBtn(false);
   } catch (e) {
-    setLicenseState('Unknown', null);
+    setLicenseState('Unknown');
+    licenseActive = false;
+    setActivateBtn(false);
   }
 }
 
@@ -245,66 +106,166 @@ function saveKeyFile(key) {
 
 function activateLicense() {
   var input = document.getElementById('licenseKey');
+  if (licenseActive) {
+    try {
+      if (licFs.existsSync(licenseKeyPath())) licFs.unlinkSync(licenseKeyPath());
+    } catch (e) {}
+    licenseActive = false;
+    setLicenseState('Not activated', '#ffd76b');
+    setActivateBtn(false);
+    if (input) { input.value = ''; input.disabled = false; }
+    log('License deactivated', 'ok');
+    return;
+  }
   var key = input ? input.value.trim() : '';
-  if (!key) {
-    log('Enter a license key first');
-    return;
-  }
-  if (!licFs) {
-    log('File access unavailable — cannot save key');
-    return;
-  }
+  if (!key) { log('Enter a license key first', 'err'); return; }
+  if (!licFs) { log('File access unavailable — cannot save key', 'err'); return; }
   try {
     saveKeyFile(key);
-    log('License key saved to ' + licenseKeyPath());
-    log('Restart After Effects + the MCP client to apply.');
+    licenseActive = true;
+    setActivateBtn(true);
+    if (input) input.disabled = true;
+    log('License key saved to ' + licenseKeyPath(), 'ok');
+    log('Restart After Effects + the MCP client to apply.', 'ok');
     refreshLicenseState();
   } catch (e) {
-    log('Could not save license key: ' + e);
+    log('Could not save license key: ' + e, 'err');
   }
 }
 
-/**
- * Persist panel state
- */
-function persistState() {
-  const state = {
-    isRunning: isRunning
-  };
-  csInterface.setPersistentData('aemcp_state', JSON.stringify(state));
+// ---- MCP bridge ----
+
+function evalScript(script, callback) {
+  csInterface.evalScript(script, callback || function() {});
 }
 
-/**
- * Restore panel state
- */
-function restoreState() {
-  const stateStr = csInterface.getPersistentData('aemcp_state');
-  if (stateStr) {
+function updateStatus() {
+  evalScript('getMCPStatus()', function(result) {
     try {
-      const state = JSON.parse(stateStr);
-      if (state.isRunning) {
-        startMCP();
+      var data = JSON.parse(result);
+      var aeVer = data.aeVersion || '—';
+      setAeDot('connected', 'v' + aeVer);
+      if (data.processedCount !== undefined) {
+        processedCount = data.processedCount;
+        var c = document.getElementById('cmdCount');
+        if (c) c.textContent = String(processedCount);
       }
     } catch (e) {
-      // Ignore
+      setAeDot('error', 'Error');
     }
-  }
+  });
 }
 
-// Initialize when DOM is ready
-document.addEventListener('DOMContentLoaded', () => {
-  init();
+function startPolling() {
+  if (pollInterval) return;
+  isRunning = true;
+  setBridgeDot('connected');
+  document.getElementById('bridgeText').textContent = 'Running';
 
-  // Auto-start after a short delay
-  setTimeout(() => {
-    if (!isRunning) {
-      startMCP();
+  pollInterval = setInterval(function() {
+    evalScript('processCommands()', function(result) {
+      try {
+        var data = JSON.parse(result);
+        if (data.processed > 0) {
+          processedCount += data.processed;
+          var c = document.getElementById('cmdCount');
+          if (c) c.textContent = String(processedCount);
+          log('Processed ' + data.processed + ' command(s)', 'cmd');
+        }
+      } catch (e) {}
+    });
+  }, 100);
+
+  log('Bridge started — polling for commands', 'ok');
+  updateStatus();
+}
+
+function stopPolling() {
+  if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+  isRunning = false;
+  setBridgeDot('waiting');
+  document.getElementById('bridgeText').textContent = 'Stopped';
+  log('Bridge stopped');
+}
+
+function startMCP() {
+  if (isRunning) return;
+  evalScript('initMCP()', function(result) {
+    try {
+      var data = JSON.parse(result);
+      if (data.success) {
+        startPolling();
+      } else {
+        log('Failed to initialize MCP', 'err');
+        setBridgeDot('error');
+        document.getElementById('bridgeText').textContent = 'Init failed';
+      }
+    } catch (e) {
+      log('Error starting MCP: ' + e, 'err');
     }
+  });
+}
+
+function stopMCP() {
+  if (!isRunning) return;
+  stopPolling();
+  evalScript('stopMCP()', function() { updateStatus(); });
+}
+
+function cleanup() {
+  evalScript('cleanupProcessedFiles()', function(result) {
+    try {
+      var data = JSON.parse(result);
+      log('Cleaned up ' + data.cleaned + ' old file(s)', 'ok');
+    } catch (e) {
+      log('Error during cleanup: ' + e, 'err');
+    }
+  });
+}
+
+// ---- Init ----
+
+function readPluginVersion() {
+  try {
+    var fs = require('fs');
+    var xml = fs.readFileSync(__dirname + '/../CSXS/manifest.xml', 'utf8');
+    var m = xml.match(/ExtensionBundleVersion="([^"]+)"/);
+    if (m) document.getElementById('pluginVersion').textContent = m[1];
+  } catch (e) {}
+}
+
+function init() {
+  csInterface = new CSInterface();
+  readPluginVersion();
+
+  document.getElementById('btnActivate').addEventListener('click', activateLicense);
+  document.getElementById('btnRestart').addEventListener('click', function() {
+    stopMCP();
+    setTimeout(startMCP, 300);
+  });
+  document.getElementById('btnClear').addEventListener('click', clearLog);
+
+  refreshLicenseState();
+
+  // Probe AE version immediately
+  evalScript('getMCPStatus()', function(result) {
+    try {
+      var data = JSON.parse(result);
+      if (data.aeVersion) setAeDot('connected', 'v' + data.aeVersion);
+    } catch (e) {}
+  });
+
+  setInterval(updateStatus, 5000);
+  log('AE MCP Panel loaded');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  init();
+  setTimeout(function() {
+    if (!isRunning) startMCP();
   }, 1000);
 });
 
-// Handle panel close
-window.addEventListener('beforeunload', () => {
-  persistState();
+window.addEventListener('beforeunload', function() {
   stopPolling();
 });

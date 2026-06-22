@@ -1,47 +1,406 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>After Effects MCP</title>
-  <link rel="stylesheet" href="css/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AE MCP Bridge</title>
+    <style>
+        :root {
+            --bg-0: #0b1218;
+            --bg-1: #121c25;
+            --panel: rgba(20, 31, 41, 0.86);
+            --panel-border: rgba(129, 170, 197, 0.18);
+            --panel-shadow: 0 18px 40px rgba(1, 10, 18, 0.48);
+            --text-0: #f4f8fb;
+            --text-1: #9cb2c3;
+            --text-2: #6e8393;
+            --accent: #5fd3ff;
+            --accent-strong: #11aef0;
+            --success: #61e8a6;
+            --warn: #ffd76b;
+            --error: #ff7b7b;
+            --input: rgba(9, 17, 25, 0.72);
+            --button-dark: rgba(13, 23, 32, 0.72);
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body { margin: 0; min-height: 100%; }
+
+        body {
+            font-family: "Avenir Next", "Helvetica Neue", "Segoe UI", sans-serif;
+            color: var(--text-0);
+            padding: 16px;
+            background:
+                radial-gradient(circle at top right, rgba(97, 232, 166, 0.18), transparent 34%),
+                radial-gradient(circle at top left, rgba(17, 174, 240, 0.12), transparent 28%),
+                linear-gradient(165deg, var(--bg-0), var(--bg-1));
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 22px 22px;
+            mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45), transparent 70%);
+        }
+
+        .shell { max-width: 460px; margin: 0 auto; position: relative; z-index: 1; }
+
+        /* Hero */
+        .hero {
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            padding: 18px 18px 16px;
+            margin-bottom: 14px;
+            background:
+                linear-gradient(135deg, rgba(97,232,166,0.14), rgba(95,211,255,0.06) 42%, rgba(7,15,22,0.9) 82%),
+                var(--panel);
+            box-shadow: var(--panel-shadow);
+        }
+
+        .hero::after {
+            content: "";
+            position: absolute;
+            width: 140px; height: 140px;
+            border-radius: 999px;
+            right: -32px; top: -46px;
+            background: radial-gradient(circle, rgba(97,232,166,0.28), transparent 70%);
+            pointer-events: none;
+        }
+
+        .eyebrow {
+            display: inline-block;
+            font-size: 11px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--success);
+            margin-bottom: 10px;
+        }
+
+        h1 { margin: 0; font-size: 24px; line-height: 1.05; letter-spacing: -0.02em; }
+
+        .hero-copy { margin-top: 8px; color: var(--text-1); font-size: 12px; line-height: 1.55; max-width: 330px; }
+
+        .hero-meta {
+            margin-top: 14px;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .meta-card {
+            border: 1px solid rgba(129,170,197,0.14);
+            border-radius: 14px;
+            padding: 10px 11px;
+            background: rgba(7,15,22,0.36);
+        }
+
+        .meta-label {
+            display: block;
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-2);
+            margin-bottom: 4px;
+        }
+
+        .meta-value { display: block; font-size: 12px; color: var(--text-0); font-weight: 600; }
+
+        /* Panels */
+        .panel {
+            border: 1px solid var(--panel-border);
+            border-radius: 18px;
+            padding: 15px;
+            margin-bottom: 12px;
+            background: var(--panel);
+            box-shadow: var(--panel-shadow);
+            backdrop-filter: blur(8px);
+        }
+
+        .panel-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .panel-title h2 {
+            margin: 0;
+            font-size: 13px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--text-1);
+        }
+
+        .panel-title span { font-size: 11px; color: var(--text-2); }
+
+        /* Status */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .status-card {
+            min-height: 72px;
+            padding: 12px;
+            border-radius: 16px;
+            border: 1px solid rgba(129,170,197,0.12);
+            background:
+                linear-gradient(180deg, rgba(255,255,255,0.03), transparent 58%),
+                rgba(9,17,25,0.56);
+        }
+
+        .status-caption {
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-2);
+            margin-bottom: 10px;
+        }
+
+        .status-indicator { display: flex; align-items: center; gap: 10px; }
+
+        .status-dot {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            flex: 0 0 auto;
+            background: #666;
+            box-shadow: 0 0 0 4px rgba(255,255,255,0.04);
+            transition: background 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+            box-shadow: 0 0 0 4px rgba(97,232,166,0.12), 0 0 14px rgba(97,232,166,0.35);
+        }
+
+        .status-dot.waiting {
+            background: var(--warn);
+            box-shadow: 0 0 0 4px rgba(255,215,107,0.12), 0 0 14px rgba(255,215,107,0.30);
+        }
+
+        .status-dot.error {
+            background: var(--error);
+            box-shadow: 0 0 0 4px rgba(255,123,123,0.12), 0 0 14px rgba(255,123,123,0.28);
+        }
+
+        .status-text { display: block; font-size: 13px; line-height: 1.35; color: var(--text-0); }
+
+        /* Inputs */
+        .config-copy, .micro-copy {
+            font-size: 11px; line-height: 1.55; color: var(--text-2); margin-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-2);
+            margin-bottom: 8px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 13px;
+            border: 1px solid rgba(129,170,197,0.14);
+            border-radius: 12px;
+            background: var(--input);
+            color: var(--text-0);
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        input[type="text"]:focus {
+            border-color: rgba(95,211,255,0.48);
+            box-shadow: 0 0 0 3px rgba(95,211,255,0.1);
+        }
+
+        input[type="text"]:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Buttons */
+        .button-row { display: grid; grid-template-columns: 1fr; margin-top: 10px; }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        button {
+            appearance: none;
+            border: 0;
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            color: var(--text-0);
+            cursor: pointer;
+            transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+            background: var(--button-dark);
+            box-shadow: inset 0 0 0 1px rgba(129,170,197,0.14);
+        }
+
+        button:hover:not(:disabled) { transform: translateY(-1px); }
+        button:disabled { cursor: not-allowed; opacity: 0.4; }
+
+        .primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+            color: #081119;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18), 0 10px 20px rgba(17,174,240,0.28);
+        }
+
+        .secondary {
+            background: linear-gradient(135deg, rgba(97,232,166,0.16), rgba(17,174,240,0.08)), var(--button-dark);
+        }
+
+        .danger {
+            background: linear-gradient(135deg, #ff5f6d, #d32f2f);
+            color: #fff;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18), 0 10px 20px rgba(211,47,47,0.28);
+        }
+
+        .utility { background: rgba(8,17,26,0.92); }
+
+        /* Log */
+        .log-container {
+            max-height: 220px;
+            overflow-y: auto;
+            border-radius: 14px;
+            border: 1px solid rgba(129,170,197,0.1);
+            background: rgba(8,15,22,0.82);
+            padding: 8px;
+        }
+
+        .log-entry {
+            font-size: 11px;
+            line-height: 1.5;
+            margin-bottom: 7px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            color: var(--text-1);
+            background: rgba(15,24,33,0.5);
+            word-break: break-word;
+            font-family: "Cascadia Code", "Fira Code", "SF Mono", monospace;
+        }
+
+        .log-entry:last-child { margin-bottom: 0; }
+        .log-entry.cmd { border-left: 3px solid rgba(95,211,255,0.6); color: #b6e6ff; }
+        .log-entry.ok  { border-left: 3px solid rgba(97,232,166,0.7); color: #b3f4d2; }
+        .log-entry.err { border-left: 3px solid rgba(255,123,123,0.8); color: #ffadad; }
+
+        .footer-note {
+            text-align: center;
+            color: var(--text-2);
+            font-size: 10px;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            padding: 4px 0 2px;
+        }
+    </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>After Effects MCP</h1>
-      <p class="subtitle">After Effects MCP Bridge</p>
-    </header>
+    <div class="shell">
 
-    <section class="license-section">
-      <h2>License</h2>
-      <p class="license-hint">Paste your key and click Activate. Saved to <code>~/.ae-mcp/license.key</code>; restart After Effects + the MCP client to apply.</p>
-      <input type="text" id="licenseKey" class="license-input" placeholder="AEMCP-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
-      <div class="license-row">
-        <button id="activateBtn" class="btn btn-primary">Activate License</button>
-        <span id="licenseState" class="license-state">Checking…</span>
-      </div>
-    </section>
+        <section class="hero">
+            <div class="eyebrow">After Effects Automation</div>
+            <h1>AE MCP Bridge</h1>
+            <div class="hero-copy">
+                Real-time file bridge for Claude Code and other MCP clients. Runs ExtendScript inside After Effects — compositions, layers, effects, and render queue.
+            </div>
+            <div class="hero-meta">
+                <div class="meta-card">
+                    <span class="meta-label">Mode</span>
+                    <span class="meta-value">CEP Runtime</span>
+                </div>
+                <div class="meta-card">
+                    <span class="meta-label">Commands</span>
+                    <span class="meta-value" id="cmdCount">0</span>
+                </div>
+                <div class="meta-card">
+                    <span class="meta-label">Plugin</span>
+                    <span class="meta-value" id="pluginVersion">—</span>
+                </div>
+            </div>
+        </section>
 
-    <section class="status-section">
-      <h2>Status</h2>
-      <pre id="status">Loading...</pre>
-    </section>
+        <section class="panel">
+            <div class="panel-title">
+                <h2>License</h2>
+                <span id="licenseState">Checking…</span>
+            </div>
+            <div class="config-copy">
+                Paste your license key and click Activate. Saved to
+                <code>~/.ae-mcp/license.key</code> — restart After Effects + the MCP client to apply it.
+            </div>
+            <label for="licenseKey">License Key</label>
+            <input type="text" id="licenseKey" placeholder="AEMCP-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
+            <div class="button-row">
+                <button class="primary" id="btnActivate">Activate License</button>
+            </div>
+        </section>
 
-    <section class="controls">
-      <button id="startBtn" class="btn btn-primary">Start</button>
-      <button id="stopBtn" class="btn btn-secondary" disabled>Stop</button>
-      <button id="cleanupBtn" class="btn btn-secondary">Cleanup</button>
-    </section>
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Status</h2>
+                <span>Live bridge + host checks</span>
+            </div>
+            <div class="status-grid">
+                <div class="status-card">
+                    <div class="status-caption">Bridge</div>
+                    <div class="status-indicator">
+                        <div class="status-dot" id="bridgeDot"></div>
+                        <span class="status-text" id="bridgeText">Stopped</span>
+                    </div>
+                </div>
+                <div class="status-card">
+                    <div class="status-caption">After Effects</div>
+                    <div class="status-indicator">
+                        <div class="status-dot" id="aeDot"></div>
+                        <span class="status-text" id="aeText">—</span>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-    <section class="log-section">
-      <h2>Log</h2>
-      <pre id="log"></pre>
-    </section>
-  </div>
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Controls</h2>
+                <span>Restart, cleanup, clear</span>
+            </div>
+            <div class="button-grid">
+                <button class="primary" id="btnRestart">Restart Bridge</button>
+                <button class="utility" id="btnClear">Clear Log</button>
+            </div>
+            <div class="micro-copy" style="margin-top: 10px; margin-bottom: 0;">
+                Bridge auto-starts when the panel opens. Reload the panel (close + reopen) after updating bridge code to flush stale scripts from memory.
+            </div>
+        </section>
 
-  <!-- CSInterface library -->
-  <script src="./lib/CSInterface.js"></script>
-  <script src="js/main.js"></script>
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Activity Log</h2>
+                <span>Bridge telemetry</span>
+            </div>
+            <div class="log-container" id="log"></div>
+        </section>
+
+        <div class="footer-note">AE MCP Bridge · CEP Panel</div>
+    </div>
+
+    <script src="./lib/CSInterface.js"></script>
+    <script src="js/main.js"></script>
 </body>
 </html>
