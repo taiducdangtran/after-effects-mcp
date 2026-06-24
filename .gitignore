@@ -39,3 +39,6 @@ Thumbs.db
 
 # After Effects MCP file-bridge command queue (runtime IPC, co-located with the server)
 ae-mcp-commands/
+
+# CodeGraph local index (machine-specific, regenerated via `codegraph init`)
+.codegraph/
