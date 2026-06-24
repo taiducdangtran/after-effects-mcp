@@ -254,7 +254,7 @@ async function main() {
   const transport = new StdioServerTransport();
 
   // Exit when the MCP client disconnects (closes our stdin) instead of lingering
-  // as an orphan. Orphaned servers keep locking the ~/after-effects-mcp command
+  // as an orphan. Orphaned servers keep locking the ~/.ae-mcp command
   // files, so a freshly-spawned instance collides and the client times out.
   // (Hung-duplicate-process bug, Windows, 2026.) Guarded so we exit once.
   let shuttingDown = false;

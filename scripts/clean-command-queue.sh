@@ -3,7 +3,7 @@
 # clean-command-queue.sh — dọn hàng đợi IPC file-bridge của After Effects MCP.
 #
 # After Effects MCP nói chuyện với After Effects qua các file lệnh đặt trong
-#   ~/after-effects-mcp/ae-mcp-commands/
+#   ~/.ae-mcp/ae-mcp-commands/
 # Mỗi lệnh để lại file rác: *.json (lệnh), *.response (phản hồi), *.processed
 # (đã xử lý). Thư mục này đã được .gitignore nên không vào git, nhưng file rác
 # tích lại theo thời gian (đã từng có ~850 file / 3.5MB). Server tự tạo lại thư
@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-QUEUE_DIR="${QUEUE_DIR:-$HOME/after-effects-mcp/ae-mcp-commands}"
+QUEUE_DIR="${QUEUE_DIR:-$HOME/.ae-mcp/ae-mcp-commands}"
 AGE_MIN=60
 DELETE_ALL=0
 

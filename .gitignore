@@ -38,7 +38,9 @@ Thumbs.db
 *.tmp
 .cache/
 
-# After Effects MCP file-bridge command queue (runtime IPC, co-located with the server)
+# After Effects MCP file-bridge command queue — runtime IPC, lives at
+# ~/.ae-mcp/ae-mcp-commands (outside the repo). Safety-net ignore in case a
+# legacy in-repo queue dir ever reappears.
 ae-mcp-commands/
 
 # CodeGraph local index (machine-specific, regenerated via `codegraph init`)
