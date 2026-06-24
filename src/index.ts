@@ -88,6 +88,7 @@ if (args.includes('--install')) {
     ? [explicit]
     : (['claude', 'claude-code', 'antigravity'] as McpClient[]);
 
+  const registrationFailed: string[] = [];
   for (const client of clients) {
     console.log(`\n→ Registering with ${client}...`);
     try {
@@ -97,8 +98,13 @@ if (args.includes('--install')) {
         if (r.backupPath) console.log(`  Backup of previous config: ${r.backupPath}`);
       }
     } catch (e) {
-      console.error(`  ${e instanceof Error ? e.message : String(e)}`);
-      process.exit(1);
+      // A single client's bad/locked config must NOT abort the whole install —
+      // process.exit(1) here silently skipped Step 3 (skills) AND every client
+      // after this one. Worst on Windows: Antigravity writes 2–3 mcp_config.json
+      // files there (vs a single symlink on macOS) and ~/.claude.json can be
+      // mid-rewrite, so the odds one is malformed/locked are higher. Keep going.
+      registrationFailed.push(client);
+      console.error(`  Skipped ${client}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
@@ -125,7 +131,11 @@ Next steps:
      config on exit, so a half-closed app can clobber what was just installed).
      The server appears as "ae-mcp".${skillsInstalled ? `
   3. ${skillsInstalled} AE skills are installed — in Claude Code type
-     /tglt-ae-onboarding to start.` : ""}
+     /tglt-ae-onboarding to start.` : ""}${registrationFailed.length ? `
+
+⚠ Could not register: ${registrationFailed.join(', ')} (config missing/locked/invalid
+   JSON). Skills + the other clients were still installed. Fix or delete that
+   client's config, then re-run:  ae-mcp --install --skip-cep` : ""}
 `);
   process.exit(0);
 }
