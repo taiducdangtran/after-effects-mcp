@@ -12,7 +12,8 @@ import {
   wrapInUndoGroup,
   generateResultObject,
   colorToES3,
-  arrayToES3
+  arrayToES3,
+  objectToES3
 } from './helpers.js';
 import { EFFECT_MATCH_NAMES } from '../../types/aeTypes.js';
 
@@ -233,6 +234,8 @@ export function generateApplyEffect(params: {
 
       if (Array.isArray(value)) {
         script += '    propRef.setValue(' + arrayToES3(value) + ');\n';
+      } else if (value === null) {
+        /* skip: null has no settable value */
       } else if (typeof value === 'object' && value.r !== undefined) {
         script += '    propRef.setValue(' + colorToES3(value) + ');\n';
       } else if (typeof value === 'number' || typeof value === 'boolean') {
@@ -280,6 +283,13 @@ export function generateApplyEffectTemplate(params: {
 
   const intensity = params.intensity !== undefined ? params.intensity / 100 : 1;
 
+  // Enum/menu-index properties whose numeric value is a selection index, NOT a
+  // magnitude. Scaling these by intensity would corrupt the menu choice (e.g.
+  // 'Ramp Shape': 2 = Radial). These pass through unscaled.
+  const NON_SCALABLE_PROPS: Record<string, boolean> = {
+    'Ramp Shape': true
+  };
+
   script += 'var effects = layer.property("Effects");\n';
   script += 'var addedEffects = [];\n';
 
@@ -298,8 +308,9 @@ export function generateApplyEffectTemplate(params: {
         value = params.customParams[propName];
       }
 
-      // Scale numeric values by intensity
-      if (typeof value === 'number' && intensity !== 1) {
+      // Scale numeric values by intensity — but skip enum/menu-index props
+      // whose value is a selection index, not a magnitude.
+      if (typeof value === 'number' && intensity !== 1 && !NON_SCALABLE_PROPS[propName]) {
         value = value * intensity;
       }
 
@@ -309,6 +320,17 @@ export function generateApplyEffectTemplate(params: {
 
       if (Array.isArray(value)) {
         script += '      propRef.setValue(' + arrayToES3(value) + ');\n';
+      } else if (typeof value === 'string') {
+        script += '      propRef.setValue("' + escapeString(value) + '");\n';
+      } else if (value !== null && typeof value === 'object') {
+        // Plain object: emit a color array when it carries r/g/b, otherwise a
+        // generic ES3 object literal. Bare concatenation here would have
+        // produced invalid "[object Object]" in the generated script.
+        if (value.r !== undefined) {
+          script += '      propRef.setValue(' + colorToES3(value) + ');\n';
+        } else {
+          script += '      propRef.setValue(' + objectToES3(value) + ');\n';
+        }
       } else {
         script += '      propRef.setValue(' + value + ');\n';
       }
@@ -371,6 +393,8 @@ export function generateModifyEffectProperties(params: {
 
     if (Array.isArray(value)) {
       script += '    propRef.setValue(' + arrayToES3(value) + ');\n';
+    } else if (value === null) {
+      /* skip: null has no settable value */
     } else if (typeof value === 'object' && value.r !== undefined) {
       script += '    propRef.setValue(' + colorToES3(value) + ');\n';
     } else if (typeof value === 'number' || typeof value === 'boolean') {

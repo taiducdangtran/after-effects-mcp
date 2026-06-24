@@ -421,6 +421,8 @@ export function generateCreateLogoReveal(params: {
     script += '    break;\n';
     script += '  }\n';
     script += '}\n';
+  } else {
+    script += 'var logoItem = null;\n';
   }
 
   script += 'if (!logoItem) {\n';

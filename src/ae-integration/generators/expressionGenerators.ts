@@ -164,7 +164,7 @@ const EXPRESSION_TEMPLATES: Record<string, {
 
   // Physics expressions
   bounce: {
-    expression: 'var amplitude = {{amplitude}};\nvar frequency = {{frequency}};\nvar decay = {{decay}};\nvar numKeys = numKeys;\nif (numKeys > 0) {\n  var t = time - key(numKeys).time;\n  if (t > 0) {\n    var v = velocityAtTime(key(numKeys).time - 0.001);\n    value + v * amplitude * Math.sin(frequency * t * 2 * Math.PI) / Math.exp(decay * t);\n  } else {\n    value;\n  }\n} else {\n  value;\n}',
+    expression: 'var amplitude = {{amplitude}};\nvar frequency = {{frequency}};\nvar decay = {{decay}};\nif (numKeys > 0) {\n  var t = time - key(numKeys).time;\n  if (t > 0) {\n    var v = velocityAtTime(key(numKeys).time - 0.001);\n    value + v * amplitude * Math.sin(frequency * t * 2 * Math.PI) / Math.exp(decay * t);\n  } else {\n    value;\n  }\n} else {\n  value;\n}',
     description: 'Bouncy overshoot after keyframes',
     params: {
       amplitude: { type: 'number', default: 0.1, description: 'Bounce amplitude' },
@@ -173,14 +173,14 @@ const EXPRESSION_TEMPLATES: Record<string, {
     }
   },
   inertia: {
-    expression: 'var friction = {{friction}};\nvar numKeys = numKeys;\nif (numKeys > 0) {\n  var t = time - key(numKeys).time;\n  if (t > 0) {\n    var v = velocityAtTime(key(numKeys).time - 0.001);\n    value + v * (1 - Math.exp(-friction * t)) / friction;\n  } else {\n    value;\n  }\n} else {\n  value;\n}',
+    expression: 'var friction = {{friction}};\nif (numKeys > 0) {\n  var t = time - key(numKeys).time;\n  if (t > 0) {\n    var v = velocityAtTime(key(numKeys).time - 0.001);\n    value + v * (1 - Math.exp(-friction * t)) / friction;\n  } else {\n    value;\n  }\n} else {\n  value;\n}',
     description: 'Inertia/momentum after keyframes',
     params: {
       friction: { type: 'number', default: 5, description: 'Friction coefficient' }
     }
   },
   overshoot: {
-    expression: 'var frequency = {{frequency}};\nvar decay = {{decay}};\nvar numKeys = numKeys;\nif (numKeys > 0) {\n  var t = time - key(numKeys).time;\n  if (t > 0) {\n    var startVal = key(numKeys).value;\n    var endVal = value;\n    var delta = endVal - startVal;\n    endVal + delta * Math.sin(frequency * t * Math.PI) * Math.exp(-decay * t);\n  } else {\n    value;\n  }\n} else {\n  value;\n}',
+    expression: 'var frequency = {{frequency}};\nvar decay = {{decay}};\nif (numKeys > 0) {\n  var t = time - key(numKeys).time;\n  if (t > 0) {\n    var startVal = key(numKeys).value;\n    var endVal = value;\n    var delta = endVal - startVal;\n    endVal + delta * Math.sin(frequency * t * Math.PI) * Math.exp(-decay * t);\n  } else {\n    value;\n  }\n} else {\n  value;\n}',
     description: 'Overshoot animation effect',
     params: {
       frequency: { type: 'number', default: 3, description: 'Oscillation frequency' },
@@ -188,7 +188,7 @@ const EXPRESSION_TEMPLATES: Record<string, {
     }
   },
   springy: {
-    expression: 'var mass = {{mass}};\nvar stiffness = {{stiffness}};\nvar damping = {{damping}};\nvar numKeys = numKeys;\nif (numKeys > 0) {\n  var t = time - key(numKeys).time;\n  if (t > 0) {\n    var omega = Math.sqrt(stiffness / mass);\n    var zeta = damping / (2 * Math.sqrt(mass * stiffness));\n    var amplitude = velocityAtTime(key(numKeys).time - 0.001) / omega;\n    if (zeta < 1) {\n      var omegaD = omega * Math.sqrt(1 - zeta * zeta);\n      value + amplitude * Math.exp(-zeta * omega * t) * Math.sin(omegaD * t);\n    } else {\n      value;\n    }\n  } else {\n    value;\n  }\n} else {\n  value;\n}',
+    expression: 'var mass = {{mass}};\nvar stiffness = {{stiffness}};\nvar damping = {{damping}};\nif (numKeys > 0) {\n  var t = time - key(numKeys).time;\n  if (t > 0) {\n    var omega = Math.sqrt(stiffness / mass);\n    var zeta = damping / (2 * Math.sqrt(mass * stiffness));\n    var amplitude = velocityAtTime(key(numKeys).time - 0.001) / omega;\n    if (zeta < 1) {\n      var omegaD = omega * Math.sqrt(1 - zeta * zeta);\n      value + amplitude * Math.exp(-zeta * omega * t) * Math.sin(omegaD * t);\n    } else {\n      value;\n    }\n  } else {\n    value;\n  }\n} else {\n  value;\n}',
     description: 'Spring physics simulation',
     params: {
       mass: { type: 'number', default: 1, description: 'Mass' },
@@ -220,7 +220,18 @@ function processExpressionTemplate(
         ? params[paramName]
         : paramDef.default;
       const placeholder = '{{' + paramName + '}}';
-      expression = expression.split(placeholder).join(String(value));
+      // String-typed params are substituted INSIDE an AE-expression string
+      // literal (e.g. thisComp.layer("{{targetLayer}}")). Escape backslashes
+      // and double-quotes so a value containing them stays a valid literal and
+      // can't break out of / inject into the expression. Numeric params pass
+      // through unchanged.
+      let replacement: string;
+      if (paramDef.type === 'string') {
+        replacement = String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      } else {
+        replacement = String(value);
+      }
+      expression = expression.split(placeholder).join(replacement);
     }
   }
 
@@ -388,8 +399,10 @@ export function generateAddExpressionControl(params: {
         script += 'effect.property("' + propName + '").setValue([' + params.defaultValue.join(', ') + ']);\n';
       } else if (typeof params.defaultValue === 'boolean') {
         script += 'effect.property("' + propName + '").setValue(' + (params.defaultValue ? 1 : 0) + ');\n';
+      } else if (typeof params.defaultValue === 'string') {
+        script += 'effect.property("' + propName + '").setValue("' + escapeString(String(params.defaultValue)) + '");\n';
       } else {
-        script += 'effect.property("' + propName + '").setValue(' + params.defaultValue + ');\n';
+        script += 'effect.property("' + propName + '").setValue(' + Number(params.defaultValue) + ');\n';
       }
     }
   }

@@ -168,6 +168,12 @@ export function generateApplyEasyEase(params: {
     script += 'var endKey = prop.numKeys;\n';
   }
 
+  // Guard against out-of-range keyframe indices before touching temporal ease,
+  // so we throw a clean error instead of an opaque AE exception.
+  script += 'if (endKey > prop.numKeys || startKey < 1) {\n';
+  script += '  throw new Error("Keyframe index out of range");\n';
+  script += '}\n';
+
   // Temporal-ease array length = what AE actually uses for this property
   // (spatial props use 1 regardless of dimensions). Read it from an existing
   // key instead of inferring from propertyValueType.
@@ -225,7 +231,7 @@ export function generateSetTemporalEase(params: {
   script += generatePropertyAccess('layer', params.property);
 
   script += 'var keyIndex = ' + params.keyframeIndex + ';\n';
-  script += 'if (keyIndex > prop.numKeys) {\n';
+  script += 'if (keyIndex < 1 || keyIndex > prop.numKeys) {\n';
   script += '  throw new Error("Keyframe index out of range");\n';
   script += '}\n';
 

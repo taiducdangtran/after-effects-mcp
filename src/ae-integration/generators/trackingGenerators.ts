@@ -267,8 +267,8 @@ export function generateApplyTrackerToLayer(params: {
   script += 'try { _featureCenter = _pointGroup.property("ADBE Feature Center"); } catch(e) {}\n';
   script += 'if (!_featureCenter || _featureCenter.numKeys < 1) throw new Error("Tracker has 0 keyframes — run Analyze in AE Tracker panel before applying.");\n';
 
-  const offsetX = params.offset ? params.offset[0] : 0;
-  const offsetY = params.offset ? params.offset[1] : 0;
+  const offsetX = (params.offset && params.offset.length >= 1 && typeof params.offset[0] === 'number') ? params.offset[0] : 0;
+  const offsetY = (params.offset && params.offset.length >= 2 && typeof params.offset[1] === 'number') ? params.offset[1] : 0;
 
   if (applyTo === 'position') {
     // Copy Feature Center keyframes to target layer Position
@@ -296,6 +296,7 @@ export function generateApplyTrackerToLayer(params: {
     // Corner pin: add/find Corner Pin effect on target, link 4 track points
     script += 'var _cpFx = null;\n';
     script += 'var _fxList = _tgtLayer.property("Effects");\n';
+    script += 'if (!_fxList) throw new Error("Target layer has no Effects group (camera/light/audio layers cannot host a Corner Pin) — choose an AV layer.");\n';
     script += 'for (var _fxi = 1; _fxi <= _fxList.numProperties; _fxi++) {\n';
     script += '  if (_fxList.property(_fxi).matchName === "ADBE Corner Pin") { _cpFx = _fxList.property(_fxi); break; }\n';
     script += '}\n';

@@ -76,6 +76,11 @@ export function generateReplaceFootage(params: {
   itemName?: string;
   newPath: string;
 }): string {
+  // Without itemId or itemName the generated script never declares `var item`,
+  // so the later `if (!item)` check throws a ReferenceError. Fail fast instead.
+  if (!params.itemId && !params.itemName) {
+    throw new Error('replace_footage requires itemId or itemName');
+  }
   let script = '';
   script += generateProjectCheck();
 

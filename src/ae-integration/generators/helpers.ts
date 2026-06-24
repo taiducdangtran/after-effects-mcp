@@ -93,10 +93,16 @@ export function objectToES3(obj: Record<string, any>): string {
  * Convert color object to AE color array [r, g, b] or [r, g, b, a]
  */
 export function colorToES3(color: { r: number; g: number; b: number; a?: number }): string {
+  // Coalesce each channel per-channel: a missing/non-numeric channel becomes 0
+  // instead of emitting `undefined` (which yields a broken ES3 array).
+  const r = (typeof color.r === 'number') ? color.r : 0;
+  const g = (typeof color.g === 'number') ? color.g : 0;
+  const b = (typeof color.b === 'number') ? color.b : 0;
   if (color.a !== undefined) {
-    return '[' + color.r + ', ' + color.g + ', ' + color.b + ', ' + color.a + ']';
+    const a = (typeof color.a === 'number') ? color.a : 0;
+    return '[' + r + ', ' + g + ', ' + b + ', ' + a + ']';
   }
-  return '[' + color.r + ', ' + color.g + ', ' + color.b + ']';
+  return '[' + r + ', ' + g + ', ' + b + ']';
 }
 
 /**
@@ -364,9 +370,56 @@ export function generateInterpolationType(type: string): string {
 
 /**
  * Generate ES3 code for blend mode
+ *
+ * Resolves the requested mode through an allow-list of valid AE BlendingMode
+ * constants so an invalid/odd user value can't produce a broken ExtendScript
+ * reference or be used for injection. Falls back to NORMAL. Input keys are
+ * normalized (uppercased, spaces/hyphens → underscore) to accept friendly
+ * forms like "soft light" or "color-dodge".
  */
 export function generateBlendMode(mode: string): string {
-  return 'BlendingMode.' + mode;
+  const blendMap: Record<string, string> = {
+    'NORMAL': 'BlendingMode.NORMAL',
+    'DISSOLVE': 'BlendingMode.DISSOLVE',
+    'DANCING_DISSOLVE': 'BlendingMode.DANCING_DISSOLVE',
+    'DARKEN': 'BlendingMode.DARKEN',
+    'MULTIPLY': 'BlendingMode.MULTIPLY',
+    'COLOR_BURN': 'BlendingMode.COLOR_BURN',
+    'CLASSIC_COLOR_BURN': 'BlendingMode.CLASSIC_COLOR_BURN',
+    'LINEAR_BURN': 'BlendingMode.LINEAR_BURN',
+    'DARKER_COLOR': 'BlendingMode.DARKER_COLOR',
+    'LIGHTEN': 'BlendingMode.LIGHTEN',
+    'SCREEN': 'BlendingMode.SCREEN',
+    'COLOR_DODGE': 'BlendingMode.COLOR_DODGE',
+    'CLASSIC_COLOR_DODGE': 'BlendingMode.CLASSIC_COLOR_DODGE',
+    'LINEAR_DODGE': 'BlendingMode.LINEAR_DODGE',
+    'ADD': 'BlendingMode.ADD',
+    'LIGHTER_COLOR': 'BlendingMode.LIGHTER_COLOR',
+    'OVERLAY': 'BlendingMode.OVERLAY',
+    'SOFT_LIGHT': 'BlendingMode.SOFT_LIGHT',
+    'HARD_LIGHT': 'BlendingMode.HARD_LIGHT',
+    'LINEAR_LIGHT': 'BlendingMode.LINEAR_LIGHT',
+    'VIVID_LIGHT': 'BlendingMode.VIVID_LIGHT',
+    'PIN_LIGHT': 'BlendingMode.PIN_LIGHT',
+    'HARD_MIX': 'BlendingMode.HARD_MIX',
+    'DIFFERENCE': 'BlendingMode.DIFFERENCE',
+    'CLASSIC_DIFFERENCE': 'BlendingMode.CLASSIC_DIFFERENCE',
+    'EXCLUSION': 'BlendingMode.EXCLUSION',
+    'SUBTRACT': 'BlendingMode.SUBTRACT',
+    'DIVIDE': 'BlendingMode.DIVIDE',
+    'HUE': 'BlendingMode.HUE',
+    'SATURATION': 'BlendingMode.SATURATION',
+    'COLOR': 'BlendingMode.COLOR',
+    'LUMINOSITY': 'BlendingMode.LUMINOSITY',
+    'STENCIL_ALPHA': 'BlendingMode.STENCIL_ALPHA',
+    'STENCIL_LUMA': 'BlendingMode.STENCIL_LUMA',
+    'SILHOUETTE_ALPHA': 'BlendingMode.SILHOUETTE_ALPHA',
+    'SILHOUETTE_LUMA': 'BlendingMode.SILHOUETTE_LUMA',
+    'ALPHA_ADD': 'BlendingMode.ALPHA_ADD',
+    'LUMINESCENT_PREMUL': 'BlendingMode.LUMINESCENT_PREMUL'
+  };
+  const key = typeof mode === 'string' ? mode.toUpperCase().replace(/[\s-]+/g, '_') : '';
+  return blendMap[key] || 'BlendingMode.NORMAL';
 }
 
 /**

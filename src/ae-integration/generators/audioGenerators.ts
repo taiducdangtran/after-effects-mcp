@@ -255,16 +255,28 @@ export function generateApplyVoiceCleanupChain(params: {
   script += 'var appliedEffects = [];\n';
   script += 'var errors = [];\n';
 
-  // 1. High-Low Pass
+  // 1a. High-Low Pass — High Pass (cut low rumble below lowCut)
   script += 'try {\n';
   script += '  var hlp = effects.addProperty("ADBE HighLowPass");\n';
   script += '  if (hlp) {\n';
-  // Filter Options: 1=High Pass, 2=Low Pass, 3=Band Pass, 4=Band Stop — we want Band Pass to cut both ends
+  // Filter Options: 1=High Pass, 2=Low Pass, 3=Band Pass, 4=Band Stop.
+  // A single ADBE HighLowPass can only do one end, so we stack two instances:
+  // this one high-passes the low rumble, the next low-passes the high hiss.
   script += '    try { hlp.property("Filter Options").setValue(1); } catch(e) {}\n'; // High Pass (cut low rumble)
   script += '    try { hlp.property("Cutoff Frequency").setValue(' + lowCut + '); } catch(e) {}\n';
   script += '    appliedEffects.push({ name: hlp.name, matchName: hlp.matchName, index: hlp.propertyIndex });\n';
   script += '  }\n';
   script += '} catch (e) { errors.push("HighLowPass: " + (e.message || e)); }\n';
+
+  // 1b. High-Low Pass — Low Pass (cut high hiss above highCut)
+  script += 'try {\n';
+  script += '  var hlp2 = effects.addProperty("ADBE HighLowPass");\n';
+  script += '  if (hlp2) {\n';
+  script += '    try { hlp2.property("Filter Options").setValue(2); } catch(e) {}\n'; // Low Pass (cut high hiss)
+  script += '    try { hlp2.property("Cutoff Frequency").setValue(' + highCut + '); } catch(e) {}\n';
+  script += '    appliedEffects.push({ name: hlp2.name, matchName: hlp2.matchName, index: hlp2.propertyIndex });\n';
+  script += '  }\n';
+  script += '} catch (e) { errors.push("HighLowPass(LowPass): " + (e.message || e)); }\n';
 
   // 2. Parametric EQ — presence boost
   script += 'try {\n';

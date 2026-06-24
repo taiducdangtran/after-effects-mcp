@@ -224,13 +224,16 @@ export function generateGetLayerInfo(params: {
   script += '  source: layer.source ? layer.source.name : null\n';
   script += '};\n';
 
-  // Get transform values if available
+  // Get transform values if available. Scale/Opacity/Anchor Point (and even
+  // Position on some layer kinds) are NULL on Camera/Light layers, so each read
+  // is null-guarded the same way Rotation already was — otherwise dereferencing
+  // .value throws and the whole call fails for cameras/lights.
   script += 'if (layer.property("Transform")) {\n';
-  script += '  info.position = layer.property("Position").value;\n';
-  script += '  info.scale = layer.property("Scale").value;\n';
+  script += '  var _posP = layer.property("Position"); if (_posP) info.position = _posP.value;\n';
+  script += '  var _scaleP = layer.property("Scale"); if (_scaleP) info.scale = _scaleP.value;\n';
   script += '  info.rotation = layer.property("Rotation") ? layer.property("Rotation").value : 0;\n';
-  script += '  info.opacity = layer.property("Opacity").value;\n';
-  script += '  info.anchorPoint = layer.property("Anchor Point").value;\n';
+  script += '  var _opacityP = layer.property("Opacity"); if (_opacityP) info.opacity = _opacityP.value;\n';
+  script += '  var _anchorP = layer.property("Anchor Point"); if (_anchorP) info.anchorPoint = _anchorP.value;\n';
   script += '}\n';
 
   script += 'info;\n';
