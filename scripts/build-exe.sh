@@ -47,6 +47,16 @@ UninstPage uninstConfirm
 UninstPage instfiles
 
 Section "Install"
+  ; Stop any running server first — a previous version keeps ae-mcp.exe RUNNING
+  ; (launched + held open by Claude Desktop / Claude Code). Windows locks a
+  ; running executable's file, so the RMDir/File below would fail on upgrade
+  ; with "Error opening file for writing". Kill it, then let the OS release the
+  ; lock before overwriting.
+  DetailPrint "Dong server cu dang chay (neu co)..."
+  nsExec::ExecToLog 'taskkill /F /T /IM ae-mcp.exe'
+  Pop \$0
+  Sleep 1500
+
   ; Wipe any previous install so the new version fully replaces it (no stale
   ; files). User data lives in ~/.ae-mcp, not here, so this is safe.
   RMDir /r "\$INSTDIR"
