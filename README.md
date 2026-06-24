@@ -98,13 +98,13 @@ Add to your MCP settings (`~/.claude/settings.json`):
 }
 ```
 
-**Bonus:** This repo includes a **Claude Code Skill** for enhanced After Effects automation. Copy the skill files to your Claude Code skills directory:
+**Bonus:** This repo ships **Claude Code Skills** for After Effects automation in [`.claude/skills/`](.claude/skills/) — the `ae-mcp` reference skill plus the granular TGLT skills (`ae-hub`, `ae-motion`, `ae-from-idea`, …). The `--install` flow copies them into `~/.claude/skills/` automatically; to install by hand:
 
 ```bash
-cp -r SKILL/* ~/.claude/skills/
+cp -r .claude/skills/* ~/.claude/skills/
 ```
 
-The Claude Code skill provides specialized knowledge about After Effects workflows, property formats, and best practices. See [`SKILL/SKILL.md`](SKILL/SKILL.md) for details.
+The skills provide specialized knowledge about After Effects workflows, property formats, and best practices. See [`.claude/skills/ae-mcp/SKILL.md`](.claude/skills/ae-mcp/SKILL.md) for the reference.
 </details>
 
 ### Step 4: Launch After Effects
@@ -256,9 +256,9 @@ ae-mcp/
 │   ├── CSXS/manifest.xml
 │   ├── jsx/host.jsx              # ExtendScript host
 │   └── js/main.js                # Panel JavaScript
-├── SKILL/                        # Claude Code skill
-│   ├── SKILL.md                  # Skill definition
-│   └── examples.md               # Animation examples
+├── .claude/skills/               # Claude Code skills (versioned)
+│   ├── ae-mcp/                   # Reference skill: property formats + AE→MOGRT bridge
+│   └── ae-hub, ae-motion, …      # 12 granular TGLT skills
 └── scripts/                      # Installation scripts
 ```
 

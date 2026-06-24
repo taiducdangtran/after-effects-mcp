@@ -68,9 +68,9 @@ After Effects MCP biến Adobe After Effects thành "MOGRT factory" tự động
 │       ├── ae-mcp-pro-editor-plan.md
 │       └── mcp-server-upgrade-phase-b-origin.md
 │
-├── 📁 SKILL/ ................ Claude Code skill đi kèm
-│   ├── SKILL.md ............. Tên: ae-mcp — generic AE automation
-│   └── examples.md
+├── 📁 .claude/skills/ ....... Claude Code skills (versioned, giống premiere-pro-mcp)
+│   ├── ae-mcp/ ............. Reference skill: property formats + AE→MOGRT bridge (references/)
+│   └── ae-hub, ae-motion … .. 12 skill TGLT granular (ae-* + background-removal)
 │
 ├── 📁 dist/ ................. Build output (TypeScript → JavaScript). Không commit code mới ở đây.
 └── 📁 node_modules/ ......... npm deps
@@ -164,16 +164,16 @@ npm run smoke              # build + scripts/smoke-test.mjs (đếm tool chuẩn
 
 ## 🔗 Skill integration (TGLT workflow)
 
-After Effects MCP **không phải skill độc lập**. Nó được điều phối bởi 2 skill chính trong workflow TGLT:
+AE MCP có bộ skill riêng (`ae-hub` router + 11 ae-* + `background-removal` + `ae-mcp` reference) tại `after-effects-mcp/.claude/skills/`, và phối hợp với các skill Premiere trong workflow TGLT:
 
-| Skill | Đường dẫn | Vai trò |
+| Skill | Đường dẫn (repo) | Vai trò |
 |---|---|---|
-| `tglt-ae-from-idea` | `~/premiere-pro-mcp/.claude/skills/tglt-ae-from-idea/SKILL.md` | Nhận ý tưởng tiếng Việt → 5 câu phỏng vấn → build pipeline After Effects MCP cụ thể → export `.mogrt` |
-| `tglt-graphics-mogrt` | `~/premiere-pro-mcp/.claude/skills/tglt-graphics-mogrt/SKILL.md` | Đặt MOGRT (đã export từ AE) lên timeline Premiere |
-| `tglt-style-tvc` | `~/premiere-pro-mcp/.claude/skills/tglt-style-tvc/SKILL.md` | Style C (TVC/branding) — "dựng đồ hoạ trong AE trước" → trỏ sang `tglt-ae-from-idea` |
-| `tglt-asset-library` | `~/premiere-pro-mcp/.claude/skills/tglt-asset-library/SKILL.md` | Tra cứu catalog MOGRT sẵn có trước khi build mới |
+| `ae-hub` / `ae-from-idea` | `after-effects-mcp/.claude/skills/` | Router AE; ý tưởng tiếng Việt → 5 câu phỏng vấn → pipeline After Effects MCP → export `.mogrt` |
+| `premiere-graphics-mogrt` | `premiere-pro-mcp/.claude/skills/` | Đặt MOGRT (đã export từ AE) lên timeline Premiere |
+| `premiere-style-tvc` | `premiere-pro-mcp/.claude/skills/` | Style C (TVC/branding) — "dựng đồ hoạ trong AE trước" → trỏ sang `ae-from-idea` |
+| `premiere-asset-library` | `premiere-pro-mcp/.claude/skills/` | Tra cứu catalog MOGRT sẵn có trước khi build mới |
 
-Map đầy đủ AE ↔ Premiere ↔ Library: xem `~/premiere-pro-mcp/.claude/skills/tglt-video-editing/AE-INTEGRATION-MAP.md`.
+Cả 2 repo dùng chung quy ước `.claude/skills/<skill>/SKILL.md` (Claude Code project-scoped + nguồn cho `--install`).
 
 ---
 

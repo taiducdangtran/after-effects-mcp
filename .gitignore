@@ -8,8 +8,9 @@ dist/
 # Closed-source distribution build (bun --compile output, see scripts/build-binary.sh)
 release/
 
-# Claude Code IDE settings & docs
-.claude/
+# Claude Code IDE settings & docs — skills/ are versioned, everything else (settings.local.json, etc.) is local
+.claude/*
+!.claude/skills/
 CLAUDE.md
 
 # IDE and editor settings

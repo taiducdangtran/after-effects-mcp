@@ -119,10 +119,12 @@ mkdir -p "$OUT/scripts"
 cp scripts/install-cep.sh "$OUT/scripts/install-cep.sh"
 
 # AE skills → bundled so `--install` can drop them into ~/.claude/skills (see
-# installSkills() in src/install-client.ts). Drop .DS_Store + any symlinks so
+# installSkills() in src/install-client.ts). Source is .claude/skills/ (Claude
+# Code project-scoped location, same convention as premiere-pro-mcp); bundled
+# output stays `skills/` beside the binary. Drop .DS_Store + any symlinks so
 # only real skill folders travel; harmless if the source dir is absent.
-if [ -d skills ]; then
-  cp -R skills "$OUT/skills"
+if [ -d .claude/skills ]; then
+  cp -R .claude/skills "$OUT/skills"
   find "$OUT/skills" -name ".DS_Store" -delete 2>/dev/null || true
   find "$OUT/skills" -type l -delete 2>/dev/null || true
 fi
