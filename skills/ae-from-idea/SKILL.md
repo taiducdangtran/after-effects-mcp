@@ -1,6 +1,6 @@
 ---
 version: 1.0.0
-name: tglt-ae-from-idea
+name: ae-from-idea
 description: |
   Biến ý tưởng tiếng Việt thành blueprint AE MCP → ra .mogrt sẵn import Premiere.
   Dùng khi user mô tả nhu cầu đồ hoạ bằng lời thường (vd: "làm cái lower-third
@@ -8,13 +8,13 @@ description: |
   "outro CTA subscribe") và CHƯA có MOGRT/template phù hợp trong library TGLT.
   Triggers: "làm cái …", "dựng cái …", "tạo MOGRT cho …", "ý tưởng dựng",
   "blueprint AE", "thiết kế đồ hoạ mới". Một phần thư viện dựng video TGLT
-  (hub: tglt-video-editing). Skill này hỏi 5 câu structured rồi build pipeline
-  AE-MCP cụ thể; KHÔNG dùng khi: library đã có MOGRT match (dùng tglt-graphics-mogrt
+  (hub: premiere-video-editing). Skill này hỏi 5 câu structured rồi build pipeline
+  AE-MCP cụ thể; KHÔNG dùng khi: library đã có MOGRT match (dùng premiere-graphics-mogrt
   thẳng), hoặc khi chỉ cần edit text trên MOGRT có sẵn.
 allowed-tools: Bash, Read, Write, Edit, AskUserQuestion
 ---
 
-# tglt-ae-from-idea — Ý tưởng tiếng Việt → MOGRT TGLT
+# ae-from-idea — Ý tưởng tiếng Việt → MOGRT TGLT
 
 Skill này biến mô tả lời nói thành blueprint cụ thể cho AE-MCP pipeline (Phase
 0–3, đã verified live). Output cuối: file `.mogrt` ở
@@ -23,7 +23,7 @@ Skill này biến mô tả lời nói thành blueprint cụ thể cho AE-MCP pip
 ## Khi nào KHÔNG dùng skill này
 
 - Library đã có MOGRT match: `query_tglt_asset_library(category=X, type=mogrt)`
-  trả ≥1 online match → dùng `tglt-graphics-mogrt` workflow thẳng.
+  trả ≥1 online match → dùng `premiere-graphics-mogrt` workflow thẳng.
 - Chỉ cần edit text/color của MOGRT đang import: dùng `set_mogrt_property`.
 - Render trực tiếp `.mp4` không cần MOGRT slot: gọi `render_composition` trực tiếp.
 
@@ -87,7 +87,7 @@ Options:
 ```
 # Step 0: validate prerequisites
 - AE đang chạy với 1 project clean (đã save) → bridge ping OK
-- Brand kit ở ~/tglt-brand-kit.json (hoặc TGLT_BRAND_KIT_PATH)
+- Brand kit ở ~/premiere-brand-kit.json (hoặc TGLT_BRAND_KIT_PATH)
 - Output folder ~/Documents/ae-mcp-output/mogrt/ tồn tại
 
 # Step 1: match dimensions

@@ -1,14 +1,14 @@
 ---
 version: 1.0.0
-name: tglt-ae-hub
+name: ae-hub
 description: |
   Hub điều hướng cho thư viện kỹ năng After Effects MCP của TGLT — 141 tool
   AE, đúc kết từ pipeline MOGRT factory phục vụ Premiere Pro. Dùng khi người
   dùng muốn "làm đồ hoạ trong AE", "dựng motion graphic", "tạo MOGRT",
   "animate trong After Effects", "export .mogrt", hoặc chưa rõ cần khâu nào.
   Skill này XÁC ĐỊNH loại tác vụ rồi chỉ sang skill con phù hợp
-  (tglt-ae-from-idea, tglt-ae-motion, tglt-ae-onboarding, tglt-ae-troubleshoot,
-  tglt-ae-glossary). KHÔNG dùng cho: dựng timeline Premiere (→ tglt-video-editing),
+  (ae-from-idea, ae-motion, ae-onboarding, ae-troubleshoot,
+  ae-glossary). KHÔNG dùng cho: dựng timeline Premiere (→ premiere-video-editing),
   edit ảnh, tạo video AI (→ higgsfield-generate).
 argument-hint: "[mô tả tác vụ hoặc loại đồ hoạ] [đường dẫn project AE nếu có]"
 allowed-tools: Bash, Read, Write, Edit, TodoWrite, mcp__ae-mcp__get_project_info, mcp__ae-mcp__list_compositions
@@ -26,7 +26,7 @@ mcp__ae-mcp__get_project_info()
 ```
 - Nếu lỗi / timeout → AE không chạy hoặc CEP panel chưa mở.
   Hướng dẫn: mở AE → menu **Window › Extensions › After Effects MCP** → thử lại.
-  Lỗi chi tiết → `tglt-ae-troubleshoot`.
+  Lỗi chi tiết → `ae-troubleshoot`.
 - Nếu `projectPath` == "No project" → nhắc user mở / tạo project AE trước.
 
 ---
@@ -35,13 +35,13 @@ mcp__ae-mcp__get_project_info()
 
 | Người dùng muốn gì? | Skill con |
 |---|---|
-| Làm **MOGRT mới** từ ý tưởng mơ hồ ("làm cái lower-third", "outro CTA") | `tglt-ae-from-idea` |
-| **Animate** comp/layer: keyframe, easing, text anim, speed ramp, path | `tglt-ae-motion` |
-| Lần đầu dùng AE-MCP, không biết bắt đầu từ đâu | `tglt-ae-onboarding` |
-| Lỗi tool / không kết nối / treo / font mất dấu | `tglt-ae-troubleshoot` |
-| Hỏi định nghĩa thuật ngữ AE ("comp là gì", "keyframe là sao") | `tglt-ae-glossary` |
-| Cần xem MOGRT trong library có gì trước khi build mới | `tglt-asset-library` (Premiere skill, tra catalog) |
-| Đặt MOGRT lên timeline Premiere sau khi export từ AE | `tglt-graphics-mogrt` (Premiere skill) |
+| Làm **MOGRT mới** từ ý tưởng mơ hồ ("làm cái lower-third", "outro CTA") | `ae-from-idea` |
+| **Animate** comp/layer: keyframe, easing, text anim, speed ramp, path | `ae-motion` |
+| Lần đầu dùng AE-MCP, không biết bắt đầu từ đâu | `ae-onboarding` |
+| Lỗi tool / không kết nối / treo / font mất dấu | `ae-troubleshoot` |
+| Hỏi định nghĩa thuật ngữ AE ("comp là gì", "keyframe là sao") | `ae-glossary` |
+| Cần xem MOGRT trong library có gì trước khi build mới | `premiere-asset-library` (Premiere skill, tra catalog) |
+| Đặt MOGRT lên timeline Premiere sau khi export từ AE | `premiere-graphics-mogrt` (Premiere skill) |
 
 ---
 
@@ -97,7 +97,7 @@ mcp__ae-mcp__get_project_info()
 | Animate theo path | `animate_along_path` |
 | Motion recipe (bounce/spring/slide/fade) | `apply_motion_recipe` |
 | Text animator | `create_text_animator`, `set_text_animator_range`, `text_animator_per_character` |
-| → **Chi tiết:** `tglt-ae-motion` | |
+| → **Chi tiết:** `ae-motion` | |
 
 ### Nhóm 4 — Effects (hiệu ứng)
 | Tác vụ | Tool |
@@ -149,7 +149,7 @@ mcp__ae-mcp__get_project_info()
 | Export MOGRT | `export_as_mogrt` |
 | Mogrtify file .aep cũ | `mogrtify_existing_aep` |
 | MOGRT controls | `add_mogrt_checkbox`, `add_mogrt_color_picker`, `add_mogrt_dropdown_control`, `add_mogrt_slider_range` |
-| → **Full workflow:** `tglt-ae-from-idea` | |
+| → **Full workflow:** `ae-from-idea` | |
 
 ### Nhóm 7 — Brand Kit TGLT
 | Tác vụ | Tool |
@@ -213,7 +213,7 @@ mcp__ae-mcp__get_project_info()
 
 ```
 1. Tra catalog MOGRT có sẵn        → query_tglt_asset_library
-   Có match → tglt-graphics-mogrt (Premiere)
+   Có match → premiere-graphics-mogrt (Premiere)
    Không có → bắt đầu bước 2
 
 2. Tạo comp / lấy comp hiện có     → create_composition hoặc list_compositions
@@ -221,7 +221,7 @@ mcp__ae-mcp__get_project_info()
 
 3. Tạo layers                      → add_text_layer + add_shape_layer + …
 
-4. Animate (nếu cần)               → tglt-ae-motion
+4. Animate (nếu cần)               → ae-motion
 
 5. Áp brand kit TGLT               → apply_brand_kit_tglt
 
@@ -233,7 +233,7 @@ mcp__ae-mcp__get_project_info()
 8. Export MOGRT                    → export_as_mogrt
    → ~/Documents/ae-mcp-output/mogrt/
 
-9. (Tuỳ chọn) Import vào Premiere  → tglt-graphics-mogrt
+9. (Tuỳ chọn) Import vào Premiere  → premiere-graphics-mogrt
 ```
 
 ---
@@ -248,4 +248,4 @@ mcp__ae-mcp__get_project_info()
 | `apply_brand_kit_tglt` changeCount = 0 | Không có text/shape layer nào | Tạo layer trước |
 | Export MOGRT > 5 phút | Comp nhiều layer hoặc .aep nặng | Dùng `mogrtify_existing_aep` với timeout 300000ms+ |
 
-Chi tiết → `tglt-ae-troubleshoot`.
+Chi tiết → `ae-troubleshoot`.

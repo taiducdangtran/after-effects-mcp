@@ -1,6 +1,6 @@
 ---
 version: 1.0.0
-name: tglt-ae-troubleshoot
+name: ae-troubleshoot
 description: |
   Xử lý sự cố thường gặp khi dùng After Effects MCP (Claude điều khiển After Effects), giải
   thích tiếng Việt đời thường cho người KHÔNG phải editor. Dùng khi: "tool không
@@ -9,11 +9,11 @@ description: |
   "queueInAME treo", "sao chậm thế", "lỗi ... là sao". Mỗi mục: TRIỆU CHỨNG →
   CÁCH XỬ LÝ ngắn gọn. Triggers: "lỗi", "không chạy", "treo", "đứng", "fix",
   "sự cố", "sao bị", "troubleshoot". Một phần thư viện dựng video TGLT.
-  Mới bắt đầu → tglt-ae-onboarding. Thuật ngữ khó → tglt-ae-glossary.
+  Mới bắt đầu → ae-onboarding. Thuật ngữ khó → ae-glossary.
 allowed-tools: Read, mcp__ae-mcp__get_project_info
 ---
 
-# tglt-ae-troubleshoot — Gỡ rối After Effects MCP (cho người ngoài ngành)
+# ae-troubleshoot — Gỡ rối After Effects MCP (cho người ngoài ngành)
 
 > Cách dùng (cho Claude): tìm triệu chứng khớp → đưa **cách xử lý ngắn**, giọng
 > đời thường. Nếu cần, gọi `get_project_info` để kiểm tra AE còn kết nối không.

@@ -1,6 +1,6 @@
 ---
 version: 1.0.0
-name: tglt-ae-glossary
+name: ae-glossary
 description: |
   Giải thích thuật ngữ After Effects / dựng video bằng tiếng Việt đời thường,
   1–2 câu cho người KHÔNG phải dân kỹ thuật/editor. Dùng khi người dùng hỏi
@@ -11,27 +11,27 @@ description: |
   content-aware fill, mocha, LUT, lower third, callout, v.v.
   Triggers: "X là gì", "nghĩa là sao", "giải thích thuật ngữ", "không hiểu từ này",
   "AE nói gì vậy", "dịch giúp từ kỹ thuật". KHÔNG gọi tool, KHÔNG dựng gì —
-  chỉ giải thích. Muốn dựng thật → tglt-ae-from-idea / tglt-video-editing.
-  Một phần thư viện dựng video TGLT (hub: tglt-video-editing).
+  chỉ giải thích. Muốn dựng thật → ae-from-idea / premiere-video-editing.
+  Một phần thư viện dựng video TGLT (hub: premiere-video-editing).
 allowed-tools: Read
 ---
 
-# tglt-ae-glossary — Từ điển dựng video cho người ngoài ngành
+# ae-glossary — Từ điển dựng video cho người ngoài ngành
 
 > **Skill này để LÀM GÌ?** Khi anh/chị đọc một câu trả lời có từ kỹ thuật khó
 > hiểu (precomp, easing, track matte…), hỏi "X là gì" → em giải thích bằng
 > tiếng Việt đời thường, 1–2 câu, kèm ví dụ so sánh. **Không dựng gì, không
 > bấm tool** — chỉ giải thích cho dễ hiểu.
 >
-> Muốn dựng thật → `tglt-ae-from-idea` (làm đồ hoạ/MOGRT mới) hoặc
-> `tglt-video-editing` (dựng video Premiere).
+> Muốn dựng thật → `ae-from-idea` (làm đồ hoạ/MOGRT mới) hoặc
+> `premiere-video-editing` (dựng video Premiere).
 
 ## Cách trả lời (cho Claude)
 
 1. Tìm từ trong bảng dưới → trả lời **1–2 câu tiếng Việt đời thường + 1 ví dụ so sánh**.
 2. **Không dùng jargon để giải thích jargon.** Nếu buộc phải dùng 1 từ kỹ thuật khác, giải thích luôn từ đó trong ngoặc.
 3. Nếu từ không có trong bảng: giải thích theo tinh thần "nói cho người ngoài ngành nghe hiểu", giữ giọng thân thiện, ngắn gọn.
-4. Nếu người dùng hỏi "làm sao để…" (muốn THAO TÁC) chứ không phải "X là gì" → chỉ sang skill phù hợp (`tglt-ae-from-idea`, `tglt-video-editing`), đừng sa đà giải thích.
+4. Nếu người dùng hỏi "làm sao để…" (muốn THAO TÁC) chứ không phải "X là gì" → chỉ sang skill phù hợp (`ae-from-idea`, `premiere-video-editing`), đừng sa đà giải thích.
 
 ---
 

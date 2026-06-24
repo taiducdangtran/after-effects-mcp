@@ -1,6 +1,6 @@
 ---
 version: 1.0.0
-name: tglt-ae-onboarding
+name: ae-onboarding
 description: |
   Hướng dẫn LẦN ĐẦU dùng After Effects MCP (điều khiển After Effects qua Claude) cho người
   KHÔNG phải editor. Dùng khi người dùng mới bắt đầu / hỏi "bắt đầu từ đâu",
@@ -9,12 +9,12 @@ description: |
   làm được gì, cách diễn đạt yêu cầu, cần mở sẵn gì trong AE, và đi tiếp đâu.
   Triggers: "bắt đầu", "lần đầu", "onboarding", "After Effects MCP là gì", "hướng dẫn dùng",
   "chuẩn bị gì", "setup AE". Một phần thư viện dựng video TGLT.
-  Lỗi/sự cố → tglt-ae-troubleshoot. Thuật ngữ khó → tglt-ae-glossary.
-  Dựng đồ hoạ/MOGRT thật → tglt-ae-from-idea.
+  Lỗi/sự cố → ae-troubleshoot. Thuật ngữ khó → ae-glossary.
+  Dựng đồ hoạ/MOGRT thật → ae-from-idea.
 allowed-tools: Read, mcp__ae-mcp__get_project_info, mcp__ae-mcp__list_compositions
 ---
 
-# tglt-ae-onboarding — Bắt đầu với After Effects MCP (cho người ngoài ngành)
+# ae-onboarding — Bắt đầu với After Effects MCP (cho người ngoài ngành)
 
 > Skill này để **dẫn người mới**: After Effects MCP là gì, làm được gì, nói thế nào để
 > Claude tự dựng. **Không dựng gì** — chỉ hướng dẫn + (tuỳ chọn) kiểm tra kết nối.
@@ -59,16 +59,16 @@ Cứ nói tự nhiên như nhờ một bạn editor. Claude cần ~3 ý, thiếu
 
 ## 5. Đi tiếp đâu
 
-- **Hỏi nghĩa từ khó** (precomp, easing, MOGRT…) → skill `tglt-ae-glossary`
-- **Dựng đồ hoạ/MOGRT mới** (Claude hỏi 5 câu rồi dựng) → skill `tglt-ae-from-idea`
-- **Gặp lỗi / không chạy** → skill `tglt-ae-troubleshoot`
-- **Dựng nguyên video trên Premiere** (cắt/ghép/nhạc) → skill `tglt-video-editing`
+- **Hỏi nghĩa từ khó** (precomp, easing, MOGRT…) → skill `ae-glossary`
+- **Dựng đồ hoạ/MOGRT mới** (Claude hỏi 5 câu rồi dựng) → skill `ae-from-idea`
+- **Gặp lỗi / không chạy** → skill `ae-troubleshoot`
+- **Dựng nguyên video trên Premiere** (cắt/ghép/nhạc) → skill `premiere-video-editing`
 
 ## 6. 3 điều nên biết trước
 
 - **Sửa lại dễ**: đồ hoạ thường xuất dạng MOGRT → sang Premiere gõ lại chữ là xong, không phải mở lại AE.
 - **Một số việc phải tự bấm trong AE**: tách nền (Roto Brush), xoá vật (Content-Aware Fill)… Adobe bắt làm tay — Claude sẽ nói rõ "đến bước này bạn bấm trong AE".
-- **Vừa thêm tool mới mà gọi không được?** Cần `/restart` Claude Code một lần (xem `tglt-ae-troubleshoot`).
+- **Vừa thêm tool mới mà gọi không được?** Cần `/restart` Claude Code một lần (xem `ae-troubleshoot`).
 
 ---
 *Người dùng không phải dân kỹ thuật → giải thích jargon trong ngoặc, trả lời tiếng Việt. Đây chỉ là skill dẫn đường; muốn dựng thật thì chuyển sang skill phù hợp ở mục 5.*

@@ -1,18 +1,18 @@
 ---
 version: 1.0.0
-name: tglt-ae-motion
+name: ae-motion
 description: |
   Keyframe, easing, animation và chuyển động trong After Effects MCP. Dùng
   khi người dùng muốn "animate layer", "thêm keyframe", "làm chuyển động",
   "easing", "bounce", "slide vào/ra", "text animation", "speed ramp",
   "animate theo path", "wiggle", "motion recipe". Một phần thư viện AE TGLT
-  (hub: tglt-ae-hub). KHÔNG dùng cho: tạo MOGRT từ ý tưởng (→ tglt-ae-from-idea),
-  animation trong Premiere (→ tglt-motion-effects).
+  (hub: ae-hub). KHÔNG dùng cho: tạo MOGRT từ ý tưởng (→ ae-from-idea),
+  animation trong Premiere (→ premiere-motion-effects).
 argument-hint: "[layer name hoặc comp name] [loại animation]"
 allowed-tools: Bash, Read, Write, Edit, TodoWrite
 ---
 
-# tglt-ae-motion — Keyframe & Animation AE MCP
+# ae-motion — Keyframe & Animation AE MCP
 
 Tất cả chuyển động trong AE đều qua keyframe + easing. Quy trình chuẩn:
 **set keyframe đầu → set keyframe cuối → apply_easy_ease → fine-tune**.
