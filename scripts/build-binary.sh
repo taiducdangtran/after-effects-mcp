@@ -118,16 +118,9 @@ cp -R cep-extension "$OUT/cep-extension"
 mkdir -p "$OUT/scripts"
 cp scripts/install-cep.sh "$OUT/scripts/install-cep.sh"
 
-# AE skills → bundled so `--install` can drop them into ~/.claude/skills (see
-# installSkills() in src/install-client.ts). Source is .claude/skills/ (Claude
-# Code project-scoped location, same convention as premiere-pro-mcp); bundled
-# output stays `skills/` beside the binary. Drop .DS_Store + any symlinks so
-# only real skill folders travel; harmless if the source dir is absent.
-if [ -d .claude/skills ]; then
-  cp -R .claude/skills "$OUT/skills"
-  find "$OUT/skills" -name ".DS_Store" -delete 2>/dev/null || true
-  find "$OUT/skills" -type l -delete 2>/dev/null || true
-fi
+# NOTE: AE skills are intentionally NOT bundled. They live in this repo's
+# .claude/skills/ and are managed/distributed by hand (send the folder) so they
+# can be updated independently of this ~100MB binary release.
 
 # User-facing installer — pick the script that matches the target OS.
 case "$OSLABEL" in

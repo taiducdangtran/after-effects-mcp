@@ -11,7 +11,7 @@
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ASSET_ROOT } from './runtime-paths.js';
-import { registerMcpClient, installSkills, type McpClient } from './install-client.js';
+import { registerMcpClient, type McpClient } from './install-client.js';
 
 // Injected at build time via `bun --define __APP_VERSION__`; falls back to the
 // package version when running under tsc/dev (no define).
@@ -99,26 +99,13 @@ if (args.includes('--install')) {
       }
     } catch (e) {
       // A single client's bad/locked config must NOT abort the whole install —
-      // process.exit(1) here silently skipped Step 3 (skills) AND every client
-      // after this one. Worst on Windows: Antigravity writes 2–3 mcp_config.json
-      // files there (vs a single symlink on macOS) and ~/.claude.json can be
-      // mid-rewrite, so the odds one is malformed/locked are higher. Keep going.
+      // process.exit(1) here silently skipped every client after this one. Worst
+      // on Windows: Antigravity writes 2–3 mcp_config.json files there (vs a
+      // single symlink on macOS) and ~/.claude.json can be mid-rewrite, so the
+      // odds one is malformed/locked are higher. Keep going.
       registrationFailed.push(client);
       console.error(`  Skipped ${client}: ${e instanceof Error ? e.message : String(e)}`);
     }
-  }
-
-  // Step 3 — install the bundled AE skills into ~/.claude/skills so they're ready
-  // in Claude Code immediately. Best-effort: never fail install.
-  let skillsInstalled = 0;
-  try {
-    const { installed, targets } = installSkills(ASSET_ROOT);
-    skillsInstalled = installed.length;
-    if (installed.length) {
-      console.log(`\n→ Installed ${installed.length} AE skills → ${targets.join(", ")}`);
-    }
-  } catch (e) {
-    console.error(`  Skill install skipped: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   console.log(`
@@ -129,13 +116,11 @@ Next steps:
   2. FULLY QUIT and reopen ${clients.join(' + ')} — don't just close the window;
      quit from the system tray / menu so it reloads its config (the app rewrites
      config on exit, so a half-closed app can clobber what was just installed).
-     The server appears as "ae-mcp".${skillsInstalled ? `
-  3. ${skillsInstalled} AE skills are installed — in Claude Code type
-     /tglt-ae-onboarding to start.` : ""}${registrationFailed.length ? `
+     The server appears as "ae-mcp".${registrationFailed.length ? `
 
 ⚠ Could not register: ${registrationFailed.join(', ')} (config missing/locked/invalid
-   JSON). Skills + the other clients were still installed. Fix or delete that
-   client's config, then re-run:  ae-mcp --install --skip-cep` : ""}
+   JSON). The other clients were still registered. Fix or delete that client's
+   config, then re-run:  ae-mcp --install --skip-cep` : ""}
 `);
   process.exit(0);
 }
