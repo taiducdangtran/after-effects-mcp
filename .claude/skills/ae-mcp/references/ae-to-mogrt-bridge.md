@@ -97,7 +97,7 @@ Sang phía Premiere (premiere-pro-mcp). MOGRT **không cần** bridge riêng —
 
 ```
 mcp__premiere-pro__import_mogrt              → nhập file .mogrt vừa xuất
-mcp__premiere-pro__import_mogrt_from_library → nhập từ catalog /Volumes/Hi
+mcp__premiere-pro__import_mogrt_from_library → nhập từ catalog /Volumes/Hi  # TGLT drive — path khác nhau mỗi máy
 mcp__premiere-pro__set_mogrt_property        → đổi chữ/màu/giá trị các ô đã expose
 mcp__premiere-pro__get_mogrt_properties      → xem MOGRT có những ô nào sửa được
 ```

@@ -62,7 +62,7 @@ apply_lumetri(compName, "Color Grade ADJ",
 ```python
 apply_lut(
   compName, layerName="Footage",
-  lutPath="/Volumes/Hi/LUTs/U-SONY-S-LOG3-V1-LTR.cube",
+  lutPath="/Volumes/Hi/LUTs/U-SONY-S-LOG3-V1-LTR.cube",  # path ví dụ TGLT — thay theo máy
   intensity=100         # 0-100%
 )
 ```

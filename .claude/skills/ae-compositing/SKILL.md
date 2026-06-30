@@ -144,7 +144,7 @@ apply_remove_matte(compName, layerName="Key Result",
 ```python
 # Trong AE:
 # B1: Import footage Premiere vào AE
-import_footage(filePath="/Volumes/Hi/footage/product_shoot.mp4")
+import_footage(filePath="/Volumes/Hi/footage/product_shoot.mp4")  # path ví dụ — thay theo máy
 
 # B2: Tạo comp match settings Premiere
 create_composition("Overlay Comp", width=1920, height=1080,

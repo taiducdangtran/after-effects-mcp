@@ -30,7 +30,7 @@ allowed-tools: Bash, Read, Write, Edit, TodoWrite
 ```python
 render_prores(
   compName="Lower Third v2",
-  outputPath="/Volumes/Hi/Renders/lower_third_v2.mov",
+  outputPath="/Volumes/Hi/Renders/lower_third_v2.mov",  # path ví dụ TGLT — thay theo máy
   codec="ProRes422",    # "ProRes422" | "ProRes422HQ" | "ProRes4444"
   includeAlpha=False    # True khi cần alpha channel (dùng ProRes4444)
 )

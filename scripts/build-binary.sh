@@ -25,6 +25,10 @@ command -v bun >/dev/null || { echo "ERROR: bun not found. Install from https://
 
 VER="$(node -p "require('./package.json').version")"
 
+# Sync tool counts to skill library (non-blocking — failure skipped)
+bash "$(dirname "${BASH_SOURCE[0]}")/../../premiere-pro-mcp/scripts/sync-tool-counts.sh" 2>/dev/null \
+  || echo "⚠ sync-tool-counts.sh skipped (non-fatal)"
+
 # --- resolve platform label + bun --target -----------------------------------
 HOST_OS="$(uname -s)"; HOST_ARCH="$(uname -m)"
 case "${BUN_TARGET:-}" in
